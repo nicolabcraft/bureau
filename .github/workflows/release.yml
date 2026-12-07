@@ -62,13 +62,14 @@ jobs:
           gh release create "$TAG" bureau.js boite-plugin.json SHA256SUMS --verify-tag --title "Bureau $TAG" --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"
       - name: Contrôler le fichier publié
         # Boite télécharge l'adresse du manifeste et compare la somme : on fait pareil.
+        # Juste après gh release create, l'adresse peut encore répondre 404 : on réessaie aussi sur une erreur HTTP.
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
           url="$(bun -e 'console.log(require("./boite-plugin.json").artifacts.any.url)')"
           want="$(bun -e 'console.log(require("./boite-plugin.json").artifacts.any.sha256)')"
-          curl -fsSL --retry 5 --retry-delay 3 -o "$RUNNER_TEMP/bureau.js" "$url"
+          curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors -o "$RUNNER_TEMP/bureau.js" "$url"
           got="$(sha256sum "$RUNNER_TEMP/bureau.js" | cut -d' ' -f1)"
           if [ "$got" != "$want" ]; then echo "::error::$url a la somme $got, le manifeste attend $want."; exit 1; fi
           echo "Fichier publié conforme au manifeste : $got"
