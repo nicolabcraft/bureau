@@ -420,7 +420,7 @@ Cette section découpe le code des deux vues en fichiers, un propriétaire par f
 6. **Noms.** Code, commentaires et identifiants en anglais. Un nom de premier niveau qui est dans les blocs de signatures de 2.3 à 2.10 est public : pas de renommage ni de changement de signature sans accord (la règle de l'immeuble). Tous les autres portent le préfixe de leur fichier (2.2, colonne Préfixe) : `flrCache`, `pplTick`... Deux agents ne peuvent donc jamais déclarer le même nom.
 7. **Pas d'exécution au chargement**, sauf `boot.js` (le dernier fichier), qui démarre tout, et la lecture de `REDUCED` dans `engine.js`. Les autres déclarent seulement.
 8. **Variété et hasard.** Tout ce qui ne dépend pas du temps (apparence d'un agent, répliques, plan d'un étage) se tire de `hash(id)` ou d'un tirage initialisé : deux pages affichent la même chose. Le hasard de la simulation passe par `rnd` et `pick` (2.3), initialisables par `seedRandom(n)`, pour que les tests et les captures soient reproductibles.
-9. **Ordre des étages et mémoire** comme l'immeuble : ordre de première apparition, gardé dans `localStorage` sous la clé `bureau.immeuble.etages` (liste d'ids de projet) ; au premier chargement, ordre de `projects.list` ; le rez-de-chaussée (« Sans projet », entrée de l'immeuble) est toujours en bas et n'est jamais démoli. Un projet sans conversation pendant 20 s perd son étage : ses agents sortent par l'ascenseur et la porte, puis l'étage est démoli (chantier à l'envers) ; s'il revient pendant la démolition, l'étage est reconstruit. Les étages sont empilés de bas en haut : un nouveau projet s'ajoute au sommet (chantier avec grue) ; quand un étage du milieu est démoli, ceux du dessus descendent d'un étage (2.4, `Floor.dy`).
+9. **Ordre des étages et mémoire** comme l'immeuble : ordre de première apparition, gardé dans `localStorage` sous la clé `bureau.immeuble.etages` (liste d'ids de projet) ; au premier chargement, ordre de `projects.list` ; le rez-de-chaussée (« Sans projet », entrée de l'immeuble) est toujours en bas et n'est jamais démoli. Chaque projet de `projects.list` a son étage, même sans conversation ; un projet absent de `projects.list` n'a un étage que tant qu'il a une équipe. Un projet supprimé de Boite et sans équipe perd son étage après 20 s : ses agents sortent par l'ascenseur et la porte, puis l'étage est démoli (chantier à l'envers) ; s'il revient pendant la démolition, l'étage est reconstruit. Les étages sont empilés de bas en haut : un nouveau projet s'ajoute au sommet (chantier avec grue) ; quand un étage du milieu est démoli, ceux du dessus descendent d'un étage (2.4, `Floor.dy`).
 
 ### 2.2 Fichiers, propriétaires, ordre de chargement
 
@@ -982,7 +982,7 @@ bun test                            # tests du service, des registres, de la pag
 bun run pack                        # bureau.js, skills et sha256 dans boite-plugin.json
 bun run check:manifest
 bun scripts/check-wiki.ts           # liens et contenu du wiki
-bun run demo                        # mode normal : 3 projets, un 4e à 30 s (étage en chantier, grue), son équipe vers 44 s
+bun run demo                        # mode normal : 3 projets, un 4e sans conversation (étage vide), un 5e à 30 s (étage en chantier, grue), son équipe vers 44 s
 BUREAU_DEMO=gros bun run demo       # mode gros : 5 projets, 40 agents au départ (39 après 34 s : sv-a20 quitte l'étage)
 ```
 
@@ -1016,7 +1016,7 @@ Budget (2.12) : images/s au moins 60, pire image au plus 34 ms, CPU/image au plu
 
 ### 3.3 Démo
 
-- Mode normal : le 4e projet « Portail partenaires » apparaît dans la barre d'étages à 30 s ; son étage est en chantier vers 38 s (« Chantier en cours », mât de grue à droite de la tour, petit à cette taille : à vérifier de visu) ; son équipe (Manager Développement, API partenaires, Documentation) est arrivée vers 44 s.
+- Mode normal : « Migration des serveurs » a son étage vide dès le départ (aucune conversation). Le 5e projet « Portail partenaires » apparaît dans la barre d'étages à 30 s ; son étage est en chantier vers 38 s (« Chantier en cours », mât de grue à droite de la tour, petit à cette taille : à vérifier de visu) ; son équipe (Manager Développement, API partenaires, Documentation) est arrivée vers 44 s.
 - Mode gros : 5 projets. 40 agents au départ, 39 à partir de 34 s (`sv-a20` quitte l'étage, comme prévu dans `scripts/demo.ts`).
 - Rien à corriger dans `scripts/demo.ts` pour l'arrivée d'un nouveau projet vers 40 s.
 

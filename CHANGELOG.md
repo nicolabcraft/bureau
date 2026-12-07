@@ -2,6 +2,11 @@
 
 Chaque version publiée sur GitHub reprend sa section de ce fichier, suivie du tuto d'installation complet.
 
+## 0.2.1
+
+- Tous tes projets Boite ont leur étage dans l'immeuble, même sans conversation en cours (avant : seulement les projets actifs depuis moins d'un jour).
+- Installer Bureau depuis la branche `main` ne s'arrête plus sur « sha256 does not match the one its manifest publishes » : le manifeste de `main` décrit toujours le `bureau.js` publié.
+
 ## 0.2.0
 
 ### La vue : l'immeuble vu de dessus

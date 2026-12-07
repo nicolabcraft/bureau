@@ -163,7 +163,7 @@ export type OfficeEvent = OfficeEventBase &
 export interface OfficeState {
   /** Most recent activity first. Archived threads are left out. */
   teams: Team[];
-  /** Every project Boite knows, in projects.list order. The view keeps those that have a team. */
+  /** Every project Boite knows, in projects.list order. The view gives each one a floor, team or not. */
   projects: ProjectInfo[];
   /** Agents in `waiting` across every team. */
   waitingCount: number;

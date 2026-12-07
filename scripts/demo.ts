@@ -4,7 +4,8 @@
  * Opens nothing: it prints the address to load (in Boite: `boite browse <url>`).
  *
  * BUREAU_DEMO=gros : 5 projects and 40 agents from the start, for measuring the view.
- * Otherwise : 3 projects and loose conversations, then a 4th project at about 30 s (its floor is built).
+ * Otherwise : 3 projects and loose conversations, a 4th project with no conversation (an empty floor),
+ * then a 5th project at about 30 s (its floor is built).
  */
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -117,8 +118,8 @@ const core = fakeCore({
   },
   'turns.start': () => ({ id: 'turn-demo' }),
 });
-/** A project Boite knows about: the new one is only listed once it is created (about 30 s in). */
-const liveProjects = new Set(gros ? projects.map((project) => project.id) : ['dh', 'hx', 'mo']);
+/** A project Boite knows about: the new one is only listed once it is created (about 30 s in). `sv` has no conversation. */
+const liveProjects = new Set(gros ? projects.map((project) => project.id) : ['dh', 'hx', 'mo', 'sv']);
 
 function update(id: string, change: Partial<ThreadRow>): void {
   const row = { ...byId.get(id)!, ...change, updatedAt: Date.now() };
