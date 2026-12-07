@@ -37,7 +37,7 @@ Une discussion est une scène où deux personnages (parfois trois) se rejoignent
 
 **Journal d'archivage** : `ArchiveNote { threadId, title, reason, at }` sur le dernier jour, dans `OfficeState.archives`.
 
-**Déduit par le service** (`src/state.ts`) : le rôle (déclaré, sinon par la profondeur dans l'arbre), l'équipe (un arbre de délégation), l'état d'un manager rattaché (`done` après son rapport, voir `hasReportedBack`), les compteurs.
+**Déduit par le service** (`src/state.ts`) : le rôle (déclaré, sinon par la profondeur dans l'arbre), l'équipe (un arbre de délégation), l'état d'un manager rattaché (`done` après son rapport, voir `hasReportedBack`), les compteurs. Dans l'état de la vue (`live`), un agent `done` depuis plus de `FINISHED_STAY_MS` (2 min, à compter de l'heure de son rapport, sinon du dernier changement du fil) sort de `Team.agents` et passe dans `OfficeState.finished` (200 au plus, le plus récent d'abord) ; une racine et un agent qui a encore un descendant dans l'équipe restent.
 
 **Dates disponibles** : `createdAt` et `updatedAt` d'un fil, `since` de la demande en cours, `report.at`, `mission.createdAt` et `validatedAt`, `archive.at`. Aucune date pour un changement d'état de lot, ni pour le début d'un état au repos.
 
@@ -862,7 +862,7 @@ Ids du balisage (`shell.html`, L6), avec ce qui y écrit :
 | `#bVueAvancee`, `#bPlanTech` | boutons de l'en-tête | ui.js (état), nav.js (action) |
 | `#dialog` | boîte de dialogue à portraits | dialog.js |
 | `#journal` | journal, onglets compris | journal.js |
-| `#fiche`, `#bAttente`, `#bPlan`, `#bandeau`, `#toast` | fiche, « Qui m'attend », plan de mission, bandeau, messages (comme `web/index.html`) | app.js (bouton « Qui m'attend » et son compte, plan, bandeau, état vide), ui.js (compteurs, résumé, horloge, puce) |
+| `#fiche`, `#bAttente`, `#bPlan`, `#bandeau`, `#toast` | fiche, « Qui m'attend », plan de mission, bandeau, messages (comme `web/index.html`) ; le compteur « finis » de `#compteur` est un bouton (`data-finis`) qui ouvre dans `#fiche` la liste « Finis » (`#pFinis`, `OfficeState.finished`, un clic ouvre la conversation) | app.js (bouton « Qui m'attend » et son compte, plan, liste « Finis », bandeau, état vide), ui.js (compteurs dont le bouton « finis », résumé, horloge, puce) |
 | `#zone` (main), `#infobulle` | zone de la scène ; infobulle de survol | shell.html, ui.js |
 | `#pied` | curseur d'heure de démonstration, seulement avec `?demo=1` | ui.js |
 

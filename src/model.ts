@@ -105,6 +105,26 @@ export interface Team {
   lastActivity: number;
 }
 
+/**
+ * An agent that finished a while ago and left the office (see `FINISHED_STAY_MS`): it is no longer in
+ * `Team.agents`, the view lists it behind the « finis » counter.
+ */
+export interface FinishedAgent {
+  /** The Boite thread id. */
+  id: string;
+  title: string;
+  /** The project of the team it belonged to, null when it has none. */
+  projectId: string | null;
+  projectName: string | null;
+  role: Role;
+  model: string | null;
+  provider: string;
+  /** Epoch ms it finished: the time of its report when it filed one, else the thread's last change. */
+  finishedAt: number;
+  /** The last report it filed, same shape as on `OfficeAgent`. */
+  report: Report | null;
+}
+
 /** A conversation Bureau archived (see archivage.jsonl). */
 export interface ArchiveNote {
   threadId: string;
@@ -165,6 +185,11 @@ export interface OfficeState {
   teams: Team[];
   /** Every project Boite knows, in projects.list order. The view gives each one a floor, team or not. */
   projects: ProjectInfo[];
+  /**
+   * Agents that finished more than `FINISHED_STAY_MS` ago, most recent first, 200 at most. Only the view
+   * state (`live`) retires them from their team: commands and the archiver see every agent, and this is empty.
+   */
+  finished: FinishedAgent[];
   /** Agents in `waiting` across every team. */
   waitingCount: number;
   core: 'connected' | 'connecting' | 'disconnected';
