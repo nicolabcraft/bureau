@@ -449,7 +449,7 @@ Ordre de `PIXEL_FILES` (aussi l'ordre de chargement). Un lot ne touche que ses f
 | 19 | `web/pixel/facade.js` | L6 | `fac` | barre d'étages à droite |
 | 20 | `web/pixel/input.js` | L6 | `inp` | souris, toucher, clavier, désignation d'un objet |
 | 21 | `web/pixel/moves.js` | déplacer | `mov` | déplacer quelqu'un d'un étage à l'autre au glisser, pour l'oeil seulement (`localStorage` `bureau.places`) |
-| 22 | `web/pixel/ui.js` | L6 | `ui` | en-tête, compteurs, puce d'étage, infobulle, horloge, fiche (aide), mobile |
+| 22 | `web/pixel/ui.js` | L6 | `ui` | en-tête, compteurs, infobulle, horloge, fiche (aide), mobile |
 | 23 | `web/pixel/advanced.js` | L9 | `adv` | vue avancée : géométrie de la coupe et rendu |
 | 24 | `web/pixel/tubes.js` | L9 | `tub` | tubes, capsules, grue de la coupe |
 | 25 | `web/pixel/journal.js` | L10 | `jrn` | journal des échanges (DOM) |
@@ -742,12 +742,14 @@ Conversation = {
 const CONVERSATIONS = [];
 function syncTalk(office)                        // plays the unseen events of office.events (1.7); the first state only marks them seen; keeps 8 pending events at most, ignores those older than 30 s; 4 conversations at once
 function tickTalk(dt)                            // chatter starts here: two people at rest on the same floor and the same break spot
-function drawBubbles(g, fl, cam, T)              // state bubbles (« ? », « ! », hourglass) and speech bubbles of floor fl, in buffer px via floorToScreen, placed without overlap, kept inside the plate and above the dialog box; a state bubble with no room is omitted, a speech bubble with no room is omitted for that frame (the dialog box keeps the line)
+function drawBubbles(g, fl, cam, T)              // state bubbles (« ? » or key and how long, « ! » and how long, hourglass, tick; 2.17) and speech bubbles of floor fl, in buffer px via floorToScreen, placed without overlap, kept inside the plate and above the dialog box; a state bubble with no room is omitted, a speech bubble with no room is omitted for that frame (the dialog box keeps the line)
 function bubbleRects(fl) -> [[x, y, w, h, conv | null]]   // plan px of the bubbles drawn this frame on fl (reused array), so that drawFloorLabels leaves a bubble uncovered
 function bubbleAt(fl, px, py) -> Conversation | null   // plan px of floor fl
 function openDialogFor(conv)                     // click on a bubble or a pair: dialog.js
 const TALK_LOG = [];                             // { at, convId, kind, floorId, fromId, toId, who, name, idx, text }, one entry per spoken line, 300 at most; who = id of the thread that speaks, name = its name, idx = index of the line in the conversation
 function onTalk(fn) -> unsubscribe               // fn({ type: 'start' | 'line' | 'end', conv, entry }): the capsules (L9) and the journal (L10) listen here
+function tickMarks(cam, T)                       // every frame of the floor view, after renderBuilding: sparks of typing over busy desks, fills OFF_VIEW (2.17)
+const OFF_VIEW = [];                             // { id, name, floor, dir: 'up' | 'down' | 'left' | 'right' }: waiting people the floor camera does not show, reused
 ```
 
 `dialog.js` : la boîte à portraits en bas de la scène (`#dialog` dans le balisage, 2.10) : deux portraits (`drawPortrait`), le nom, les répliques de la discussion jusqu'ici, « Ouvrir la conversation ». Elle suit la discussion en cours ; une discussion terminée reste lisible jusqu'à la fermeture.
@@ -807,8 +809,7 @@ function bindInput(canvas)
 function pickScene(sx, sy) -> { kind: 'person' | 'bubble' | 'floor' | null, id }   // floor view: floorAtY, towerPersonAt, personAt, bubbleAt (screen px to world, world to plan px of that floor); id = person id, conversation id or floor index; advanced view: advPick
 
 // ui.js
-function updateHud(office)                       // counters, summary, clock and the floor chip; it does not write the banner nor the plan button (app.js writes « Qui m'attend » and its count, the plan button, the banner and the empty state)
-function updateFloorChip(index)                  // the chip top right of the scene: « 1er étage : Boutique », « 12 agents, 1 attend » or « Chantier en cours »
+function updateHud(office)                       // counters, summary and clock; it does not write the banner nor the plan button (app.js writes « Qui m'attend » and its count, the plan button, the banner and the empty state)
 function showTip(person, sx, sy)                 // hover tip: name, role and service, state and since, lot
 function hideTip()
 function toast(text, ms, err)                   // err: error style
@@ -863,11 +864,10 @@ Ids du balisage (`shell.html`, L6), avec ce qui y écrit :
 | `#scene` (canevas) | la vue, étage ou avancée | boot.js |
 | `#texte` (canevas) | couche de texte nette, mêmes dimensions que `#scene`, en pixels de l'appareil (2.4) | boot.js (taille), floor.js (contenu) |
 | `#etages` (div) | barre d'étages à droite (boutons), avec `#zoom` (- ×2 +) et `#pan` (Escalier, Étage, Ascenseur, téléphone) à côté | facade.js, nav.js |
-| `#puce` | puce d'étage en haut à droite de la scène | ui.js |
 | `#bVueAvancee`, `#bPlanTech` | boutons de l'en-tête | ui.js (état), nav.js (action) |
 | `#dialog` | boîte de dialogue à portraits | dialog.js |
 | `#journal` | journal, onglets compris | journal.js |
-| `#fiche`, `#bAttente`, `#bPlan`, `#bandeau`, `#toast` | fiche, « Qui m'attend », plan de mission, bandeau, messages (comme `web/index.html`) ; le compteur « finis » de `#compteur` est un bouton (`data-finis`) qui ouvre dans `#fiche` la liste « Finis » (`#pFinis`, `OfficeState.finished`, un clic ouvre la conversation) | app.js (bouton « Qui m'attend » et son compte, plan, liste « Finis », bandeau, état vide), ui.js (compteurs dont le bouton « finis », résumé, horloge, puce) |
+| `#fiche`, `#bAttente`, `#bPlan`, `#bandeau`, `#toast` | fiche, « Qui m'attend », plan de mission, bandeau, messages (comme `web/index.html`) ; le compteur « finis » de `#compteur` est un bouton (`data-finis`) qui ouvre dans `#fiche` la liste « Finis » (`#pFinis`, `OfficeState.finished`, un clic ouvre la conversation) | app.js (bouton « Qui m'attend » et son compte, plan, liste « Finis », bandeau, état vide), ui.js (compteurs dont le bouton « finis », résumé, horloge) |
 | `#zone` (main), `#infobulle` | zone de la scène ; infobulle de survol | shell.html, ui.js |
 | `#pied` | curseur d'heure de démonstration, seulement avec `?demo=1` | ui.js |
 
@@ -889,6 +889,7 @@ window.Pixel = {
   sound(on),                 // switches the sounds; no argument: returns whether they are on
   moved(id),                 // { id, title, name } of the floor that agent was carried to (moves.js), or null
   moveBack(id),              // puts a carried agent back on its own floor; false when it was not moved
+  offView(),                 // OFF_VIEW of talk.js (2.17): app.js reads it every 300 ms for the pills on the edge of the scene
   onFollow: null,            // set by app.js: (id | null) => following started or stopped
   onMove: null,              // set by app.js: (id) => somebody was carried to another floor or put back
 };
@@ -898,7 +899,7 @@ function applyOffice(office)     // boot.js. First state: everything placed with
                                  // An empty state received while the core is not 'connected' is ignored (as in the isometric view).
 function getOffice() -> OfficeState | null   // the last state applied
 // Frame, in this order (boot.js): update: setFloorTiers, tickFloors (worksTick, janitorsTick, seasonTick), tickBuild, tickPeople, tickTalk, tickCapsules, tickParticles, moveTick, navTick.
-// render: renderBuilding (clears #texte, draws the labels) then drawMove in the floor view, or renderAdvanced (then drawTechPlan if NAV.plan); presentBuffer; updateFloorBar.
+// render: renderBuilding (clears #texte, draws the labels) then tickMarks and drawMove in the floor view, or renderAdvanced (then drawTechPlan if NAV.plan); presentBuffer; updateFloorBar.
 ```
 
 Points d'accroche pour les tests et les captures : `window.__pixel` (boot.js, toujours présent, sans effet sur la page) :
@@ -1046,6 +1047,18 @@ ACTIONS.council, kind 'council' (ACT_KINDS, pickLines, buildVars with sujet), tl
 - Avec la salle, un étage à trois bureaux vitrés n'a plus la place dans `COLS_MAX` : son troisième bureau passe en open space. Avec un bureau vitré ou moins, l'horloge passe à x 232 pour laisser la plaque libre.
 - Vue avancée : les membres sont assis côte à côte dans une niche de la coupe.
 - Démo : trois membres dans la Boutique vers 5 s, finis à 70, 76 et 82 s.
+
+### 2.17 Signal net : `talk.js`, `facade.js`, `app.js`, `shell.html`
+
+Rework de l'écran du 2026-12-07 (option A « Signal net », choisie par Nicolas parmi trois maquettes, après un council). La mise en page ne change pas ; le signal se lit mieux.
+
+- Bulles d'état (`tlkStateMark`) : attente = bulle ambre avec « ? » (question) ou une clé (autorisation) et la durée (« à l'instant », « 6 min », « 2 h ») ; elle rebondit trois fois quand l'attente commence, avec un anneau au sol, puis toutes les 30 s ; le premier état vu d'un agent ne rebondit pas. Erreur = « ! » rouge et la durée. En file = sablier. Fini = coche verte 8 s. `REDUCED` : ni rebond ni anneau. La bulle à durée est mise en cache par agent jusqu'à la minute suivante.
+- Travail : de petites étincelles de frappe au-dessus des postes occupés des étages dessinés en détail (`tickMarks`, 1 chance sur 8 toutes les 0,25 s par agent, rien sous `REDUCED`).
+- Pastilles de bord : chaque agent qui attend hors de la vue de l'étage (au-dessus, en dessous, à gauche, à droite) a une pastille ambre au bord de la scène, avec une flèche Lucide, « Nom attend » et son étage ; 6 au plus ; un clic amène la vue sur lui et ouvre sa fiche (`Pixel.offView`, `renderBords` d'app.js).
+- Barre d'étages : chaque étage porte ses chiffres non nuls (`facCounts`) : menthe au travail, ambre t'attend, rouge bloqué ; sur téléphone, seulement ambre et rouge. L'étage affiché a un fond plus clair et une bordure fine, sans barre de couleur à gauche ; le libellé lu dit aussi les bloqués.
+- Fiche : plus de barre de couleur à gauche (fond teinté et bordure fine), les lignes vides (« Fichiers », « Dernier rapport ») sont masquées avec leur titre, « Répondre » passe en premier.
+- En-tête : icônes Lucide sur « Qui m'attend », « Plan de mission », « Vue avancée », « Plan technique » et le son (volume-2, volume-x : « Son », « Muet ») ; sur téléphone, les icônes seules. Un bouton enfoncé n'est plus vert plein. Les compteurs ont un cadre fin. Les messages passent en bas de la scène.
+- La puce d'étage en haut à droite de la scène (`#puce`, `updateFloorChip`) est retirée : la plaque de l'étage et la barre disent la même chose.
 
 ## 3. Vérification
 

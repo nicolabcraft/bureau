@@ -2,10 +2,11 @@
 /*
  * Played conversations of the pixel view: the events of OfficeState.events (and the chatter of people on a
  * break) become real talks between Person objects of people.js, with speech bubbles, state bubbles
- * (question mark, exclamation mark, hourglass), a log and listeners. Lot L5, contract in 2.6.
+ * (question mark or key with how long, exclamation mark with how long, hourglass, tick), a log and listeners.
+ * Lot L5, contract in 2.6.
  * Shares one scope with the other web/pixel files: the public names are the ones of the 2.6 block
  * (Conversation shape, CONVERSATIONS, syncTalk, tickTalk, drawBubbles, bubbleRects, bubbleAt, openDialogFor,
- * TALK_LOG, onTalk), every other top-level name wears `tlk`. Declares only, nothing runs at load.
+ * TALK_LOG, onTalk, tickMarks, OFF_VIEW), every other top-level name wears `tlk`. Declares only, nothing runs at load.
  *
  * Choices recorded here (all additive to 2.6):
  *  - Who stands where. delegate: the delegator walks to the desk of the receiver (parts = [delegator, receiver]).
@@ -27,6 +28,11 @@
  *  - Speech bubbles are placed in plan px: above the head, shifted aside, stacked, then below the feet; inside the
  *    plate, inside the part of the view that Camera.insets leave free (the dialog box), clear of the headers of the
  *    rooms and of the people who talk. The « Qui m'attend » filter keeps only the waiting ones.
+ *  - State marks: waiting shows an amber bubble with « ? » (question) or a key (permission) and how long it has
+ *    waited; it bounces three times when the wait starts, with a ring on the floor, and again every 30 s. Error: a red
+ *    « ! » and how long. Queued: the hourglass. Done: a green tick for 8 s. The first state seen of a person does not
+ *    bounce. tickMarks adds small sparks of typing over the busy desks and lists in OFF_VIEW the waiting people that
+ *    the floor camera does not show (app.js puts a pill on the edge of the scene for each).
  */
 
 const CONVERSATIONS = [];
@@ -740,6 +746,72 @@ function tlkItem() {
   return it;
 }
 
+const tlkSince = new WeakMap();   // Person -> { s, t, key, img }: last state seen, when it began, the timed bubble
+let tlkBounce = 0;
+let tlkAge = 0;
+
+/** Whole minutes since the state of p began (OfficeAgent.since), 0 without it. */
+function tlkMins(p) {
+  const since = p.info.since;
+  return since ? Math.max(0, Math.floor((Date.now() - since) / 60000)) : 0;
+}
+
+/** A bubble with an icon and how long, cached per person until the minute or the fill changes. */
+function tlkTimed(rec, kind, mins, fill, icon) {
+  const key = kind + '|' + mins + '|' + fill;
+  if (rec.key === key && rec.img) return rec.img;
+  const text = mins < 1 ? "à l'instant" : mins < 60 ? mins + ' min' : Math.floor(mins / 60) + ' h';
+  const w = 13 + textWidth(text) + 4;
+  const b = makeBuffer(w, 13);
+  tlkBox(b.g, 0, 0, w, 13, fill);
+  icon(b.g);
+  drawText(b.g, text, 12, 1, 'ink');
+  rec.key = key;
+  rec.img = b.c;
+  return b.c;
+}
+
+/** The state bubble of p for this frame, or null; sets tlkBounce (px up) and tlkAge (s since the state began or the last reminder). */
+function tlkStateMark(p, s, st, pulse, T) {
+  let rec = tlkSince.get(p);
+  if (!rec) { rec = { s, t: -99, key: '', img: null }; tlkSince.set(p, rec); }   // the first state seen: no bounce
+  else if (rec.s !== s) { rec.s = s; rec.t = T; }
+  tlkAge = T - rec.t;
+  tlkBounce = 0;
+  if (s === 'waiting') {
+    const cyc = tlkAge > 30 ? (tlkAge - 30) % 30 : tlkAge;   // a reminder every 30 s
+    if (!REDUCED && cyc < 1.4) tlkBounce = Math.round(Math.abs(Math.sin(cyc * Math.PI * 2.15)) * 6 * (1 - cyc / 1.4));
+    if (cyc < 1.4) tlkAge = cyc;
+    const perm = p.info.waitingFor === 'permission';
+    return tlkTimed(rec, perm ? 'k' : 'q', tlkMins(p), pulse ? 'lampHi' : 'lamp', perm ? tlkKey : tlkQ);
+  }
+  if (s === 'error') {
+    const mins = tlkMins(p) || Math.max(0, Math.floor((Date.now() - (p.info.updatedAt || Date.now())) / 60000));
+    return tlkTimed(rec, 'e', mins, 'red', tlkBang);
+  }
+  if (s === 'queued' || p.icon === 'hourglass') return st.hour;
+  if (s === 'done' && tlkAge < 8) return st.tick;
+  return null;
+}
+
+function tlkQ(g) { drawText(g, '?', 4, 1, 'ink'); }
+function tlkBang(g) { drawText(g, '!', 5, 1, 'white'); }
+function tlkKey(g) {
+  rect(g, 2, 5, 3, 3, 'ink'); rect(g, 3, 6, 1, 1, 'lamp'); rect(g, 5, 6, 4, 1, 'ink'); rect(g, 7, 7, 1, 2, 'ink'); rect(g, 9, 7, 1, 1, 'ink');
+}
+function tlkTick(g) {
+  for (let k = 0; k < 7; k++) rect(g, 2 + k, k < 3 ? 6 + k : 10 - k, 1, 1, 'ink');
+}
+
+/** A ring that grows on the floor around the feet when a wait starts, stepped, in buffer px. */
+function tlkRing(g, cx, cy, age) {
+  const r = 5 + Math.round(age * 9);
+  for (let k = 0; k < 14; k++) {
+    const a = (k / 14) * Math.PI * 2;
+    rect(g, cx + Math.round(Math.cos(a) * r) - 1, cy + Math.round(Math.sin(a) * r * 0.45), 2, 1, age < 0.7 ? 'lampHi' : 'lamp');
+  }
+}
+
 function tlkStates() {
   if (tlkStateImgs) return tlkStateImgs;
   const mk = (w, h, fill, draw) => {
@@ -749,12 +821,40 @@ function tlkStates() {
     return b.c;
   };
   tlkStateImgs = {
-    q0: mk(11, 13, 'lamp', (g) => drawText(g, '?', 3, 1, 'ink')),
-    q1: mk(11, 13, 'lampHi', (g) => drawText(g, '?', 3, 1, 'ink')),
-    bang: mk(11, 13, 'red', (g) => drawText(g, '!', 5, 1, 'white')),
     hour: mk(11, 11, 'steelD', (g) => g.drawImage(PROPS.hourglass, 3, 3)),
+    tick: mk(11, 11, 'leafL', tlkTick),
   };
   return tlkStateImgs;
+}
+
+/** The waiting people that the floor camera does not show: { id, name, floor, dir: 'up' | 'down' | 'left' | 'right' }, reused. */
+const OFF_VIEW = [];
+let tlkSparkT = 0;
+
+/** Every frame, after renderBuilding: sparks of typing over the busy desks of the floors drawn in detail, and OFF_VIEW. */
+function tickMarks(cam, T) {
+  let n = 0;
+  const spark = !REDUCED && T - tlkSparkT > 0.25;
+  if (spark) tlkSparkT = T;
+  if (NAV.mode === 'floor') {
+    for (let i = 0; i < PEOPLE.length; i++) {
+      const p = PEOPLE[i];
+      if (!p.present || !p.info || !p.floor || p.tz) continue;
+      const fl = p.floor;
+      if (spark && p.info.state === 'running' && p.seated && fl.tier === 0 && Math.random() < 0.12) {
+        emitParticle(fl.index, PART.spark, p.x + (Math.random() * 10 - 5), p.y - 6, 0, -8, 0.4);
+      }
+      if (p.info.state !== 'waiting') continue;
+      const wy = fl.y + fl.dy + p.y, wx = STAIRS_W + p.x;
+      const dir = wy < cam.y + 12 ? 'up' : wy - 20 > cam.y + cam.bh ? 'down' : wx < cam.x ? 'left' : wx > cam.x + cam.bw ? 'right' : '';
+      if (!dir) continue;
+      let o = OFF_VIEW[n];
+      if (!o) o = OFF_VIEW[n] = { id: '', name: '', floor: '', dir: '' };
+      o.id = p.id; o.name = p.info.title; o.floor = fl.title; o.dir = dir;
+      n++;
+    }
+  }
+  OFF_VIEW.length = n;
 }
 
 /**
@@ -965,11 +1065,12 @@ function tlkDrawBubbles(g, fl, cam, T) {
       tlkNs++;
     }
     const s = p.info.state;
-    const img = s === 'waiting' ? (pulse ? st.q1 : st.q0) : s === 'error' ? st.bang : p.icon === 'hourglass' ? st.hour : null;
+    const img = tlkStateMark(p, s, st, pulse, T);
+    if (img && s === 'waiting' && tlkAge < 1.4 && !REDUCED) tlkRing(g, Math.round(ox) + Math.round(p.x), Math.round(oy) + Math.round(p.y), tlkAge);
     if (!img || tlkTalking(p) || !tlkShownOn(p, fl, filter)) continue;
     const it = tlkItem();
-    it.p = p; it.conv = null; it.img = img; it.w = img.width; it.h = img.height; it.ax = p.x; it.top = p.y - 21; it.feet = p.y;
-    it.fill = s === 'waiting' ? (pulse ? 'lampHi' : 'lamp') : s === 'error' ? 'red' : 'steelD';
+    it.p = p; it.conv = null; it.img = img; it.w = img.width; it.h = img.height; it.ax = p.x; it.top = p.y - 21 - tlkBounce; it.feet = p.y;
+    it.fill = s === 'waiting' ? (pulse ? 'lampHi' : 'lamp') : s === 'error' ? 'red' : s === 'done' ? 'leafL' : 'steelD';
   }
   if (tlkN === 0) return;
 

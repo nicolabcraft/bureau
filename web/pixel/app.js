@@ -153,14 +153,22 @@ function renderDetail(){
   const waiting = d.state === 'waiting';
   $('#dQuestion').hidden = !waiting;
   if(waiting) $('#dQuestionTexte').textContent = d.waitingFor === 'permission' ? 'Une autorisation : il demande si tu l’accordes.' : 'Une réponse : il te pose une question.';
-  $('#dFichiers').innerHTML = d.files && d.files.length ? d.files.map((f) => '<li>' + esc(f) + '</li>').join('') : '<li>Aucun fichier attribué</li>';
-  $('#dRapport').innerHTML = d.report && d.report.text
+  const files = !!(d.files && d.files.length), report = !!(d.report && d.report.text);
+  $('#dFichiers').innerHTML = files ? d.files.map((f) => '<li>' + esc(f) + '</li>').join('') : '';
+  $('#dRapport').innerHTML = report
     ? '<div class="rapport" tabindex="0" role="region" aria-label="Dernier rapport">' + esc(d.report.text) + '</div><small>Déposé <span data-since="' + Number(d.report.at) + '" data-ilya="1">' + esc(ilya(d.report.at)) + '</span></small>'
-    : 'Aucun rapport déposé';
+    : '';
+  ligneVide($('#dFichiers').closest('dd'), !files);   // an empty line says nothing: hidden with its title
+  ligneVide($('#dRapport'), !report);
   $('#bRep').hidden = !waiting;
   const stoppable = d.state === 'running' || d.state === 'queued' || waiting;
   const bs = $('#bStop'); bs.hidden = !stoppable; bs.textContent = stopArmed ? 'Confirmer l’arrêt' : 'Arrêter';
   if(fresh || !el.detail.dataset.id || el.detail.dataset.id !== d.id){ el.detail.dataset.id = d.id; px().portrait($('#portrait'), d.id); }
+}
+function ligneVide(dd, vide){
+  if(!dd) return;
+  dd.classList.toggle('vide-ligne', vide);
+  if(dd.previousElementSibling) dd.previousElementSibling.classList.toggle('vide-ligne', vide);
 }
 function renderList(){
   const w = allWaiting();
@@ -401,6 +409,35 @@ px().onFollow = () => showFollow();
 px().onMove = () => showFollow();
 px().onOpenThread = (id) => openThread(id);
 px().onFloorChange = (pid) => { floorKey = pid == null ? null : String(pid); planTeamId = null; refreshHeader(); if(planOuvert) refreshUI(); };
+
+/* ------------------------------------------------------------ edge pills */
+/* A pill on the edge of the scene for each waiting agent the view does not show (Pixel.offView), 6 at most; a click opens its card. */
+const BORDS = {};
+const FLECHE = {up: 'M12 19V5M5 12l7-7 7 7', down: 'M12 5v14M19 12l-7 7-7-7', left: 'M19 12H5M12 19l-7-7 7-7', right: 'M5 12h14M12 5l7 7-7 7'};
+let bordsSig = '';
+function renderBords(){
+  const zone = $('#zone');
+  if(!zone || !px().offView) return;
+  const list = px().offView().slice(0, 6);
+  const sig = list.map((o) => o.id + ' ' + o.dir).join('|');
+  if(sig === bordsSig) return;
+  bordsSig = sig;
+  for(const d in FLECHE){
+    if(!BORDS[d]){ BORDS[d] = document.createElement('div'); BORDS[d].className = 'bord ' + d; zone.appendChild(BORDS[d]); }
+    BORDS[d].textContent = '';
+  }
+  for(const o of list){
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="' + FLECHE[o.dir] + '"/></svg>';
+    const t = document.createElement('span'); t.textContent = (o.name || 'Sans titre') + ' attend';
+    const s = document.createElement('small'); s.textContent = o.floor;
+    b.append(t, s);
+    b.addEventListener('click', () => { px().select(o.id); if(AG.has(o.id)) ouvrir(o.id); });
+    BORDS[o.dir].appendChild(b);
+  }
+}
+setInterval(renderBords, 300);
 
 /* ------------------------------------------------------------ service link */
 let es = null, backoff = 1000;
