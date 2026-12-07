@@ -2,15 +2,15 @@
   "schema": 2,
   "id": "bureau",
   "name": "Bureau",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Shows Boite's agents as little workers in an office, and gives them a chef, managers and agents so every delegated job has a frame.",
   "homepage": "https://github.com/nicolabcraft/bureau",
   "runtime": "bun",
   "executable": "bureau",
   "artifacts": {
     "any": {
-      "url": "https://github.com/nicolabcraft/bureau/releases/download/v0.2.1/bureau.js",
-      "sha256": "583ba33ff45b4778a5cf850e413efbcdf048b876f0be518161e7b74f506660bc"
+      "url": "https://github.com/nicolabcraft/bureau/releases/download/v0.3.0/bureau.js",
+      "sha256": "80c2ed540d4d81e5ed3ebeea7728bbe5f3819359632e60db522e1f3e47e91f44"
     }
   },
   "permissions": [

@@ -2,24 +2,31 @@
 
 Chaque version publiée sur GitHub reprend sa section de ce fichier, suivie du tuto d'installation complet.
 
-## Prochaine version
+## 0.3.0
 
-- Suivre un agent : bouton « Suivre » de la fiche ou double clic sur lui. La caméra zoome et reste sur lui, d'étage en étage ; « Arrêter de suivre » en haut.
-- Sons de la scène : ascenseur, papiers, bulles, attente, fin, erreur, outils des ouvriers, et les pas et le clavier de l'agent suivi. Activés par défaut, le bouton « Son activé » du bandeau les coupe.
-- Déplacer quelqu'un : un glisser depuis un agent le porte, il part vers l'étage où tu le lâches et s'y installe. C'est visuel seulement, rien ne change dans Boite ; « Remettre à sa place » dans sa fiche.
-- Des ouvriers en casque montent les nouveaux postes et démontent ceux qui partent.
-- Les agents finis quittent leur poste 2 minutes après leur dernière activité ; un clic sur « finis » en haut les liste.
-- Quand l'ascenseur est pris, les agents prennent l'escalier : plus de file d'attente devant la cabine.
-- L'escalier et l'ascenseur s'arrêtent au toit et à la rue.
-- La fiche n'affiche plus « (deviné) ».
-- Salle du conseil : les membres d'un council de Boite n'ont plus de poste, ils s'assoient autour de la table d'une salle fermée de leur étage ; « En séance » s'allume tant qu'ils travaillent, et ils sortent quand ils ont fini. Dans le journal de la vue avancée, leurs échanges ont leur onglet « Séance ».
-- Saisons : en hiver, pulls de Noël et bonnets, neige qui tombe dehors et derrière les fenêtres, neige sur le toit et la rue, un sapin décoré dans les cafétérias en décembre ; en automne, écharpes et feuilles qui tombent ; au printemps, quelques pétales ; en été, des lunettes de soleil.
-- Des agents de nettoyage viennent quand un étage est en bazar (gobelets, feuilles, cartons) et, quand Bureau archive une conversation, emportent les affaires du poste dans un carton « Archives ».
+### Écran plus lisible
 - Qui t'attend se voit mieux : une bulle ambre avec la durée (« 6 min »), un « ? » pour une question, une clé pour une autorisation ; elle rebondit quand l'attente commence puis toutes les 30 secondes. Un agent bloqué a un « ! » rouge avec la durée, un agent qui finit une coche verte.
 - Quelqu'un attend hors de la vue : une pastille au bord de l'écran, avec une flèche vers son étage ; un clic ouvre sa fiche.
 - La barre d'étages donne les chiffres de chaque étage : au travail, t'attendent, bloqués.
-- Fiche plus nette : plus de barre de couleur à gauche, plus de lignes vides. Icônes sur les boutons de l'en-tête, « Son » et « Muet » ; sur téléphone, les icônes seules.
+- Fiche plus nette : plus de barre de couleur à gauche, plus de lignes vides. Icônes sur les boutons de l'en-tête ; sur téléphone, les icônes seules.
 - La puce d'étage en haut à droite de la scène disparaît : la plaque et la barre d'étages disent la même chose.
+
+### Suivre, déplacer, entendre
+- Suivre un agent : bouton « Suivre » de la fiche ou double clic sur lui. La caméra zoome et reste sur lui, d'étage en étage ; « Arrêter de suivre » en haut.
+- Déplacer quelqu'un : un glisser depuis un agent le porte, il part vers l'étage où tu le lâches et s'y installe. C'est visuel seulement, rien ne change dans Boite ; « Remettre à sa place » dans sa fiche.
+- Sons de la scène : ascenseur, papiers, bulles, attente, fin, erreur, outils des ouvriers, et les pas et le clavier de l'agent suivi. Activés par défaut, le bouton « Son » de l'en-tête les coupe (il devient « Muet »).
+
+### La vie de l'immeuble
+- Salle du conseil : les membres d'un council de Boite n'ont plus de poste, ils s'assoient autour de la table d'une salle fermée de leur étage ; « En séance » s'allume tant qu'ils travaillent, et ils sortent quand ils ont fini. Dans le journal de la vue avancée, leurs échanges ont leur onglet « Séance ».
+- Saisons : en hiver, pulls de Noël et bonnets, neige qui tombe dehors et derrière les fenêtres, neige sur le toit et la rue, un sapin décoré dans les cafétérias en décembre ; en automne, écharpes et feuilles qui tombent ; au printemps, quelques pétales ; en été, des lunettes de soleil.
+- Des agents de nettoyage viennent quand un étage est en bazar (gobelets, feuilles, cartons) et, quand Bureau archive une conversation, emportent les affaires du poste dans un carton « Archives ».
+- Des ouvriers en casque montent les nouveaux postes et démontent ceux qui partent.
+
+### Corrections
+- Les agents finis quittent leur poste 2 minutes après leur dernière activité ; un clic sur « finis » en haut les liste.
+- Quand l'ascenseur est pris, les agents prennent l'escalier : plus de file d'attente devant la cabine.
+- L'escalier et l'ascenseur s'arrêtent au toit et à la rue.
+- La fiche et l'organigramme de `boite bureau-mission` n'affichent plus « (deviné) ».
 
 ## 0.2.1
 
