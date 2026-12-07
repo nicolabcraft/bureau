@@ -1,7 +1,7 @@
 /* web/pixel/journal.js : lot L10, voir docs/vue-pixel.md (2.9, 2.10) */
 /*
- * The journal of the advanced view: one line per spoken line of TALK_LOG (talk.js), in four tabs (Tout, Travail,
- * Papotage, Alertes). Fills #journal (shell.html owns the box, nav.js its `hidden`). Lot L10, contract in 2.9.
+ * The journal of the advanced view: one line per spoken line of TALK_LOG (talk.js), in five tabs (Tout, Travail,
+ * Papotage, Séance, Alertes). Fills #journal (shell.html owns the box, nav.js its `hidden`). Lot L10, contract in 2.9.
  * Shares one scope with the other web/pixel files: the public names are buildJournal and refreshJournal, every other
  * top-level name wears `jrn`. Declares only, nothing runs at load.
  *
@@ -28,11 +28,12 @@ const jrnTabs = [
   { id: 'tout', label: 'Tout' },
   { id: 'travail', label: 'Travail' },
   { id: 'papotage', label: 'Papotage' },
+  { id: 'seance', label: 'Séance' },
   { id: 'alertes', label: 'Alertes' },
 ];
-const jrnGroupOf = { delegate: 'travail', report: 'travail', plan: 'travail', answered: 'travail', arrive: 'travail', depart: 'travail', chat: 'papotage', blocked: 'alertes', waiting: 'alertes' };
-const jrnKindLabel = { delegate: 'Délégation', report: 'Rapport', plan: 'Plan', answered: 'Réponse', arrive: 'Arrivée', depart: 'Départ', chat: 'Papotage', blocked: 'Blocage', waiting: 'Attente' };
-const jrnKindColour = { delegate: '#9A6B4B', report: '#8FD9C4', plan: '#AEB8C8', answered: '#86B06E', arrive: '#9CC7D8', depart: '#7C879A', chat: '#4A5875', blocked: '#E0645A', waiting: '#F0C36A' };
+const jrnGroupOf = { delegate: 'travail', report: 'travail', plan: 'travail', answered: 'travail', arrive: 'travail', depart: 'travail', chat: 'papotage', seance: 'seance', blocked: 'alertes', waiting: 'alertes' };
+const jrnKindLabel = { delegate: 'Délégation', report: 'Rapport', plan: 'Plan', answered: 'Réponse', arrive: 'Arrivée', depart: 'Départ', chat: 'Papotage', seance: 'Séance', blocked: 'Blocage', waiting: 'Attente' };
+const jrnKindColour = { delegate: '#9A6B4B', report: '#8FD9C4', plan: '#AEB8C8', answered: '#86B06E', arrive: '#9CC7D8', depart: '#7C879A', chat: '#4A5875', seance: '#A99BD0', blocked: '#E0645A', waiting: '#F0C36A' };
 const jrnMax = 300;
 const jrnNearEnd = 36;           // px from the end of the list that still count as « at the end »
 
@@ -44,7 +45,7 @@ let jrnMore = null;              // the « N nouvelles » button
 let jrnTabEls = [];
 let jrnSel = 'tout';
 let jrnRecs = [];                // { e, li, group }
-let jrnCounts = { tout: 0, travail: 0, papotage: 0, alertes: 0 };
+let jrnCounts = { tout: 0, travail: 0, papotage: 0, seance: 0, alertes: 0 };
 let jrnPending = 0;              // lines added out of sight, in the shown tab
 let jrnDone = new WeakSet();     // TALK_LOG entries already shown
 let jrnOff = null;               // onTalk unsubscribe
@@ -71,7 +72,7 @@ const jrnCss = `
 .jrn-onglet:focus-visible{position:relative;z-index:2}
 .jrn-corps{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}
 .jrn-liste{flex:1;min-height:0;margin:0;padding:0;list-style:none;overflow:auto;overscroll-behavior:contain;scrollbar-color:var(--ligne2) var(--panneau)}
-.jrn-liste[data-o=travail] .jrn-l:not(.jrn-g-travail),.jrn-liste[data-o=papotage] .jrn-l:not(.jrn-g-papotage),.jrn-liste[data-o=alertes] .jrn-l:not(.jrn-g-alertes){display:none}
+.jrn-liste[data-o=travail] .jrn-l:not(.jrn-g-travail),.jrn-liste[data-o=papotage] .jrn-l:not(.jrn-g-papotage),.jrn-liste[data-o=seance] .jrn-l:not(.jrn-g-seance),.jrn-liste[data-o=alertes] .jrn-l:not(.jrn-g-alertes){display:none}
 .jrn-l{position:relative;border-bottom:1px solid #2A3548}
 .jrn-l::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--jrn-c,#4A5875);pointer-events:none}
 .jrn-b{display:grid;grid-template-columns:64px minmax(0,1fr);gap:1px 8px;width:100%;padding:7px 10px 8px 13px;border:0;border-radius:0;background:transparent;color:var(--texte);font:inherit;text-align:left;cursor:pointer}

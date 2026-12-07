@@ -56,6 +56,7 @@ const Pixel = {
   moveBack(id) { return !!id && moveBack(id); },
   portrait(canvas, id) { drawPortrait(canvas, id); },
   toast(text, ms, err) { toast(text, ms, err); },
+  offView() { return OFF_VIEW; },   // waiting people the floor view does not show (talk.js tickMarks): { id, name, floor, dir }
   view(mode) {
     if (mode === undefined) return NAV.mode;
     navSetMode(mode);
@@ -181,6 +182,7 @@ function booRender(T) {
     } else {
       setFloorTiers(floorCam);
       renderBuilding(g, booTg, floorCam, T);
+      tickMarks(floorCam, T);
       drawMove(g, floorCam, T);
       booTextClear = true;
       presentBuffer(booScene, booBuf, floorCam.zoom);
@@ -196,6 +198,11 @@ function booRender(T) {
 
 /* ------------------------------ page ------------------------------ */
 
+/* Lucide volume-2 and volume-x, for the sound switch. */
+const BOO_SPK = '<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5Z"/>';
+const BOO_VOL = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + BOO_SPK + '<path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/></svg>';
+const BOO_MUTE = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + BOO_SPK + '<path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg>';
+
 /** Sounds of the scene: the switch in the header, a short pop for each line said on the floor in view. */
 function booSounds() {
   soundInit();
@@ -203,7 +210,8 @@ function booSounds() {
   const show = () => {
     if (!b) return;
     b.setAttribute('aria-pressed', String(SOUND.on));
-    b.textContent = SOUND.on ? 'Son activé' : 'Son coupé';
+    b.setAttribute('aria-label', SOUND.on ? 'Son activé' : 'Son coupé');
+    b.innerHTML = (SOUND.on ? BOO_VOL : BOO_MUTE) + '<span class="t">' + (SOUND.on ? 'Son' : 'Muet') + '</span>';
   };
   if (b) {
     b.hidden = false;
@@ -265,6 +273,16 @@ window.Pixel = Pixel;
 window.__pixel = {
   seed(n) { seedRandom(n); },
   hour(h) { setHourOverride(h); },
+  season(name) {   // 'hiver' | 'printemps' | 'ete' | 'automne', null for the real one; returns the season of the scene
+    if (name !== undefined && typeof setSeasonOverride === 'function') setSeasonOverride(name);
+    return typeof sceneSeason === 'function' ? sceneSeason() : null;
+  },
+  litter(index, n) {   // drops n pieces of mess on a floor, for the demo and captures; returns how many it has
+    const fl = FLOORS[index];
+    if (!fl || typeof janitorsLitter !== 'function') return 0;
+    janitorsLitter(fl, n);
+    return janitorsMess(fl);
+  },
   freeze(on) {
     booFrozen = !!on;
     skySetTime(booFrozen ? booLastT : null);

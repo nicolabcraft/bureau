@@ -438,21 +438,23 @@ Ordre de `PIXEL_FILES` (aussi l'ordre de chargement). Un lot ne touche que ses f
 | 8 | `web/pixel/actions.js` | L4 | `act` | actions de vie de bureau (générateurs) |
 | 9 | `web/pixel/people.js` | L4 | `ppl` | personnages, états, trajets, passage par les tours, entrée et départ |
 | 10 | `web/pixel/sky.js` | L7 | `sky` | ciel, rue, heure, lumière de nuit |
-| 11 | `web/pixel/build.js` | L7 | `bld` | chantier d'un étage et grue |
-| 12 | `web/pixel/works.js` | ouvriers | `works` | ouvriers qui montent et démontent un poste (`desk.work`), cartons |
-| 13 | `web/pixel/dialogues.js` | L5 | `dlg` | **pur** : catalogue (section 1) et choix des répliques |
-| 14 | `web/pixel/talk.js` | L5 | `tlk` | discussions, bulles, papotage, journal des échanges |
-| 15 | `web/pixel/dialog.js` | L5 | `dbx` | boîte de dialogue à portraits |
-| 16 | `web/pixel/nav.js` | L6 | `nav` | vue affichée, défilement entre étages, règle de zoom, suivre une personne |
-| 17 | `web/pixel/facade.js` | L6 | `fac` | barre d'étages à droite |
-| 18 | `web/pixel/input.js` | L6 | `inp` | souris, toucher, clavier, désignation d'un objet |
-| 19 | `web/pixel/moves.js` | déplacer | `mov` | déplacer quelqu'un d'un étage à l'autre au glisser, pour l'oeil seulement (`localStorage` `bureau.places`) |
-| 20 | `web/pixel/ui.js` | L6 | `ui` | en-tête, compteurs, puce d'étage, infobulle, horloge, fiche (aide), mobile |
-| 21 | `web/pixel/advanced.js` | L9 | `adv` | vue avancée : géométrie de la coupe et rendu |
-| 22 | `web/pixel/tubes.js` | L9 | `tub` | tubes, capsules, grue de la coupe |
-| 23 | `web/pixel/journal.js` | L10 | `jrn` | journal des échanges (DOM) |
-| 24 | `web/pixel/techplan.js` | L10 | `tec` | plan technique (rendu sur le canevas) |
-| 25 | `web/pixel/boot.js` | L6 | `boo` | applyOffice, boucle, `window.Pixel`, `window.__pixel` |
+| 11 | `web/pixel/season.js` | saisons | `sea` | saison de la scène, tenues de saison, météo dehors et derrière les vitres, sapin de décembre |
+| 12 | `web/pixel/build.js` | L7 | `bld` | chantier d'un étage et grue |
+| 13 | `web/pixel/works.js` | ouvriers | `works` | ouvriers qui montent et démontent un poste (`desk.work`), cartons |
+| 14 | `web/pixel/janitors.js` | nettoyage | `jan` | bazar des étages, agents de nettoyage, cartons d'archives |
+| 15 | `web/pixel/dialogues.js` | L5 | `dlg` | **pur** : catalogue (section 1) et choix des répliques |
+| 16 | `web/pixel/talk.js` | L5 | `tlk` | discussions, bulles, papotage, journal des échanges |
+| 17 | `web/pixel/dialog.js` | L5 | `dbx` | boîte de dialogue à portraits |
+| 18 | `web/pixel/nav.js` | L6 | `nav` | vue affichée, défilement entre étages, règle de zoom, suivre une personne |
+| 19 | `web/pixel/facade.js` | L6 | `fac` | barre d'étages à droite |
+| 20 | `web/pixel/input.js` | L6 | `inp` | souris, toucher, clavier, désignation d'un objet |
+| 21 | `web/pixel/moves.js` | déplacer | `mov` | déplacer quelqu'un d'un étage à l'autre au glisser, pour l'oeil seulement (`localStorage` `bureau.places`) |
+| 22 | `web/pixel/ui.js` | L6 | `ui` | en-tête, compteurs, infobulle, horloge, fiche (aide), mobile |
+| 23 | `web/pixel/advanced.js` | L9 | `adv` | vue avancée : géométrie de la coupe et rendu |
+| 24 | `web/pixel/tubes.js` | L9 | `tub` | tubes, capsules, grue de la coupe |
+| 25 | `web/pixel/journal.js` | L10 | `jrn` | journal des échanges (DOM) |
+| 26 | `web/pixel/techplan.js` | L10 | `tec` | plan technique (rendu sur le canevas) |
+| 27 | `web/pixel/boot.js` | L6 | `boo` | applyOffice, boucle, `window.Pixel`, `window.__pixel` |
 
 Hors portée commune : `web/pixel/shell.html` (balisage et CSS, marque `<!-- scripts -->`) et `web/pixel/app.js` (liaison avec le service), tous deux L6.
 
@@ -468,7 +470,7 @@ Fichiers hors `web/pixel/`, un seul propriétaire chacun :
 | `scripts/mesure-pixel.js`, `README.md`, `wiki/`, `CHANGELOG.md`, `boite-plugin.json` (par `bun run pack`) | L8 |
 | `docs/vue-pixel.md` | A2 (sections 1 et 2) ; L8 ajoute une section 3 (vérification) sans toucher aux deux premières |
 
-**Étape 0, faite par le manager Développement avant de lancer L3 :** créer les 22 fichiers vides (25 aujourd'hui : `sound.js`, `works.js` et `moves.js` sont venus après) avec leur en-tête (`/* web/pixel/<nom>.js : lot Lx, voir docs/vue-pixel.md */`), écrire `PIXEL_FILES` et `readPage` / `readIsoPage` dans `src/page.ts`, un `shell.html` minimal (un canevas `#scene`, les ids de 2.10), un `app.js` minimal et le **squelette de `boot.js`** (`applyOffice`, boucle, `window.Pixel`, `window.__pixel` dans l'ordre de 2.10, appels aux fonctions des autres lots protégés par `typeof fn === 'function'` tant qu'elles n'existent pas ; L6 retire ces gardes à la fin), et faire passer les contrôles actuels de `test/page.test.ts` sur `readIsoPage()` (la vue isométrique) pour que `bun test` reste vert. Ainsi `bun run demo` sert la page dès le premier lot, et `src/page.ts` et `test/page.test.ts` ne sont plus édités avant L8.
+**Étape 0, faite par le manager Développement avant de lancer L3 :** créer les 22 fichiers vides (27 aujourd'hui : `sound.js`, `works.js`, `moves.js`, `season.js` et `janitors.js` sont venus après) avec leur en-tête (`/* web/pixel/<nom>.js : lot Lx, voir docs/vue-pixel.md */`), écrire `PIXEL_FILES` et `readPage` / `readIsoPage` dans `src/page.ts`, un `shell.html` minimal (un canevas `#scene`, les ids de 2.10), un `app.js` minimal et le **squelette de `boot.js`** (`applyOffice`, boucle, `window.Pixel`, `window.__pixel` dans l'ordre de 2.10, appels aux fonctions des autres lots protégés par `typeof fn === 'function'` tant qu'elles n'existent pas ; L6 retire ces gardes à la fin), et faire passer les contrôles actuels de `test/page.test.ts` sur `readIsoPage()` (la vue isométrique) pour que `bun test` reste vert. Ainsi `bun run demo` sert la page dès le premier lot, et `src/page.ts` et `test/page.test.ts` ne sont plus édités avant L8.
 
 ### 2.3 Moteur (L2) : `palette.js`, `font.js`, `engine.js`
 
@@ -740,12 +742,15 @@ Conversation = {
 const CONVERSATIONS = [];
 function syncTalk(office)                        // plays the unseen events of office.events (1.7); the first state only marks them seen; keeps 8 pending events at most, ignores those older than 30 s; 4 conversations at once
 function tickTalk(dt)                            // chatter starts here: two people at rest on the same floor and the same break spot
-function drawBubbles(g, fl, cam, T)              // state bubbles (« ? », « ! », hourglass) and speech bubbles of floor fl, in buffer px via floorToScreen, placed without overlap, kept inside the plate and above the dialog box; a state bubble with no room is omitted, a speech bubble with no room is omitted for that frame (the dialog box keeps the line)
+function drawBubbles(g, fl, cam, T)              // state bubbles (« ? » or key and how long, « ! » and how long, hourglass, tick; 2.17) and speech bubbles of floor fl, in buffer px via floorToScreen, placed without overlap, kept inside the plate and above the dialog box; a state bubble with no room is omitted, a speech bubble with no room is omitted for that frame (the dialog box keeps the line)
 function bubbleRects(fl) -> [[x, y, w, h, conv | null]]   // plan px of the bubbles drawn this frame on fl (reused array), so that drawFloorLabels leaves a bubble uncovered
 function bubbleAt(fl, px, py) -> Conversation | null   // plan px of floor fl
 function openDialogFor(conv)                     // click on a bubble or a pair: dialog.js
-const TALK_LOG = [];                             // { at, convId, kind, floorId, fromId, toId, who, name, idx, text }, one entry per spoken line, 300 at most; who = id of the thread that speaks, name = its name, idx = index of the line in the conversation
+const TALK_LOG = [];                             // { at, convId, kind, floorId, fromId, toId, who, name, idx, text }, one entry per spoken line, 300 at most; who = id of the thread that speaks, name = its name, idx = index of the line in the conversation; kind 'seance' for an exchange of the council room
+function talkKind(conv) -> kind                 // 'seance' when conv.council (council room), else conv.kind: kind of the TALK_LOG entries and label of the dialog box
 function onTalk(fn) -> unsubscribe               // fn({ type: 'start' | 'line' | 'end', conv, entry }): the capsules (L9) and the journal (L10) listen here
+function tickMarks(cam, T)                       // every frame of the floor view, after renderBuilding: sparks of typing over busy desks, fills OFF_VIEW (2.17)
+const OFF_VIEW = [];                             // { id, name, floor, dir: 'up' | 'down' | 'left' | 'right' }: waiting people the floor camera does not show, reused
 ```
 
 `dialog.js` : la boîte à portraits en bas de la scène (`#dialog` dans le balisage, 2.10) : deux portraits (`drawPortrait`), le nom, les répliques de la discussion jusqu'ici, « Ouvrir la conversation ». Elle suit la discussion en cours ; une discussion terminée reste lisible jusqu'à la fermeture.
@@ -805,8 +810,7 @@ function bindInput(canvas)
 function pickScene(sx, sy) -> { kind: 'person' | 'bubble' | 'floor' | null, id }   // floor view: floorAtY, towerPersonAt, personAt, bubbleAt (screen px to world, world to plan px of that floor); id = person id, conversation id or floor index; advanced view: advPick
 
 // ui.js
-function updateHud(office)                       // counters, summary, clock and the floor chip; it does not write the banner nor the plan button (app.js writes « Qui m'attend » and its count, the plan button, the banner and the empty state)
-function updateFloorChip(index)                  // the chip top right of the scene: « 1er étage : Boutique », « 12 agents, 1 attend » or « Chantier en cours »
+function updateHud(office)                       // counters, summary and clock; it does not write the banner nor the plan button (app.js writes « Qui m'attend » and its count, the plan button, the banner and the empty state)
 function showTip(person, sx, sy)                 // hover tip: name, role and service, state and since, lot
 function hideTip()
 function toast(text, ms, err)                   // err: error style
@@ -840,9 +844,9 @@ function drawCapsules(g, T)
 function drawCrane(g, T)                         // crane of the section, over the floor being built
 
 // journal.js : fills #journal (2.10); lines come from TALK_LOG and onTalk
-function buildJournal()                          // tabs Tout, Travail, Papotage, Alertes
+function buildJournal()                          // tabs Tout, Travail, Papotage, Séance, Alertes
 function refreshJournal()
-//   Travail = delegate, report, plan, answered, arrive, depart; Papotage = chat; Alertes = blocked, waiting
+//   Travail = delegate, report, plan, answered, arrive, depart; Papotage = chat; Séance = seance; Alertes = blocked, waiting
 //   hover on a line: advHighlight([fromId, toId]); click: advFocus(id)
 
 // techplan.js : the « Plan technique » view, drawn on the canvas when NAV.plan is true
@@ -861,11 +865,10 @@ Ids du balisage (`shell.html`, L6), avec ce qui y écrit :
 | `#scene` (canevas) | la vue, étage ou avancée | boot.js |
 | `#texte` (canevas) | couche de texte nette, mêmes dimensions que `#scene`, en pixels de l'appareil (2.4) | boot.js (taille), floor.js (contenu) |
 | `#etages` (div) | barre d'étages à droite (boutons), avec `#zoom` (- ×2 +) et `#pan` (Escalier, Étage, Ascenseur, téléphone) à côté | facade.js, nav.js |
-| `#puce` | puce d'étage en haut à droite de la scène | ui.js |
 | `#bVueAvancee`, `#bPlanTech` | boutons de l'en-tête | ui.js (état), nav.js (action) |
 | `#dialog` | boîte de dialogue à portraits | dialog.js |
 | `#journal` | journal, onglets compris | journal.js |
-| `#fiche`, `#bAttente`, `#bPlan`, `#bandeau`, `#toast` | fiche, « Qui m'attend », plan de mission, bandeau, messages (comme `web/index.html`) ; le compteur « finis » de `#compteur` est un bouton (`data-finis`) qui ouvre dans `#fiche` la liste « Finis » (`#pFinis`, `OfficeState.finished`, un clic ouvre la conversation) | app.js (bouton « Qui m'attend » et son compte, plan, liste « Finis », bandeau, état vide), ui.js (compteurs dont le bouton « finis », résumé, horloge, puce) |
+| `#fiche`, `#bAttente`, `#bPlan`, `#bandeau`, `#toast` | fiche, « Qui m'attend », plan de mission, bandeau, messages (comme `web/index.html`) ; le compteur « finis » de `#compteur` est un bouton (`data-finis`) qui ouvre dans `#fiche` la liste « Finis » (`#pFinis`, `OfficeState.finished`, un clic ouvre la conversation) | app.js (bouton « Qui m'attend » et son compte, plan, liste « Finis », bandeau, état vide), ui.js (compteurs dont le bouton « finis », résumé, horloge) |
 | `#zone` (main), `#infobulle` | zone de la scène ; infobulle de survol | shell.html, ui.js |
 | `#pied` | curseur d'heure de démonstration, seulement avec `?demo=1` | ui.js |
 
@@ -887,6 +890,7 @@ window.Pixel = {
   sound(on),                 // switches the sounds; no argument: returns whether they are on
   moved(id),                 // { id, title, name } of the floor that agent was carried to (moves.js), or null
   moveBack(id),              // puts a carried agent back on its own floor; false when it was not moved
+  offView(),                 // OFF_VIEW of talk.js (2.17): app.js reads it every 300 ms for the pills on the edge of the scene
   onFollow: null,            // set by app.js: (id | null) => following started or stopped
   onMove: null,              // set by app.js: (id) => somebody was carried to another floor or put back
 };
@@ -895,8 +899,8 @@ function applyOffice(office)     // boot.js. First state: everything placed with
                                  // syncFloors and syncPeople read moveApply(office): the people carried to another floor stand there (moves.js).
                                  // An empty state received while the core is not 'connected' is ignored (as in the isometric view).
 function getOffice() -> OfficeState | null   // the last state applied
-// Frame, in this order (boot.js): update: setFloorTiers, tickFloors (worksTick), tickBuild, tickPeople, tickTalk, tickCapsules, tickParticles, moveTick, navTick.
-// render: renderBuilding (clears #texte, draws the labels) then drawMove in the floor view, or renderAdvanced (then drawTechPlan if NAV.plan); presentBuffer; updateFloorBar.
+// Frame, in this order (boot.js): update: setFloorTiers, tickFloors (worksTick, janitorsTick, seasonTick), tickBuild, tickPeople, tickTalk, tickCapsules, tickParticles, moveTick, navTick.
+// render: renderBuilding (clears #texte, draws the labels) then tickMarks and drawMove in the floor view, or renderAdvanced (then drawTechPlan if NAV.plan); presentBuffer; updateFloorBar.
 ```
 
 Points d'accroche pour les tests et les captures : `window.__pixel` (boot.js, toujours présent, sans effet sur la page) :
@@ -904,6 +908,7 @@ Points d'accroche pour les tests et les captures : `window.__pixel` (boot.js, to
 ```js
 window.__pixel = {
   seed(n), hour(h | null), freeze(on), advance(seconds),   // advance runs the simulation without drawing: fast, reproducible
+  season(name | null), litter(index, n),                    // season of the scene (2.14); n pieces of mess on a floor (2.15)
   floors(), people(), conversations(), log(), stats(),     // plain data copies for assertions
   goto(index), view(mode), emit(event),                    // emit: plays a fake OfficeEvent (L5 can work before L1 is done)
   perf(),                                                   // startLoop().stats()
@@ -984,6 +989,79 @@ Moyens, par fichier : décor statique (plateau et dalle) pré-rendu hors écran 
 
 Les noms de 2.3 à 2.10 ne changent qu'avec un accord écrit ici.
 
+### 2.14 Saisons : `season.js`
+
+La saison suit le calendrier réel : hiver de décembre à février, printemps de mars à mai, été de juin à août, automne de septembre à novembre. `?saison=hiver|printemps|ete|automne` dans l'adresse ou `__pixel.season(nom)` la forcent (démo, captures).
+
+```js
+function seasonOf(date: Date) -> 'hiver' | 'printemps' | 'ete' | 'automne'   // pure
+function sceneSeason() -> season                // setSeasonOverride, then ?saison=, then the real one (cached 60 s)
+function setSeasonOverride(name | null)          // changes the season and rebuilds the look of every person (p.look = lookFor(...), p.sheet = null)
+function seasonOutfit(id, role, season) -> { sweater, cuff, hat, scarf, shade, shades } | null   // stable by hash(id)
+function seasonTick(dt)                          // weather clock (frozen with REDUCED), notices a change of the real season
+function drawWeather(g, cam, T)                  // world px, after drawCity: falling flakes, leaves or petals, snow on the roof and the street, carpet of leaves
+function drawWeatherFloor(g, fl, T)              // plan px, after the static decor: the same weather behind the windows of the back wall, clipped to the glass
+function seasonDrawables(fl) -> [{ sy, draw(g, T) }]   // the decorated tree of December, in the cafeteria, on 4 free cells
+```
+
+- Tenues : en hiver 40 % de pulls de Noël (rouge ou vert, poignets de l'autre couleur, jamais pour le chef) et 30 % de bonnets, certains les deux ; en automne 28 % d'écharpes ; en été 30 % de lunettes de soleil ; rien au printemps. `lookFor` (sprites.js) ajoute `outfit`, la saison entre dans la clé de cache des planches ; les nouvelles lettres de planche sont B (bonnet), k et l (écharpe et son ombre), Y (poignet).
+- Météo : tableaux typés préalloués, 120 éléments dehors et 30 derrière les vitres, 150 au plus. Avec REDUCED, rien ne tombe : seules la neige posée et les feuilles au sol restent. En été, une lumière un peu plus chaude le jour.
+
+### 2.15 Nettoyage : `janitors.js`
+
+Le bazar et les agents de nettoyage. Ce ne sont pas des personnes de `PEOPLE` : pas de clic, pas de compteur, dessinés dans les objets triés de l'étage comme les ouvriers de `works.js`.
+
+```js
+const JANITOR_LOOK                               // sprites.js: grey blue overalls and a cap
+function janitorsTick(dt)                        // called by tickFloors: mess left by people, calls a cleaner, moves the cleaners
+function janitorsDrawables(fl) -> [{ sy, draw(g, T) }]   // cleaner, trolley, mess, the « Archives » box
+function janitorsMess(fl) -> count               // pieces of mess on a floor
+function janitorsLitter(fl, n)                   // drops n pieces (demo and tests)
+function janNeedsCleaner(count, jobs, hour) -> boolean   // pure: 5 pieces or more, or 1 after 20 h
+function janNearest(items, x, y) -> index        // pure: the closest piece first
+```
+
+- Le bazar : une pause café, micro-ondes, imprimante ou une discussion laisse parfois un gobelet, des feuilles, du papier froissé ou une assiette près de la personne ; un départ laisse un carton au poste vide. 14 objets au plus par étage. Rien au premier état reçu, rien avec REDUCED.
+- L'agent arrive par le palier (escalier ou ascenseur) avec son chariot à 48 px/s, va d'objet en objet (`findPath`, le plus proche d'abord), balaie 1 à 1,5 s avec un peu de poussière, puis repart. Au plus 1 par étage et 2 dans l'immeuble.
+- Les archives : une conversation que Bureau archive (événement `depart` avec `reason: 'archived'`, ou nouvelle note de `OfficeState.archives`) fait venir un agent au poste de celui qui part ; il range ses affaires dans un carton « Archives » posé sur le chariot et l'emporte. Ce n'est que l'image de l'archivage que le service décide déjà (`src/archive.ts`) : la vue n'archive rien.
+
+### 2.16 Salle du conseil : `floorplan.js`, `floor.js`, `people.js`
+
+Un membre de council (`OfficeAgent.council`, reconnu par le service au titre « Council · membre · demande » d'un fil enfant) n'a pas de poste : il s'assoit dans la salle du conseil de son étage. Chaque plateau a cette salle, fermée, à droite de l'imprimante : 14 x 5 cases (112 x 40 px), vitres dépolies, stores baissés, porte vitrée qui glisse au passage, table ovale et 6 sièges (3 de face derrière la table, 3 de dos devant), les suivants debout.
+
+```js
+// floorplan.js
+FloorSpec.councils = [{ key, topic, memberIds }]   // one per council (council.key), members oldest first, councils by their oldest member
+function councilOrder(spec) -> [agentId]           // members of every council in seat order: seat k belongs to councilOrder(spec)[k]
+FloorPlan.council = { rect, door, seats, stands, table, sign }   // rect in cells; seats: 6 Spots { x, y, f, px, py }; stands: Spots of the aisles; table in px; sign 'Salle du conseil'
+// floor.js
+fl.doors.council, fl.doorT.council               // the door, opened by openDoor(fl, 'council')
+// people.js
+Person.inCouncil, cs, csFloor, seatFace          // a member walks in, closes the door, sits and types; done, it stands up and leaves like a finished agent
+// actions.js, dialogues.js, talk.js
+ACTIONS.council, kind 'council' (ACT_KINDS, pickLines, buildVars with sujet), tlkCouncilScan   // an exchange every 20 to 40 s from 2 members in the room, logged as 'seance' (talkKind)
+```
+
+- Un membre n'est ni dans une salle d'équipe, ni dans un bureau vitré, ni en open space. Appeler un council ne fait pas d'un fil un manager (`src/state.ts`).
+- La plaque « Salle du conseil » est sur le mur du fond ; « En séance » s'allume (voyant rouge, sans halo) tant qu'un membre est `running` ou `queued`.
+- Le plan reste statique : `flrSignature` ignore les councils, les membres viennent de `fl.spec.councils`.
+- Avec la salle, un étage à trois bureaux vitrés n'a plus la place dans `COLS_MAX` : son troisième bureau passe en open space. Avec un bureau vitré ou moins, l'horloge passe à x 232 pour laisser la plaque libre.
+- Vue avancée : les membres sont assis côte à côte dans une niche de la coupe.
+- Journal : les échanges de la salle ont leur onglet « Séance », entre Papotage et Alertes ; la boîte de dialogue les annonce « Séance ».
+- Démo : trois membres dans la Boutique vers 5 s, finis à 70, 76 et 82 s.
+
+### 2.17 Signal net : `talk.js`, `facade.js`, `app.js`, `shell.html`
+
+Rework de l'écran du 2026-12-07 (option A « Signal net », choisie par Nicolas parmi trois maquettes, après un council). La mise en page ne change pas ; le signal se lit mieux.
+
+- Bulles d'état (`tlkStateMark`) : attente = bulle ambre avec « ? » (question) ou une clé (autorisation) et la durée (« à l'instant », « 6 min », « 2 h ») ; elle rebondit trois fois quand l'attente commence, avec un anneau au sol, puis toutes les 30 s ; le premier état vu d'un agent ne rebondit pas. Erreur = « ! » rouge et la durée. En file = sablier. Fini = coche verte 8 s. `REDUCED` : ni rebond ni anneau. La bulle à durée est mise en cache par agent jusqu'à la minute suivante.
+- Travail : de petites étincelles de frappe au-dessus des postes occupés des étages dessinés en détail (`tickMarks`, 1 chance sur 8 toutes les 0,25 s par agent, rien sous `REDUCED`).
+- Pastilles de bord : chaque agent qui attend hors de la vue de l'étage (au-dessus, en dessous, à gauche, à droite) a une pastille ambre au bord de la scène, avec une flèche Lucide, « Nom attend » et son étage ; 6 au plus ; un clic amène la vue sur lui et ouvre sa fiche (`Pixel.offView`, `renderBords` d'app.js).
+- Barre d'étages : chaque étage porte ses chiffres non nuls (`facCounts`) : menthe au travail, ambre t'attend, rouge bloqué ; sur téléphone, seulement ambre et rouge. L'étage affiché a un fond plus clair et une bordure fine, sans barre de couleur à gauche ; le libellé lu dit aussi les bloqués.
+- Fiche : plus de barre de couleur à gauche (fond teinté et bordure fine), les lignes vides (« Fichiers », « Dernier rapport ») sont masquées avec leur titre, « Répondre » passe en premier.
+- En-tête : icônes Lucide sur « Qui m'attend », « Plan de mission », « Vue avancée », « Plan technique » et le son (volume-2, volume-x : « Son », « Muet ») ; sur téléphone, les icônes seules. Un bouton enfoncé n'est plus vert plein. Les compteurs ont un cadre fin. Les messages passent en bas de la scène.
+- La puce d'étage en haut à droite de la scène (`#puce`, `updateFloorChip`) est retirée : la plaque de l'étage et la barre disent la même chose.
+
 ## 3. Vérification
 
 ### 3.1 Commandes
@@ -1025,6 +1103,18 @@ Budget (2.12) : images/s au moins 60, pire image au plus 34 ms, CPU/image au plu
 - Étage de nuit : un seul passage a dépassé (40 ms). Relancé seul, trois passages donnent une pire image de 26,7 ms, budget tenu. Le temps de calcul JavaScript reste à 2,5 ms au plus : l'écart vient d'hors de la boucle (composition du navigateur, ramasse-miettes), cause non trouvée.
 - 75 images/s est probablement le rafraîchissement de l'écran de mesure, pas un plafond de la vue.
 - Les personnages et les conversations de la démo continuent de changer pendant la mesure : elle n'est pas figée.
+
+Relevée de nouveau le 2026-12-07, en hiver (neige dehors, pulls et bonnets, sapin des cafétérias), avec la salle du conseil, les agents de nettoyage, les bulles d'attente avec durée et les pastilles de bord. Mêmes conditions.
+
+| Mesure | images/s | pire image (ms) | CPU/image (ms) | CPU max (ms) | Ko/image | budget |
+|---|---|---|---|---|---|---|
+| Étage, jour (3 étages à l'écran) | 75 | 13,5 | 0,66 | 2 | 8 | tenu |
+| Étage, nuit (3 étages à l'écran) | 75 | 13,5 | 0,62 | 2 | 9 | tenu |
+| Défilement d'un étage au suivant | 75 | 13,5 | 0,91 | 4,9 | 10 | tenu |
+| Vue avancée, capsules en cours | 75 | 13,5 | 0,84 | 3,6 | 4 | tenu |
+| Plan technique | 75 | 13,5 | 1,28 | 3,7 | 7 | tenu |
+
+- Budget tenu partout, la nuit comprise. Le CPU max du défilement (4,9 ms) est un pic isolé : la moyenne reste sous 1 ms par image.
 
 ### 3.3 Démo
 

@@ -20,7 +20,7 @@
 
 const PEOPLE = [];
 
-const ACT_KINDS = ['type', 'wait', 'bench', 'coffee', 'smoke', 'fountain', 'printer', 'board', 'micro', 'plants', 'stretch', 'window', 'phone', 'sleep', 'rail', 'read', 'sofa', 'chat', 'deliver', 'lift', 'stairs', 'walk'];
+const ACT_KINDS = ['type', 'wait', 'bench', 'coffee', 'smoke', 'fountain', 'printer', 'board', 'micro', 'plants', 'stretch', 'window', 'phone', 'sleep', 'rail', 'read', 'sofa', 'chat', 'deliver', 'lift', 'stairs', 'walk', 'council'];
 
 const pplById = new Map();
 const pplSeen = new Set();
@@ -55,6 +55,7 @@ function pplMake(info, targetId) {
     co: null, res: [], t: rnd(0, 5), acc: 0, nod: 0, trip: 0, dirty: false,
     arrival: false, arriving: false, deliverPending: false, gone: false, faults: 0,
     sheet: null, sheetV: undefined, dr: null, inCab: false, held: false,
+    inCouncil: false, cs: -1, csFloor: null, seatFace: 'down',   // council room (ppl council section): in the room, claimed slot and its floor, facing of the seat
   };
   p.dr = { sy: 0, draw: (g, T) => pplDraw(g, p, p.x, p.y, T) };
   return p;
@@ -112,6 +113,8 @@ function pplPlace(p, fl) {
   if (d) {
     p.x = d.x + 20; p.y = d.y + 4; p.cx = d.seat.x; p.cy = d.seat.y;
     p.dir = d.facing || 'down'; p.seated = true; p.seatId = d.id; p.pose = 'sit';
+  } else if (pplInSession(p, fl)) {
+    pplCouncilPlace(p, fl);
   } else {
     const c = pplStandCell(p);
     p.cx = c.x; p.cy = c.y; p.x = c.x * CELL + 4; p.y = c.y * CELL + 7;
@@ -177,6 +180,8 @@ function pplRemove(p) {
   p.gone = true;
   p.present = false;
   p.visible = false;
+  pplCouncilFree(p);
+  p.inCouncil = false;
   if (p.co) { try { p.co.return(); } catch (e) { /* running generator */ } p.co = null; }
   actRelease(p);
   if (LIFT.owner === p) { LIFT.owner = null; LIFT.want = 0; }
@@ -445,7 +450,7 @@ function* personWalkTo(p, cx, cy) {
 
 /** Turns p towards another person (a seated person keeps facing their screen). */
 function personFaceTo(p, other) {
-  if (p.seated) { p.dir = p.desk && p.seatId ? p.desk.facing || 'down' : 'down'; return; }
+  if (p.seated) { p.dir = p.inCouncil ? p.seatFace : p.desk && p.seatId ? p.desk.facing || 'down' : 'down'; return; }
   const dx = other.x - p.x;
   const dy = other.y - p.y;
   p.dir = Math.abs(dx) > Math.abs(dy) * 1.3 ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
@@ -455,6 +460,10 @@ function personFaceTo(p, other) {
 function personVisitCell(p) {
   const plan = p.floor.plan;
   const free = (x, y) => x > 0 && y > 0 && x < plan.cols - 1 && y < plan.rows && !plan.blocked[y * plan.cols + x];
+  if (p.inCouncil && plan.council) {   // nobody who is not a member goes into the council room: one waits at its door
+    const d = plan.council.door;
+    return { x: d.x, y: d.y + 1, f: 'up' };
+  }
   if (p.seated && p.desk && p.seatId === p.desk.id) {
     const a = p.desk.approach;
     if (free(a.x, a.y)) return { x: a.x, y: a.y, f: 'right' };
@@ -501,6 +510,132 @@ function* pplGoSeatBody(p) {
   p.seated = true;
   p.seatId = d.id;
   p.pose = 'sit';
+}
+
+/* ------------------------------------------ council room ------------------------------------------ */
+
+/**
+ * The members of a Boite council (info.council) work in the council room of their floor (plan.council, floorplan.js): they come in by its
+ * door (which opens as somebody comes by), sit at a seat of the table in the order of the members, and stay there while they work; a finished
+ * one (done) stands up and leaves, and lives as any finished agent. Nobody else goes in (personVisitCell leaves a visitor at the door). A
+ * slot is one of the six seats, then the aisles of the room (plan.council.stands) for the members after the sixth; it is claimed by the
+ * person (p.cs on the floor p.csFloor) and kept until it leaves the room, so a colleague who leaves moves nobody.
+ */
+const pplCouncilClaims = new WeakMap();   // Floor -> [person id | null], one entry per slot
+
+/** A member of a council that has to be in the room of this floor: not finished. */
+function pplInSession(p, fl) {
+  return !!(p.info && p.info.council && p.info.state !== 'done' && fl.plan && fl.plan.council);
+}
+
+/** Position of the thread among the members of the floor, in seat order, or -1. */
+function pplCouncilRank(fl, id) {
+  return councilOrder(fl.spec).indexOf(id);   // only when a slot is claimed (pplCouncilClaim), not every frame
+}
+
+/** A slot is free when nobody holds it, or the holder is gone, left the room or holds another one. */
+function pplCouncilSlotFree(list, k, fl) {
+  const id = list[k];
+  if (id == null) return true;
+  const q = pplById.get(id);
+  return !q || q.gone || q.csFloor !== fl || q.cs !== k;
+}
+
+function pplCouncilFree(p) {
+  if (p.cs < 0) return;
+  const list = pplCouncilClaims.get(p.csFloor);
+  if (list && list[p.cs] === p.id) list[p.cs] = null;
+  p.cs = -1;
+  p.csFloor = null;
+}
+
+/** The slot of p on floor fl: the one it holds, else the one of its rank when free, else the first free one. */
+function pplCouncilClaim(p, fl) {
+  if (p.cs >= 0 && p.csFloor === fl) return p.cs;
+  pplCouncilFree(p);
+  let list = pplCouncilClaims.get(fl);
+  if (!list) { list = []; pplCouncilClaims.set(fl, list); }
+  const c = fl.plan.council;
+  const rank = pplCouncilRank(fl, p.id);
+  let k = -1;
+  if (rank >= 0 && rank < c.seats.length + c.stands.length && pplCouncilSlotFree(list, rank, fl)) k = rank;
+  for (let i = 0; k < 0; i++) if (pplCouncilSlotFree(list, i, fl)) k = i;
+  list[k] = p.id;
+  p.cs = k;
+  p.csFloor = fl;
+  return k;
+}
+
+/** The Spot of slot k: a seat (px, py: the feet when sitting), else an aisle cell of the room (the last one is shared by the members beyond). */
+function pplCouncilSpot(plan, k) {
+  const c = plan.council;
+  return k < c.seats.length ? c.seats[k] : c.stands[Math.min(k - c.seats.length, c.stands.length - 1)];
+}
+
+/** Puts p in its slot at once: seated, or standing in an aisle. */
+function pplCouncilSit(p, s, seat) {
+  p.inCouncil = true;
+  p.cx = s.x; p.cy = s.y;
+  p.dir = s.f;
+  if (seat) {
+    p.x = s.px; p.y = s.py;
+    p.seated = true; p.seatId = 'council'; p.seatFace = s.f; p.pose = 'sit';
+  } else {
+    p.x = s.x * CELL + 4; p.y = s.y * CELL + 7;
+    p.seated = false; p.seatId = null; p.pose = 'stand';
+  }
+}
+
+/** No walking: in the room, in the slot (the first state, or a room that moved). */
+function pplCouncilPlace(p, fl) {
+  const k = pplCouncilClaim(p, fl);
+  pplCouncilSit(p, pplCouncilSpot(fl.plan, k), k < fl.plan.council.seats.length);
+}
+
+/** From wherever it is: to the door, in by it (it opens), to the slot; the door closes by itself a moment later. */
+function* pplCouncilEnter(p) {
+  const fl = p.floor;
+  const c = fl.plan.council;
+  const k = pplCouncilClaim(p, fl);
+  const s = pplCouncilSpot(fl.plan, k);
+  const seat = k < c.seats.length;
+  if (seat && p.inCouncil && p.seated && p.seatId === 'council') return;
+  if (!p.inCouncil) {
+    yield* personWalkTo(p, c.door.x, c.door.y + 1);
+    p.dir = 'up';
+    openDoor(fl, 'council', 2);
+    yield* actWait(0.4);
+    yield* personWalkTo(p, c.door.x, c.door.y - 1);
+    p.inCouncil = true;
+    openDoor(fl, 'council', 0.5);
+  }
+  yield* personWalkTo(p, s.x, s.y);
+  if (seat) yield* personStepTo(p, s.px, s.py, 22);
+  pplCouncilSit(p, s, seat);
+}
+
+/** Out of the room by its door (it opens), then the claim is let go. */
+function* pplCouncilExit(p) {
+  const fl = p.floor;
+  const c = fl.plan.council;
+  if (p.inCouncil && c) {
+    yield* personWalkTo(p, c.door.x, c.door.y - 1);
+    openDoor(fl, 'council', 2);
+    yield* actWait(0.4);
+    yield* personWalkTo(p, c.door.x, c.door.y + 1);
+  }
+  p.inCouncil = false;
+  p.seated = false;
+  p.seatId = null;
+  pplCouncilFree(p);
+}
+
+/** The room moved with a new plan: the person keeps its slot, in the new room. */
+function pplCouncilReseat(p) {
+  const fl = p.floor;
+  if (!fl.plan.council) { p.inCouncil = false; pplCouncilFree(p); return; }
+  if (p.cs < 0 || p.csFloor !== fl) pplCouncilClaim(p, fl);
+  pplCouncilPlace(p, fl);
 }
 
 /* ------------------------------------------ towers ------------------------------------------ */
@@ -894,6 +1029,13 @@ function* pplLife(p) {
     if (p.leaving) return;
   }
   pplBindDesk(p);
+  if (p.inCouncil && p.csFloor !== p.floor) { p.inCouncil = false; pplCouncilFree(p); }   // left the building floor on a trip: the old room is behind
+  if (pplInSession(p, p.floor)) {   // a member of a council works in the council room until it is done
+    yield* pplAs(p, 'walk', pplCouncilEnter(p));
+    yield* ACTIONS.council(p);
+    return;
+  }
+  if (p.inCouncil) yield* pplAs(p, 'walk', pplCouncilExit(p));   // finished: stands up and leaves the room
   switch (p.info.state) {
     case 'running':
       yield* pplGoSeat(p);
@@ -939,6 +1081,12 @@ function pplRelayout(p) {
   const old = p.desk ? p.desk.id : null;
   pplBindDesk(p);
   if (p.trip > 0) return;
+  if (p.inCouncil) {
+    pplCouncilReseat(p);
+    p.stand = null;
+    if (!p.conv && !p.arriving) personCancel(p);
+    return;
+  }
   if (p.seated && p.desk && p.desk.id === old) {
     const d = p.desk;
     p.x = d.x + 20; p.y = d.y + 4; p.cx = d.seat.x; p.cy = d.seat.y;
@@ -962,6 +1110,8 @@ function pplStep(p, dt) {
   if (p.tz === 'lift' && LIFT.owner === p && !LIFT.moving) pplCabSync(p);
   if (!p.tz && FLOORS.indexOf(p.floor) < 0) p.floor = pplLive(p.floor) || p.floor;   // the floor was demolished under them
   if (p.floor.plan !== p.plan) pplRelayout(p);
+  const cr = p.floor.plan && p.floor.plan.council;
+  if (cr && !p.tz && p.cx >= cr.door.x && p.cx <= cr.door.x + 1 && p.cy >= cr.door.y - 1 && p.cy <= cr.door.y) openDoor(p.floor, 'council', 1.2);   // somebody at the door of the council room: it opens
   if (p.conv) { if (p.act === null) p.act = 'chat'; }
   else if (p.act === 'chat') p.act = null;
   if (!p.co) p.co = p.faults > 3 ? pplIdleForever() : pplLife(p);

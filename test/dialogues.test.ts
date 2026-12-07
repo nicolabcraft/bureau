@@ -35,10 +35,11 @@ const EVENT_MAX: Record<string, number> = {
 const CHAT_MAX: Record<string, number> = {
   toi: 20, lot_moi: 28, lot_toi: 28, modele_moi: 14, modele_toi: 14, duree_moi: 8, duree_toi: 8, service_toi: 14, projet: 20, heure: 7,
 };
+const COUNCIL_MAX: Record<string, number> = { ...CHAT_MAX, sujet: 28 };
 const ALWAYS = ['agent', 'toi', 'heure'];
 const GENRES = Object.keys(CATALOG);
 const CHAT_GENRES = ['chatter', 'reply'];
-const maxOf = (genre: string) => (CHAT_GENRES.includes(genre) ? CHAT_MAX : EVENT_MAX);
+const maxOf = (genre: string) => (genre === 'council' ? COUNCIL_MAX : CHAT_GENRES.includes(genre) ? CHAT_MAX : EVENT_MAX);
 const cellsOf = (e: Entry) => [e.a, e.b, e.c].filter((t) => t !== '');
 const varsIn = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!);
 
@@ -67,8 +68,8 @@ describe('the file stands alone', () => {
     expect(source).not.toMatch(/[\ud800-\udfff]/);
   });
 
-  test('declares the ten genres of 2.6', () => {
-    expect(GENRES.sort()).toEqual(['answered', 'arrive', 'blocked', 'chatter', 'delegate', 'depart', 'plan', 'reply', 'report', 'waiting'].sort());
+  test('declares the ten genres of 2.6 and the council genre', () => {
+    expect(GENRES.sort()).toEqual(['answered', 'arrive', 'blocked', 'chatter', 'council', 'delegate', 'depart', 'plan', 'reply', 'report', 'waiting'].sort());
   });
 });
 
@@ -141,6 +142,7 @@ describe('catalogue checks of 1.12', () => {
         expect(Object.keys(e).sort()).toEqual(['a', 'b', 'c', 'id', 'si']);
         if (genre === 'reply') expect(e.b).not.toBe('');
         else expect(e.a).not.toBe('');
+        if (genre === 'council') { expect(e.b).not.toBe(''); expect(e.si).toBe('*'); }
         if (genre !== 'plan') expect(e.c).toBe('');
         if (['waiting', 'answered', 'chatter'].includes(genre)) expect(e.b).toBe('');
         if (genre === 'plan' && e.si === 'proposed') expect(e.b).toBe('');
@@ -157,7 +159,12 @@ describe('catalogue checks of 1.12', () => {
     expect(byId('x09').b).toBe('Étrange, mais bon voyage.');
     expect(byId('c22').a).toBe('Tu as fini ? Tu as de la chance !');
     expect(byId('y11').b).toBe("Une erreur têtue, mais je m'accroche.");
-    expect(GENRES.flatMap((g) => CATALOG[g]!).length).toBe(10 + 8 + 8 + 9 + 20 + 8 + 9 + 6 + 30 + 17);
+    expect(byId('k01').a).toBe('Je relis les captures.');
+    expect(byId('k02').a).toBe('Mon avis est presque prêt.');
+    expect(byId('k03').a).toBe('Je ne vois pas pareil.');
+    expect(byId('k04').a).toBe('Bon point.');
+    expect(byId('k05').a).toBe('Je note.');
+    expect(GENRES.flatMap((g) => CATALOG[g]!).length).toBe(10 + 8 + 8 + 9 + 20 + 8 + 9 + 6 + 30 + 17 + 18);
   });
 });
 
@@ -280,6 +287,7 @@ function agent(id: string, extra: Partial<OfficeAgent> = {}): OfficeAgent {
     createdAt: NOW - 90 * MIN,
     report: null,
     files: [],
+    council: null,
     ...extra,
   };
 }
@@ -738,6 +746,67 @@ describe('pickLines', () => {
       expect(lines.length).toBe(2);
       for (const l of lines) expect(l.text).not.toMatch(/[{}]/);
     }
+  });
+
+  describe('council: two members of a council in the council room', () => {
+    const topic = 'Relecture du plan de refonte';
+    const member = (id: string, name: string, extra: Partial<OfficeAgent> = {}) =>
+      agent(id, { title: `Council · ${name} · ${topic}`, parentId: 'chef', model: null, council: { key: 'c1', member: name, topic }, ...extra });
+    const opus = member('k1', 'Opus 5.5', { model: 'claude-opus-5-5' });
+    const fable = member('k2', 'Claude Fable 5.2', { model: 'claude-fable-5-2' });
+    const ctx = { event: null, agent: opus, other: fable, team, lot: null, now: NOW };
+
+    test('one exchange: a speaks, then b answers; every line is filled, 59 characters at most, no dash, only font characters', () => {
+      const recent: string[] = [];
+      for (let seed = 0; seed < 300; seed++) {
+        const lines = A.pickLines('council', ctx, seed, recent)!;
+        expect(lines.map((l) => l.who)).toEqual(['a', 'b']);
+        for (const l of lines) {
+          expect(l.text).not.toMatch(/[{}]/);
+          expect(l.text.length).toBeLessThanOrEqual(59);
+          expect(l.text).not.toMatch(/[\u2013\u2014]/);
+          for (const ch of l.text) expect(ALLOWED.has(ch)).toBe(true);
+        }
+      }
+    });
+
+    test('is deterministic, never repeats one of the last 8 lines and keeps recent at 8 or fewer', () => {
+      expect(A.pickLines('council', ctx, 11, [])).toEqual(A.pickLines('council', ctx, 11, []));
+      const recent: string[] = [];
+      for (let i = 0; i < 100; i++) {
+        const before = recent.slice(-8);
+        A.pickLines('council', ctx, i * 17, recent);
+        const id = recent[recent.length - 1]!;
+        expect(id).toMatch(/^k\d\d$/);
+        expect(before).not.toContain(id);
+        expect(recent.length).toBeLessThanOrEqual(8);
+      }
+    });
+
+    test('the catalogue of the brief is there and the variables come from each speaker', () => {
+      const texts = new Set<string>();
+      for (let seed = 0; seed < 400; seed++) for (const l of A.pickLines('council', ctx, seed, [])!) texts.add(l.text);
+      for (const t of ['Je relis les captures.', 'Mon avis est presque prêt.', 'Je ne vois pas pareil.', 'Bon point.', 'Je note.']) expect(texts.has(t)).toBe(true);
+      expect(texts.has(`Tu as vu le passage sur ${topic} ?`)).toBe(true);
+      expect(texts.has('Tu tournes sous Fable 5.2, ton avis ?')).toBe(true);
+      expect(texts.has('Je compare Opus 5.5 et Fable 5.2.')).toBe(true);
+      expect(A.buildVars('council', ctx).sujet).toBe(topic);
+      expect(Object.keys(A.buildVars('council', ctx)).sort()).toEqual(Object.keys(COUNCIL_MAX).sort());
+      expect(A.buildVars('chat', ctx)).not.toHaveProperty('sujet');
+      expect(A.buildVars('council', ctx).modele_toi).toBe('Fable 5.2');
+    });
+
+    test('without model or topic only the lines without variable play; without an interlocutor only a; without an agent nothing', () => {
+      const bare = agent('b1', { council: null });
+      const bare2 = agent('b2', { council: null });
+      for (let seed = 0; seed < 200; seed++) {
+        const lines = A.pickLines('council', { event: null, agent: bare, other: bare2, team: { ...team, projectName: null }, lot: null, now: NOW }, seed, [])!;
+        expect(lines).toHaveLength(2);
+        for (const l of lines) expect(l.text).not.toMatch(/[{}]/);
+      }
+      expect(A.pickLines('council', { ...ctx, other: null }, 3, [])!.map((l) => l.who)).toEqual(['a']);
+      expect(A.pickLines('council', { ...ctx, agent: null }, 3, [])).toBeNull();
+    });
   });
 
   test('returns null when nothing is eligible or the kind is unknown', () => {

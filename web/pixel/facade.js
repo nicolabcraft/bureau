@@ -20,7 +20,7 @@ let facFrame = null;
 let facCab = null;
 let facH = 0;                      // bar height in CSS px
 let facScale = 0;                  // bar px per world px
-let facBands = [];                 // { el, fl, wait, cons, on }
+let facBands = [];                 // { el, i, wait, err, cons, on, label, cnt, cr, cw, ce }
 let facIds = [];                   // ids of the floors the bands were built for
 let facNames = [];
 let facCons = [];
@@ -102,7 +102,7 @@ function buildFloorBar() {
       b.append(facEl('span', 'no', i === 0 ? 'Rez' : String(i)), facEl('span', 'na', facShortName(fl)), facEl('span', 'dot'));
       b.addEventListener('click', () => { navUnfollow(); navGoto(i); });
       kids.push(b);
-      facBands.push({ el: b, i, wait: -1, cons: fl.p < 1, on: false, label: '' });
+      facBands.push({ el: b, i, wait: -1, cons: fl.p < 1, on: false, label: '', err: -1, cnt: null, cr: -1, cw: -1, ce: -1 });
       facIds.push(fl.id);
       facNames.push(fl.name);
       facCons.push(fl.p < 1);
@@ -122,7 +122,32 @@ function buildFloorBar() {
   facMarks();
 }
 
-/** Classes and labels of the bands: only the ones that changed. */
+/** The counts of a floor on its band (at work, waiting, in error), only the ones that are not zero; DOM only on a change. */
+function facCounts(band, st) {
+  const r = st ? st.running || 0 : 0, w = st ? st.waiting || 0 : 0, e = st ? st.error || 0 : 0;
+  if (band.cr === r && band.cw === w && band.ce === e) return;
+  band.cr = r; band.cw = w; band.ce = e;
+  if (!band.cnt) {
+    band.cnt = document.createElement('span');
+    band.cnt.className = 'cnt';
+    band.cnt.setAttribute('aria-hidden', 'true');   // the label of the band says it
+    band.el.appendChild(band.cnt);
+  }
+  band.cnt.replaceChildren();
+  const add = (n, cls, title) => {
+    if (!n) return;
+    const i = document.createElement('i');
+    i.className = cls;
+    i.textContent = String(n);
+    i.title = title;
+    band.cnt.appendChild(i);
+  };
+  add(r, 'r', 'au travail');
+  add(w, 'w', w > 1 ? 't’attendent' : 't’attend');
+  add(e, 'e', e > 1 ? 'bloqués' : 'bloqué');
+}
+
+/** Classes, labels and counts of the bands: only the ones that changed. */
 function facMarks() {
   for (const band of facBands) {
     const fl = FLOORS[band.i];
@@ -131,7 +156,10 @@ function facMarks() {
     const wait = st ? st.waiting || 0 : 0;
     const on = NAV.floor === band.i;
     const cons = fl.p < 1;
-    if (wait !== band.wait || on !== band.on || cons !== band.cons || !band.label) {
+    const err = st ? st.error || 0 : 0;
+    facCounts(band, st);
+    if (wait !== band.wait || err !== band.err || on !== band.on || cons !== band.cons || !band.label) {
+      band.err = err;
       band.wait = wait;
       band.on = on;
       band.cons = cons;
@@ -142,7 +170,8 @@ function facMarks() {
       const total = st ? st.total || 0 : 0;
       const label = fl.title + ' : ' + fl.name
         + (cons ? ', chantier en cours' : ', ' + total + (total > 1 ? ' agents' : ' agent'))
-        + (wait ? ', ' + wait + (wait > 1 ? ' attendent' : ' attend') : '');
+        + (wait ? ', ' + wait + (wait > 1 ? ' attendent' : ' attend') : '')
+        + (err ? ', ' + err + (err > 1 ? ' bloqués' : ' bloqué') : '');
       band.label = label;
       band.el.setAttribute('aria-label', label);
     }

@@ -3,7 +3,7 @@
  * registry in, a state out, no clock and no I/O, so tests feed it plain data.
  */
 import type { ProjectRow, ThreadRow } from './core-types';
-import type { AgentState, ArchiveNote, FinishedAgent, OfficeAgent, OfficeEvent, OfficeState, Mission, ProjectInfo, Report, Role, Team } from './model';
+import type { AgentState, ArchiveNote, CouncilSeat, FinishedAgent, OfficeAgent, OfficeEvent, OfficeState, Mission, ProjectInfo, Report, Role, Team } from './model';
 import type { Registry } from './registry';
 
 export interface StateInput {
@@ -47,6 +47,20 @@ export function hasReportedBack(thread: ThreadRow, report: Report | undefined, m
 /** Archived threads, team chats, council salons and incognito threads are not part of the office. */
 export function isOfficeThread(thread: ThreadRow): boolean {
   return !thread.archived && thread.teamId === undefined && thread.councilId === undefined && thread.incognito !== true;
+}
+
+/** « Council · Opus 5.5 · Relire le plan » : the title Boite gives a council member's thread. */
+const COUNCIL_TITLE = /^Council\s*·\s*(.+?)\s*·\s*(.*)$/s;
+
+/** The seat of a council member, from its title and the thread that called the council; null for any other thread. */
+export function councilSeat(thread: ThreadRow): CouncilSeat | null {
+  if (!thread.parentThreadId) return null;
+  const match = COUNCIL_TITLE.exec(thread.title);
+  if (!match) return null;
+  const member = match[1]!.trim();
+  const topic = match[2]!.trim();
+  if (!member) return null;
+  return { key: `${thread.parentThreadId}|${topic}`, member, topic };
 }
 
 /**
@@ -177,11 +191,13 @@ export function buildState(input: StateInput): OfficeState {
       claimed.add(thread.id);
       const children = childrenOf.get(thread.id) ?? [];
       const declared = registry.roles[thread.id];
+      const council = councilSeat(thread);
       let role: Role;
       if (attached.has(thread.id)) role = 'manager';
       else if (declared) role = declared.role;
       else if (depth === 0) role = 'chef';
-      else if (depth === 1) role = children.length > 0 ? 'manager' : 'agent';
+      // Calling a council does not make a thread a manager: only real delegations count.
+      else if (depth === 1) role = children.some((child) => councilSeat(child) === null) ? 'manager' : 'agent';
       else role = 'agent';
       // The service: declared, else the one of the manager above.
       const parentService = parent && roleOf.get(parent.id) === 'manager' ? (serviceOf.get(parent.id) ?? null) : null;
@@ -209,6 +225,7 @@ export function buildState(input: StateInput): OfficeState {
         createdAt: thread.createdAt,
         report: registry.reports[thread.id] ?? null,
         files: declared?.files ?? [],
+        council,
       });
       for (const child of children) queue.push({ thread: child, depth: depth + 1, parent: thread });
     }

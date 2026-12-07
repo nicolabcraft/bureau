@@ -55,14 +55,14 @@ describe('the assembled pixel page (readPage)', () => {
 
   test('every id of the table in docs/vue-pixel.md 2.10 exists in shell.html', () => {
     const shell = read('web/pixel/shell.html');
-    const ids = ['scene', 'texte', 'etages', 'zoom', 'pan', 'puce', 'bVueAvancee', 'bPlanTech', 'dialog', 'journal',
+    const ids = ['scene', 'texte', 'etages', 'zoom', 'pan', 'bVueAvancee', 'bPlanTech', 'dialog', 'journal',
       'fiche', 'bAttente', 'bPlan', 'bandeau', 'toast', 'pied'];
     const missing = ids.filter((id) => !shell.includes(`id="${id}"`));
     expect(missing).toEqual([]);
   });
 
-  test('PIXEL_FILES lists 25 distinct modules, each one present', () => {
-    expect(PIXEL_FILES.length).toBe(25);
+  test('PIXEL_FILES lists 27 distinct modules, each one present', () => {
+    expect(PIXEL_FILES.length).toBe(27);
     expect(new Set(PIXEL_FILES).size).toBe(PIXEL_FILES.length);
     for (const name of PIXEL_FILES) expect(read(`web/pixel/${name}`).length).toBeGreaterThan(0);
   });

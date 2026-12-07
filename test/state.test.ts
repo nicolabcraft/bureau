@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { Mission } from '../src/model';
 import { emptyRegistry } from '../src/registry';
-import { buildState, agentState, hasReportedBack, FINISHED_STAY_MS, MAX_FINISHED, REPORT_GRACE_MS } from '../src/state';
+import { buildState, agentState, councilSeat, hasReportedBack, FINISHED_STAY_MS, MAX_FINISHED, REPORT_GRACE_MS } from '../src/state';
 import { thread } from './helpers';
 
 const NOW = 5_000_000;
@@ -496,5 +496,35 @@ describe('finished agents leave the office', () => {
     const state = build([thread('root'), thread('kid', { parentThreadId: 'root', updatedAt: 1 })]);
     expect(ids(state)).toEqual(['root', 'kid']);
     expect(state.finished).toEqual([]);
+  });
+});
+
+describe('council members', () => {
+  const member = (id: string, name: string, extra = {}) =>
+    thread(id, { title: `Council · ${name} · Relire le plan de la boutique`, parentThreadId: 'lead', createdAt: 10, ...extra });
+
+  test('a member gets a seat named after the title Boite gives it, shared by the members of one council', () => {
+    const tree = [thread('chef', { createdAt: 1 }), thread('lead', { parentThreadId: 'chef', createdAt: 2 }), member('c1', 'Opus 5.5'), member('c2', 'Claude Fable 5.2')];
+    const by = Object.fromEntries(build(tree).teams[0]!.agents.map((agent) => [agent.id, agent]));
+    expect(by.c1!.council).toEqual({ key: 'lead|Relire le plan de la boutique', member: 'Opus 5.5', topic: 'Relire le plan de la boutique' });
+    expect(by.c2!.council!.key).toBe(by.c1!.council!.key);
+    expect(by.c2!.council!.member).toBe('Claude Fable 5.2');
+    expect(by.chef!.council).toBeNull();
+  });
+
+  test('calling a council does not make a thread a manager', () => {
+    const tree = [thread('chef', { createdAt: 1 }), thread('lead', { parentThreadId: 'chef', createdAt: 2 }), member('c1', 'Opus 5.5')];
+    const by = Object.fromEntries(build(tree).teams[0]!.agents.map((agent) => [agent.id, agent.role]));
+    expect(by).toEqual({ chef: 'chef', lead: 'agent', c1: 'agent' });
+    // A real delegation next to the council still does.
+    const withKid = [...tree, thread('kid', { parentThreadId: 'lead', createdAt: 3 })];
+    expect(build(withKid).teams[0]!.agents.find((agent) => agent.id === 'lead')!.role).toBe('manager');
+  });
+
+  test('only a delegated thread with the council title is a member', () => {
+    expect(councilSeat(thread('x', { title: 'Council · Opus 5.5 · sujet' }))).toBeNull();
+    expect(councilSeat(thread('x', { title: 'Conseil de classe', parentThreadId: 'p' }))).toBeNull();
+    expect(councilSeat(thread('x', { title: 'Council ·  · sujet', parentThreadId: 'p' }))).toBeNull();
+    expect(councilSeat(thread('x', { title: 'Council · Sonnet 5.5 · ', parentThreadId: 'p' }))).toEqual({ key: 'p|', member: 'Sonnet 5.5', topic: '' });
   });
 });

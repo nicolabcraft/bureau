@@ -80,7 +80,7 @@ La barre d'étages est à droite, un bouton par étage, du haut vers le bas, ave
 Le bouton « Vue avancée » affiche une coupe de l'immeuble : chaque étage est une bande, avec ses salles et ses postes de gauche à droite, la cage de l'ascenseur à droite et la rue en bas.
 
 - Les délégations et les rapports partent en capsules : de l'agent qui délègue vers celui qui reçoit, d'un étage à l'autre s'il le faut.
-- Le **journal** à droite classe les événements en quatre onglets : Tout, Travail (délégations, rapports, plans, arrivées, départs), Papotage (les échanges entre agents) et Alertes (bloqué, attend une réponse).
+- Le **journal** à droite classe les événements en cinq onglets : Tout, Travail (délégations, rapports, plans, arrivées, départs), Papotage (les échanges entre agents en pause), Séance (les échanges des membres d'un council dans la salle du conseil) et Alertes (bloqué, attend une réponse).
 - Survoler une ligne du journal met en évidence ses deux agents ; un clic sur la ligne amène la vue sur l'agent.
 
 ## Plan technique

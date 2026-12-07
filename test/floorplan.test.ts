@@ -7,7 +7,7 @@ const source = readFileSync(join(import.meta.dir, '..', 'web', 'pixel', 'floorpl
 
 const PUBLIC = [
   'CELL', 'PLATE_ROWS', 'PLATE_H', 'SLAB', 'BLOCK', 'STAIRS_W', 'LIFT_W', 'SKY_H', 'GROUND_H', 'COLS_MIN', 'COLS_MAX',
-  'planBuilding', 'buildingCols', 'layoutFloor', 'buildingSize', 'floorTop', 'floorAtY', 'floorScrollY', 'floorTitle', 'stairPoints', 'findPath', 'freeCellNear',
+  'planBuilding', 'buildingCols', 'layoutFloor', 'buildingSize', 'floorTop', 'floorAtY', 'floorScrollY', 'floorTitle', 'stairPoints', 'findPath', 'freeCellNear', 'councilOrder',
 ];
 
 type Rect = { x: number; y: number; w: number; h: number };
@@ -21,14 +21,16 @@ type Plan = {
   rooms: Room[]; open: { rect: Rect; desks: Desk[] }; desks: Desk[]; spots: Record<SpotName, Spot[]>;
   cafeteria: Rect; hall: Rect; entrance: Rect; door: Rect; landY: number; lights: { x: number; y: number; r: number; desk: string | null }[];
   furniture: { kind: string; x: number; y: number; w: number; h: number; z: number }[]; standing: string[];
+  council: { rect: Rect; door: { x: number; y: number }; seats: Spot[]; stands: Spot[]; table: Rect; sign: string };
 };
 type Spec = {
   id: string; name: string; index: number; title: string;
   offices: { teamId: string; chefId: string; title: string }[];
   rooms: { key: string; managerId: string; service: string | null; title: string; colorKey: string; agentIds: string[] }[];
   open: string[]; stats: Record<string, number>; missions: { id: string; status: string; title: string }[];
+  councils?: { key: string; topic: string; memberIds: string[] }[];
 };
-type Agent = { id: string; title: string; role: string; service: string | null; parentId: string | null; state: string; createdAt: number };
+type Agent = { id: string; title: string; role: string; service: string | null; parentId: string | null; state: string; createdAt: number; council?: { key: string; member: string; topic: string } };
 type Team = { id: string; title: string; projectId: string | null; projectName: string | null; agents: Agent[]; mission: { id: string; status: string; title: string } | null; lastActivity: number };
 type Office = { teams: Team[]; projects: { id: string; name: string }[] };
 
@@ -45,8 +47,9 @@ const api = new Function(`${source}\nreturn { ${PUBLIC.join(', ')} };`)() as {
   stairPoints(index: number, count: number): number[][];
   findPath(plan: Plan, sx: number, sy: number, tx: number, ty: number): number[][] | null;
   freeCellNear(plan: Plan, cx: number, cy: number): number[];
+  councilOrder(spec: Spec): string[];
 };
-const { CELL, PLATE_ROWS, PLATE_H, SLAB, BLOCK, STAIRS_W, LIFT_W, SKY_H, GROUND_H, COLS_MIN, COLS_MAX, planBuilding, buildingCols, layoutFloor, buildingSize, floorTop, floorAtY, floorScrollY, floorTitle, stairPoints, findPath, freeCellNear } = api;
+const { CELL, PLATE_ROWS, PLATE_H, SLAB, BLOCK, STAIRS_W, LIFT_W, SKY_H, GROUND_H, COLS_MIN, COLS_MAX, planBuilding, buildingCols, layoutFloor, buildingSize, floorTop, floorAtY, floorScrollY, floorTitle, stairPoints, findPath, freeCellNear, councilOrder } = api;
 
 /* ---------- fixtures ---------- */
 
@@ -176,6 +179,34 @@ function checkPlan(plan: Plan): void {
   expect(plan.spots.lift![0]!.y).toBe(landY);
   expect(plan.spots.stairs![0]!.x).toBe(1);
   expect(plan.spots.lift![0]!.x).toBe(plan.cols - 2);
+
+  // The council room: always there, 14 x 5 cells in the head zone, a closed box with one door, an oval table and six seats.
+  const c = plan.council;
+  expect(c.rect).toMatchObject({ y: 2, w: 14, h: 5 });
+  expect(c.sign).toBe('Salle du conseil');
+  expect(plan.furniture.some((f) => f.kind === 'council' && f.x === c.rect.x && f.y === c.rect.y && f.w === c.rect.w && f.h === c.rect.h)).toBe(true);
+  expect(c.seats).toHaveLength(6);
+  c.seats.forEach((s, i) => {
+    expect(s.f).toBe(i < 3 ? 'down' : 'up');
+    expect(walkable(plan, s)).toBe(true);
+    expect(s.x >= c.rect.x + 1 && s.x < c.rect.x + c.rect.w - 1 && s.y >= c.rect.y && s.y < c.rect.y + c.rect.h - 1).toBe(true);
+    expect(Math.floor(s.px! / CELL)).toBe(s.x);              // the feet of the person are in the seat column
+    expect(s.py).toBe(i < 3 ? 35 : 47);
+  });
+  expect(new Set(c.seats.map((s) => `${s.x},${s.y}`)).size).toBe(6);
+  expect(c.stands.length).toBeGreaterThanOrEqual(4);
+  for (const s of c.stands) { expect(walkable(plan, s)).toBe(true); expect(s.x >= c.rect.x + 1 && s.x < c.rect.x + c.rect.w - 1 && s.y >= c.rect.y && s.y < c.rect.y + c.rect.h - 1).toBe(true); }
+  expect(walkable(plan, c.door)).toBe(true);
+  expect(c.door.y).toBe(c.rect.y + c.rect.h - 1);
+  expect(walkable(plan, { x: c.door.x, y: c.door.y + 1 })).toBe(true);        // the walkway of row 7 is right under the door
+  const cx0 = c.rect.x * CELL;
+  for (let y = c.table.y >> 3; y <= (c.table.y + c.table.h - 1) >> 3; y++) for (let x = c.table.x >> 3; x <= (c.table.x + c.table.w - 1) >> 3; x++) expect(plan.blocked[y * plan.cols + x]).toBe(1);
+  expect(c.table.x).toBeGreaterThan(cx0);
+  expect(c.table.x + c.table.w).toBeLessThan(cx0 + c.rect.w * CELL);
+  // its walls are solid, except the door gap of the bottom wall; no window of the back wall opens on it
+  for (let y = c.rect.y; y < c.rect.y + c.rect.h; y++) { expect(plan.blocked[y * plan.cols + c.rect.x]).toBe(1); expect(plan.blocked[y * plan.cols + c.rect.x + c.rect.w - 1]).toBe(1); }
+  for (const w of plan.spots.window) expect(w.x < c.rect.x || w.x >= c.rect.x + c.rect.w).toBe(true);
+  for (const list of Object.values(plan.spots)) for (const s of list) expect(s.x >= c.rect.x && s.x < c.rect.x + c.rect.w && s.y >= c.rect.y && s.y < c.rect.y + c.rect.h).toBe(false);
 }
 
 /** Every desk, door and spot reachable from both landings; every free cell reachable (the plan closes what is cut off). */
@@ -184,6 +215,9 @@ function checkReach(plan: Plan): void {
   for (const d of plan.desks) targets.push([`seat ${d.id}`, d.seat], [`approach ${d.id}`, d.approach]);
   for (const r of plan.rooms) targets.push([`door of ${r.key}`, r.door]);
   for (const o of plan.offices) targets.push([`door of office ${o.teamId}`, o.door]);
+  targets.push(['door of the council room', plan.council.door]);
+  plan.council.seats.forEach((s, i) => targets.push([`council seat ${i}`, s]));
+  plan.council.stands.forEach((s, i) => targets.push([`council stand ${i}`, s]));
   for (const [name, list] of Object.entries(plan.spots)) list.forEach((s, i) => targets.push([`spot ${name} ${i}`, s]));
   for (const from of landings(plan)) {
     for (const [name, t] of targets) {
@@ -282,6 +316,38 @@ describe('planBuilding', () => {
     expect(floor.open).toEqual(['c4']);
   });
 
+  test('council members are grouped by key, oldest first, councils by their oldest member; they have no desk, no room, no office', () => {
+    const seat = (key: string, member: string) => ({ key, member, topic: key === 'c:a' ? 'Plan A' : 'Plan B' });
+    const chef = agent('c', 'chef', null);
+    const m = agent('m', 'manager', 'c', { service: 'Dev' });
+    const w = agent('w', 'agent', 'm');
+    const k2 = agent('k2', 'agent', 'c', { council: seat('c:b', 'Sonnet 5.5') });
+    const k1 = agent('k1', 'agent', 'c', { council: seat('c:a', 'Opus 5.5') });
+    const k3 = agent('k3', 'agent', 'c', { council: seat('c:a', 'Claude Fable 5.2') });
+    const k4 = agent('k4', 'manager', 'c', { council: seat('c:b', 'Haiku 5.5') });   // a council member is never a room
+    const floor = planBuilding(office([team([chef, m, w, k2, k1, k3, k4], { projectId: 'p1' })], PROJECTS), null).floors[1]!;
+    expect(floor.councils).toEqual([
+      { key: 'c:b', topic: 'Plan B', memberIds: ['k2', 'k4'] },
+      { key: 'c:a', topic: 'Plan A', memberIds: ['k1', 'k3'] },
+    ]);
+    expect(councilOrder(floor)).toEqual(['k2', 'k4', 'k1', 'k3']);
+    expect(floor.rooms.map((r) => r.managerId)).toEqual(['m']);
+    expect(floor.rooms[0]!.agentIds).toEqual(['w']);
+    expect(floor.open).toEqual([]);
+    expect(floor.offices).toHaveLength(1);
+  });
+
+  test('a chef with only council members under it is a lone root, a floor without council has an empty list', () => {
+    const chef = agent('c', 'chef', null);
+    const k = agent('k', 'agent', 'c', { council: { key: 'c:1', member: 'Opus 5.5', topic: 'T' } });
+    const floor = planBuilding(office([team([chef, k], { projectId: 'p1' })], PROJECTS), null).floors[1]!;
+    expect(floor.offices).toEqual([]);
+    expect(floor.open).toEqual(['c']);
+    expect(floor.councils).toHaveLength(1);
+    expect(planBuilding(office([crew('c1', 'p1', ['Dev'])], PROJECTS), null).floors[1]!.councils).toEqual([]);
+    expect(planBuilding(office([], PROJECTS), null).floors[0]!.councils).toEqual([]);
+  });
+
   test('rooms: one per manager, oldest first, agents under their nearest manager, oldest first', () => {
     const chef = agent('c', 'chef', null);
     const m1 = agent('m1', 'manager', 'c', { service: 'Design', title: 'Resp. Design' });
@@ -352,9 +418,12 @@ describe('buildingCols', () => {
     expect(layoutFloor(spec([2]), 500).cols).toBe(COLS_MAX);
     expect(layoutFloor(spec([2]), 3).cols).toBe(COLS_MIN);
   });
-  test('three offices need the full width', () => {
+  test('the council room takes the place of the third office: two offices need 83 columns, a third one goes to the open space', () => {
+    expect(buildingCols([spec([2], 0, 1)])).toBe(COLS_MIN);
     expect(buildingCols([spec([2], 0, 2)])).toBeGreaterThan(COLS_MIN);
-    expect(buildingCols([spec([2], 0, 3)])).toBe(COLS_MAX);
+    expect(buildingCols([spec([2], 0, 2)])).toBe(83);
+    expect(buildingCols([spec([2], 0, 3)])).toBeLessThanOrEqual(COLS_MAX);
+    expect(layoutFloor(spec([2], 0, 3), COLS_MAX).offices).toHaveLength(2);
   });
 });
 
@@ -428,7 +497,7 @@ describe('layoutFloor', () => {
   });
 
   test('head zone: glass offices are 15 x 5 cells side by side, the printer follows them, row 7 stays a free walkway', () => {
-    for (const n of [1, 2, 3]) {
+    for (const n of [1, 2]) {
       const s = spec([2, 4], 3, n);
       const plan = layoutFloor(s, buildingCols([s]));
       expect(plan.offices.map((o) => o.rect)).toEqual(Array.from({ length: n }, (_, k) => ({ x: 2 + 29 * k, y: 2, w: 15, h: 5 })));
@@ -442,7 +511,58 @@ describe('layoutFloor', () => {
       expect(printer.x).toBe(2 + 29 * n);
       for (let x = 1; x < plan.cols - 1; x++) expect(plan.blocked[7 * plan.cols + x]).toBe(0);
       expect(plan.spots.board.map((b) => b.x)).toEqual([19, 20, 21, 22, 23, 24]);
+      // the council room comes after the printer (24 px), one cell of gap
+      expect(plan.council.rect.x).toBe(printer.x + 4);
+      expect(plan.council.rect.x + plan.council.rect.w).toBeLessThanOrEqual(plan.cols - 2);
     }
+  });
+
+  test('council room: present on every floor, at the same place whatever the floor holds, 112 x 40 px, door on the walkway', () => {
+    for (const s of [spec([], 0, 0, ''), spec([], 3, 0), spec([8, 8, 8, 8], 30, 2), boutiqueSpec(), spec([1], 0, 1)]) {
+      const plan = layoutFloor(s, buildingCols([s]));
+      expect(plan.council.rect.w * CELL).toBe(112);
+      expect(plan.council.rect.h * CELL).toBe(40);
+      expect(plan.council.rect.x + plan.council.rect.w).toBeLessThanOrEqual(plan.cols);
+      expect(plan.council.rect.x).toBeGreaterThan(30);                       // right of the chef panel of the first office
+      checkPlan(plan); checkReach(plan);
+      // from the door every seat can be reached, and the seats of the near row are reached after the far ones
+      for (const seat of plan.council.seats) expect(findPath(plan, plan.council.door.x, plan.council.door.y + 1, seat.x, seat.y)).not.toBeNull();
+    }
+    const narrow = layoutFloor(spec([2], 0, 1), COLS_MIN);
+    expect(narrow.cols).toBe(COLS_MIN);
+    expect(narrow.council.rect.x + narrow.council.rect.w).toBeLessThanOrEqual(COLS_MIN);
+  });
+
+  test('council room: the six seats are in the order far corner first, three behind the table and three in front of it', () => {
+    const plan = layoutFloor(spec([2]), COLS_MIN);
+    const seats = plan.council.seats;
+    expect(seats.slice(0, 3).map((s) => s.px)).toEqual([...seats.slice(0, 3).map((s) => s.px)].sort((a, b) => b! - a!));
+    expect(seats.slice(3).map((s) => s.px)).toEqual(seats.slice(0, 3).map((s) => s.px));
+    expect(seats.slice(0, 3).every((s) => s.py === seats[0]!.py)).toBe(true);
+    expect(seats[3]!.py).toBeGreaterThan(plan.council.table.y + plan.council.table.h);
+    expect(seats[0]!.py).toBeLessThan(plan.council.table.y + plan.council.table.h);
+  });
+
+  test('council members have no desk: not in an office, a room, the open space nor standing; the council room is reachable all the same', () => {
+    const s = spec([2, 2], 1, 1);
+    const members = ['k0', 'k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7'];
+    s.councils = [{ key: 'c:1', topic: 'Relecture', memberIds: members }];
+    const plan = layoutFloor(s, buildingCols([s]));
+    const seated = plan.desks.map((d) => d.ownerId);
+    const placed = [...seated, ...plan.standing];
+    for (const id of members) expect(placed).not.toContain(id);
+    expect(plan.desks.length).toBe(layoutFloor(spec([2, 2], 1, 1), buildingCols([spec([2, 2], 1, 1)])).desks.length);
+    expect(councilOrder(s)).toEqual(members);
+    checkPlan(plan); checkReach(plan);
+    expect(councilOrder({ ...s, councils: undefined })).toEqual([]);
+    expect(councilOrder(null as unknown as Spec)).toEqual([]);
+  });
+
+  test('council: the geometry does not depend on the members (the plan is the same with and without)', () => {
+    const a = spec([3, 5], 2, 2), b = spec([3, 5], 2, 2);
+    b.councils = [{ key: 'c:1', topic: 'T', memberIds: ['k0', 'k1', 'k2'] }];
+    const strip = (p: Plan) => JSON.stringify({ ...p, blocked: Array.from(p.blocked), spec: null });
+    expect(strip(layoutFloor(b, 83))).toBe(strip(layoutFloor(a, 83)));
   });
 
   test('rooms: 1 to 4 desk columns by steps of two desks, header strip, door in the bottom wall', () => {

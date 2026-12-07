@@ -30,6 +30,9 @@
  *  - Chat: `pickLines('chat', ...)` draws an opener from CATALOG.chatter (`si` = state of `other`, variables
  *    from the speaker) and a reply from CATALOG.reply (`si` = state of `other`, variables from `other`'s
  *    side). Both ids go to `recent`. Without `other`, only the opener.
+ *  - Council (additive): `pickLines('council', ...)` draws one exchange from CATALOG.council, `a` for `agent` then `b` for `other`
+ *    (two members of a council sitting in the council room), with the chat variables of each speaker plus `sujet` (the topic of the
+ *    speaker's council, 28 characters at most). Without `other`, only `a`.
  *  - `recent`: only its last 8 ids count and it is trimmed to 8 after the draw. When nothing is eligible
  *    (all excluded or recent) the answer is null: the posture alone tells the story.
  *  - A value that ends with punctuation and sits before `.,:;!?` in the text loses its own end, so a
@@ -188,6 +191,27 @@ const CATALOG = {
     dlgE('y15', 'idle', '', 'Je recharge, comme toi.'),
     dlgE('y16', 'queued', '', 'Mon tour arrive, j\'ai hâte.'),
     dlgE('y17', '*', '', 'On en reparle autour d\'un café.'),
+  ],
+  // Council exchanges: two members of a council sitting in the council room, `a` speaks, `b` answers. Chat variables, from the speaker's side.
+  council: [
+    dlgE('k01', '*', 'Je relis les captures.', 'Moi, je compare avec le plan.'),
+    dlgE('k02', '*', 'Mon avis est presque prêt.', 'Prends ton temps, je finis aussi.'),
+    dlgE('k03', '*', 'Je ne vois pas pareil.', 'Explique-moi, ça m\'intéresse.'),
+    dlgE('k04', '*', 'Bon point.', 'Merci, je le garde pour mon avis.'),
+    dlgE('k05', '*', 'Je note.', 'Note aussi le risque sur les tests.'),
+    dlgE('k06', '*', 'Le plan tient la route, non ?', 'Plutôt, sauf l\'ordre des lots.'),
+    dlgE('k07', '*', 'Je trouve un lot trop gros.', 'Découpons-le, ça se défend.'),
+    dlgE('k08', '*', 'Tu as vu le passage sur {sujet} ?', 'Oui, c\'est le point délicat.'),
+    dlgE('k09', '*', 'Mon vote : on valide avec réserves.', 'Pareil, avec une réserve sur le délai.'),
+    dlgE('k10', '*', 'On est d\'accord sur l\'essentiel.', 'Oui, un détail reste à trancher.'),
+    dlgE('k11', '*', 'Je relis une dernière fois.', 'Fais-le, la relecture paie toujours.'),
+    dlgE('k12', '*', 'Tu tournes sous {modele_toi}, ton avis ?', 'Je le rends dans une minute.'),
+    dlgE('k13', '*', 'Quelqu\'un a lancé les tests ?', 'Oui, ils passent tous.'),
+    dlgE('k14', '*', 'Je résume les avis.', 'Garde les désaccords, ils servent.'),
+    dlgE('k15', '*', 'Il manque un exemple, je crois.', 'Bien vu, je l\'ajoute à ma note.'),
+    dlgE('k16', '*', 'Merci pour ta relecture.', 'Avec plaisir, c\'était utile.'),
+    dlgE('k17', '*', 'Qui parle en premier ?', 'Moi, mon avis est déjà écrit.'),
+    dlgE('k18', '*', 'Je compare {modele_moi} et {modele_toi}.', 'Et alors, qui l\'emporte ?'),
   ],
 };
 
@@ -420,13 +444,19 @@ function dlgChatVars(ctx) {
   };
 }
 
+/** Council variables: the chatter set plus `sujet`, the topic of the council of the speaker. */
+function dlgCouncilVars(ctx) {
+  const me = ctx.agent || null;
+  return { ...dlgChatVars(ctx), sujet: dlgOpt(me && me.council && me.council.topic, 28) };
+}
+
 /**
  * The values of every variable of 1.8 for a conversation; null where the variable has no value.
- * `kind` 'chat' gives the chatter set (relative to `ctx.agent`), any event kind the event set.
+ * `kind` 'chat' gives the chatter set (relative to `ctx.agent`), 'council' the same plus `sujet`, any event kind the event set.
  */
 function buildVars(kind, ctx) {
   const c = ctx || {};
-  return kind === 'chat' ? dlgChatVars(c) : dlgEventVars(c);
+  return kind === 'chat' ? dlgChatVars(c) : kind === 'council' ? dlgCouncilVars(c) : dlgEventVars(c);
 }
 
 /** The text of one cell with its variables filled; null when a variable has no value. */
@@ -522,6 +552,14 @@ function pickLines(kind, ctx, seed, recent) {
       if (answer) picked.push(answer);
     }
     return finish(picked);
+  }
+
+  if (kind === 'council') {   // two members of a council in the council room: one exchange, `a` then `b`
+    if (!c.agent) return null;
+    const mine = dlgCouncilVars(c);
+    const theirs = c.other ? dlgCouncilVars({ ...c, agent: c.other, other: c.agent, lot: c.otherLot, otherLot: c.lot }) : mine;
+    const hit = dlgDraw(CATALOG.council, '', c.other ? ['a', 'b'] : ['a'], (who) => (who === 'a' ? mine : theirs), n, 0, log);
+    return hit ? finish([hit]) : null;
   }
 
   if (!dlgEventKinds.includes(kind)) return null;

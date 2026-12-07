@@ -117,6 +117,29 @@ function* actWaitBody(p) {
   for (;;) yield;
 }
 
+/**
+ * A member of a council at its place in the council room (people.js has brought it there). Running: types, a hand up now and then to make
+ * a point, small nods; waiting or in error: the hand up; queued: the hourglass. One standing in an aisle (beyond the sixth seat) reads
+ * a paper. Never ends by itself and never goes for a coffee: a change of state restarts the life of the person, and this reads the new state.
+ */
+function* actCouncilWork(p) {
+  const st = p.info ? p.info.state : 'running';
+  if (!p.seated) {
+    p.prop = p.look.glasses ? 'book' : 'paper';
+    p.pose = 'read';
+    for (;;) { yield* actWait(rnd(4, 8)); p.nod = 0.5; }
+  }
+  if (st === 'queued') { p.icon = 'hourglass'; p.pose = 'sit'; for (;;) yield; }
+  if (st === 'waiting' || st === 'error') { p.pose = 'hand'; for (;;) { yield* actWait(rnd(5, 9)); p.nod = 0.5; } }
+  for (;;) {
+    p.pose = 'type';
+    const n = 1 + Math.floor(rnd(0, 3));
+    for (let i = 0; i < n; i++) { yield* actWait(rnd(3.5, 7)); p.nod = 0.5; }
+    p.pose = 'hand';
+    yield* actWait(rnd(1.6, 3));
+  }
+}
+
 function* actRead(p) {
   p.prop = p.look.glasses ? 'book' : 'paper';
   p.pose = 'read';
@@ -362,6 +385,7 @@ const ACTIONS = {
   *sleep(p) { yield* actRun(p, 'sleep', actSleep); },
   *bench(p) { yield* actRun(p, 'bench', actBench); },
   *deliver(p) { yield* actRun(p, 'deliver', actDeliver); },
+  *council(p) { yield* actRun(p, 'council', actCouncilWork); },
   *stairs(p) { yield* actRun(p, 'stairs', (q) => actVisit(q, 'stairs')); },
   *lift(p) { yield* actRun(p, 'lift', (q) => actVisit(q, 'lift')); },
 };

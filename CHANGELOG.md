@@ -12,6 +12,14 @@ Chaque version publiée sur GitHub reprend sa section de ce fichier, suivie du t
 - Quand l'ascenseur est pris, les agents prennent l'escalier : plus de file d'attente devant la cabine.
 - L'escalier et l'ascenseur s'arrêtent au toit et à la rue.
 - La fiche n'affiche plus « (deviné) ».
+- Salle du conseil : les membres d'un council de Boite n'ont plus de poste, ils s'assoient autour de la table d'une salle fermée de leur étage ; « En séance » s'allume tant qu'ils travaillent, et ils sortent quand ils ont fini. Dans le journal de la vue avancée, leurs échanges ont leur onglet « Séance ».
+- Saisons : en hiver, pulls de Noël et bonnets, neige qui tombe dehors et derrière les fenêtres, neige sur le toit et la rue, un sapin décoré dans les cafétérias en décembre ; en automne, écharpes et feuilles qui tombent ; au printemps, quelques pétales ; en été, des lunettes de soleil.
+- Des agents de nettoyage viennent quand un étage est en bazar (gobelets, feuilles, cartons) et, quand Bureau archive une conversation, emportent les affaires du poste dans un carton « Archives ».
+- Qui t'attend se voit mieux : une bulle ambre avec la durée (« 6 min »), un « ? » pour une question, une clé pour une autorisation ; elle rebondit quand l'attente commence puis toutes les 30 secondes. Un agent bloqué a un « ! » rouge avec la durée, un agent qui finit une coche verte.
+- Quelqu'un attend hors de la vue : une pastille au bord de l'écran, avec une flèche vers son étage ; un clic ouvre sa fiche.
+- La barre d'étages donne les chiffres de chaque étage : au travail, t'attendent, bloqués.
+- Fiche plus nette : plus de barre de couleur à gauche, plus de lignes vides. Icônes sur les boutons de l'en-tête, « Son » et « Muet » ; sur téléphone, les icônes seules.
+- La puce d'étage en haut à droite de la scène disparaît : la plaque et la barre d'étages disent la même chose.
 
 ## 0.2.1
 

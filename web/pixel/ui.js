@@ -1,8 +1,8 @@
 /* web/pixel/ui.js : lot L6, voir docs/vue-pixel.md (2.8) */
 /*
- * The page around the scene: counters and clock in the header, the floor chip, the hover tip, toasts, the state of
+ * The page around the scene: counters and clock in the header, the hover tip, toasts, the state of
  * the view buttons, the demo clock. Lot L6, contract in 2.8. Shares one scope with the other web/pixel files: the
- * public names are updateHud, updateFloorChip, showTip, hideTip and toast, every other top-level name wears `ui`.
+ * public names are updateHud, showTip, hideTip and toast, every other top-level name wears `ui`.
  * Declares only, nothing runs at load (boot.js calls uiInit, then uiTick every frame).
  *
  * Choices recorded here:
@@ -37,7 +37,6 @@ let uiCountKey = '';
 let uiSummary = '';
 let uiClockMin = -1;
 let uiPhaseName = '';
-let uiChip = { index: -2, name: '', total: -1, wait: -1, cons: false, title: '' };
 let uiTipKey = '';
 let uiTipW = 0;
 let uiTipH = 0;
@@ -137,28 +136,6 @@ function uiViewState() {
     plan.hidden = NAV.mode !== 'advanced';
     plan.setAttribute('aria-pressed', String(NAV.plan));
   }
-}
-
-/* ------------------------------ floor chip ------------------------------ */
-
-/** The chip top right of the scene: « 1er étage : Boutique » and « 12 agents, 1 attend » or « Chantier en cours ». */
-function updateFloorChip(index) {
-  const chip = uiEl('puce');
-  const fl = FLOORS[index];
-  if (!chip) return;
-  const c = uiChip;
-  if (!fl) {
-    if (c.index !== -1) { c.index = -1; chip.hidden = true; }
-    return;
-  }
-  const st = fl.stats || { total: 0, waiting: 0 };
-  const total = st.total || 0, wait = st.waiting || 0, cons = fl.p < 1;
-  if (c.index === index && c.name === fl.name && c.total === total && c.wait === wait && c.cons === cons && c.title === fl.title) return;
-  c.index = index; c.name = fl.name; c.total = total; c.wait = wait; c.cons = cons; c.title = fl.title;
-  chip.hidden = false;
-  const t = chip.querySelector('b'), s = chip.querySelector('small');
-  if (t) t.textContent = fl.title + ' : ' + fl.name;
-  if (s) s.textContent = cons ? 'Chantier en cours' : total ? uiPl(total, 'agent', 'agents') + ', ' + wait + (wait > 1 ? ' attendent' : ' attend') : 'Aucun agent';
 }
 
 /* ------------------------------ tip ------------------------------ */
@@ -282,7 +259,7 @@ function uiInit() {
   uiViewState();
 }
 
-/** Every frame: the clock, the chip, the --dh variable, the fast demo day. */
+/** Every frame: the clock, the --dh variable, the fast demo day. */
 function uiTick(T) {
   const dt = Math.min(0.1, Math.max(0, T - uiLastT));
   uiLastT = T;
@@ -291,7 +268,6 @@ function uiTick(T) {
     setHourOverride(uiFastMin / 60);
   }
   uiClock();
-  updateFloorChip(NAV.floor);
   const jb = NAV.mode === 'advanced' ? jrnInsets() : null, jr = jb ? jb.right : 0, jh = jb ? jb.bottom : 0;
   if (jr !== uiJrSeen || jh !== uiJhSeen) {          // the controls stay clear of the journal (--jr: column, --jh: sheet)
     uiJrSeen = jr; uiJhSeen = jh;

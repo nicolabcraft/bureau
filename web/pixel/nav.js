@@ -247,7 +247,6 @@ function navSetFloor(index) {
   if (!fl || NAV.floor === index && navFloorSent === fl.id) return;
   NAV.floor = index;
   navFloorSent = fl.id;
-  updateFloorChip(index);
   navNotify('onFloorChange', fl.id);
 }
 let navFloorSent = null;           // project id handed to Pixel.onFloorChange last (null: not yet)

@@ -133,6 +133,7 @@ function flrPaintFloorLayer(g, plan) {
     rect(g, x0 + 20, 24, 64, 22, 'ink'); rect(g, x0 + 21, 25, 62, 20, 'pot'); rect(g, x0 + 23, 27, 58, 16, 'brick'); rect(g, x0 + 25, 29, 54, 12, 'pot');
     for (let x = x0 + 25; x < x0 + 79; x += 4) rect(g, x, 29, 1, 12, 'brick');
   }
+  if (plan.council) flrPaintCouncilFloor(g, plan.council);
   for (const r of plan.rooms) {
     const sv = flrService(r.colorKey), x = (r.rect.x + 1) * 8, w = (r.rect.w - 1) * 8;
     flrCarpet(g, x, 72, w, 184, sv.c0, sv.c1);
@@ -206,6 +207,7 @@ function flrPaintWallLayer(g, plan, kind) {
     rect(g, sx + 8, sy + 24, 3, 3, 'woodD'); rect(g, sx + 77, sy + 24, 3, 3, 'woodD');
     rect(g, sx, sy, 88, 24, 'ink'); rect(g, sx + 1, sy + 1, 86, 22, 'lamp'); rect(g, sx + 1, sy + 21, 86, 2, 'wood');
   }
+  if (plan.council) flrPaintCouncilWalls(g, plan.council);
   // rooms: walls in the accent of the service, shared walls half and half, header plaque (its text is on the crisp layer)
   const rooms = plan.rooms;
   rooms.forEach((rm, i) => {
@@ -478,6 +480,65 @@ function flrDrawTowers(g, cam, T) {
   }
 }
 
+/* ------------------------------ council room ------------------------------ */
+
+const flrCouncilInset = [23, 14, 8, 5, 2, 1, 0, 0, 1, 2, 5, 8, 14, 23];   // left and right inset of each of the 14 rows of the oval table
+
+/** True while a member of a council of the floor works (running) or waits for its turn (queued): the « En séance » lamp. */
+function flrCouncilLive(fl) {
+  const cs = fl.spec.councils;
+  if (!cs) return false;
+  for (let i = 0; i < cs.length; i++) {
+    const ids = cs[i].memberIds;
+    for (let k = 0; k < ids.length; k++) {
+      const a = fl.agents.get(ids[k]);
+      if (a && (a.state === 'running' || a.state === 'queued')) return true;
+    }
+  }
+  return false;
+}
+
+/** Carpet of the room (the walls are painted with the others, flrPaintCouncilWalls). */
+function flrPaintCouncilFloor(g, c) {
+  const x = c.rect.x * 8;
+  flrCarpet(g, x + 8, 16, 96, 32, 'carpB', 'night');
+}
+
+/** Walls of the room: plaque on the back wall, frosted glass on both sides, the front wall with its blinds down, the frame of the door. */
+function flrPaintCouncilWalls(g, c) {
+  const x = c.rect.x * 8, r = x + 104;
+  rect(g, x + 8, 2, 88, 12, 'ink'); rect(g, x + 8, 2, 88, 1, 'steel'); rect(g, x + 8, 13, 88, 1, 'night');   // plaque: text and lamp come later
+  for (const sx of [x, r]) {
+    rect(g, sx, 16, 8, 40, 'steelL'); rect(g, sx + 2, 17, 4, 38, 'glassHi');
+    for (let y = 17; y < 55; y += 2) rect(g, sx + 2 + (y & 2), y, 2, 1, 'white');          // frost
+    for (let y = 19; y < 55; y += 4) rect(g, sx + 2, y, 4, 1, 'wallMid');                  // blinds
+    rect(g, sx, 54, 8, 2, 'steelD');
+  }
+  rect(g, x + 24, 48, 80, 3, 'steelL'); rect(g, x + 24, 51, 80, 5, 'wallMid');
+  rect(g, x + 24, 51, 80, 1, 'wallHi'); rect(g, x + 24, 53, 80, 1, 'wallHi'); rect(g, x + 24, 55, 80, 1, 'wallSh');   // blinds down: slats
+  rect(g, x + 8, 48, 16, 1, 'steelL'); rect(g, x + 22, 48, 2, 8, 'steelD');                                       // door frame
+}
+
+/** « En séance » lamp, a lit pixel block with no halo, on the plaque of the back wall. */
+function flrCouncilLamp(g, fl, x) {
+  const on = flrCouncilLive(fl);
+  rect(g, x + 4, 5, 6, 6, 'ink'); rect(g, x + 5, 6, 4, 4, on ? 'red' : 'brick'); if (on) rect(g, x + 5, 6, 2, 1, 'lampHi');
+}
+
+/** Oval table seen from the front, with the papers of the members behind it (the seats are filled in order). */
+function flrCouncilTable(g, fl, c) {
+  const t = c.table, x = t.x, y = t.y, w = t.w;
+  let n = 0;
+  const cs = fl.spec.councils;
+  if (cs) for (let i = 0; i < cs.length && n < 3; i++) n += cs[i].memberIds.length;
+  for (let i = 0; i < 14; i++) { const o = flrCouncilInset[i]; rect(g, x + o + 2, y + i + 2, w - 2 * o, 1, 'ink'); }   // shadow on the carpet
+  for (let i = 0; i < 14; i++) { const o = flrCouncilInset[i]; rect(g, x + o, y + i, w - 2 * o, 1, 'ink'); }
+  for (let i = 1; i < 13; i++) { const o = flrCouncilInset[i]; rect(g, x + o + 1, y + i, w - 2 * o - 2, 1, i <= 2 ? 'woodL' : i >= 11 ? 'woodD' : 'wood'); }
+  rect(g, x + 14, y + 6, 18, 1, 'woodL'); rect(g, x + 40, y + 9, 16, 1, 'woodL');
+  rect(g, x + 34, y + 5, 4, 5, 'glass'); rect(g, x + 34, y + 5, 4, 1, 'glassHi'); rect(g, x + 39, y + 8, 2, 2, 'glassHi');   // carafe and glass
+  for (let k = 0; k < n && k < 3; k++) { const px = c.seats[k].px - 3; rect(g, px, y + 3, 7, 4, 'white'); rect(g, px, y + 6, 7, 1, 'steelL'); rect(g, px + 1, y + 4, 4, 1, 'steelL'); }
+}
+
 /* ------------------------------ furniture pieces ------------------------------ */
 
 function flrChair(g, px, y) {
@@ -579,6 +640,16 @@ function flrBuildPieces(fl) {
     });
   }
   for (const f of flrFurn(plan, 'board')) flrPiece(list, 4, f.x * 8, 2, 72, 12, (g) => { if (fl.fx.board > 0) flrBoardDraw(g, f.x * 8, 2, fl.fx.board); });
+  const cr = plan.council;
+  if (cr) {   // council room: the lamp of the plaque, the table (after the people behind it, before the ones in front) and six chairs
+    const rx = cr.rect.x * 8, t = cr.table;
+    flrPiece(list, 4, rx + 8, 2, 88, 12, (g) => flrCouncilLamp(g, fl, rx + 8));
+    flrPiece(list, t.y + t.h + 1, t.x, t.y, t.w, t.h + 2, (g) => flrCouncilTable(g, fl, cr));
+    for (const s of cr.seats) {
+      const front = s.f === 'down';   // behind the table, facing us: the chair is behind the person; seen from behind: in front of it
+      flrPiece(list, front ? s.py - 2 : s.py + 1, s.px - 9, s.py - 19, 18, 22, (g) => flrChair(g, s.px, front ? s.py - 4 : s.py + 3));
+    }
+  }
   for (const f of flrFurn(plan, 'clock')) {
     const x = f.x * 8 + 4;
     flrPiece(list, 3, x, 3, 11, 11, (g) => {
@@ -628,8 +699,10 @@ function floorDrawables(fl) { return floorFurniture(fl); }
 
 /* ------------------------------ doors ------------------------------ */
 
+const flrDoorNames = ['entry', 'glass', 'council'];
+
 function openDoor(fl, name, seconds) {
-  if (name !== 'entry' && name !== 'glass') return;
+  if (name !== 'entry' && name !== 'glass' && name !== 'council') return;
   if (seconds > fl.doorT[name]) fl.doorT[name] = seconds;
 }
 
@@ -648,6 +721,13 @@ function flrDrawDoors(g, fl) {
     const x0 = o.rect.x * 8;
     if (v < 0.5) { rect(g, x0 + 114, 34, 2, 12, 'woodD'); rect(g, x0 + 114, 34, 1, 12, 'wood'); } else { rect(g, x0 + 104, 34, 10, 2, 'woodD'); rect(g, x0 + 104, 34, 10, 1, 'wood'); }
   }
+  const cr = plan.council;
+  if (cr) {   // door of the council room: a frosted leaf that slides into the left wall as somebody comes by
+    const x = cr.rect.x * 8 + 8, w = Math.max(2, 14 - Math.round(fl.doors.council * 12));
+    rect(g, x, 49, w, 6, 'glassHi'); rect(g, x, 49, w, 1, 'steelL'); rect(g, x, 54, w, 1, 'steel');
+    if (w > 6) { rect(g, x + 1, 51, w - 2, 1, 'wallHi'); rect(g, x + 1, 53, w - 2, 1, 'wallHi'); }
+    rect(g, x + w - 1, 49, 1, 6, 'steelL');
+  }
 }
 
 /* ------------------------------ building state ------------------------------ */
@@ -665,7 +745,7 @@ function flrSaveMemo(order) {
 function flrMake(spec) {
   return {
     index: 0, id: spec.id, name: spec.name, title: spec.title, spec, plan: null, ver: 0, y: 0, dy: 0, dyT: 1, p: 1, build: null, tier: 2,
-    doors: { entry: 0, glass: 0 }, doorT: { entry: 0, glass: 0 }, stats: spec.stats, missions: spec.missions, lampsOn: false,
+    doors: { entry: 0, glass: 0, council: 0 }, doorT: { entry: 0, glass: 0, council: 0 }, stats: spec.stats, missions: spec.missions, lampsOn: false,
     agents: new Map(), fx: { micro: 0, coffee: 0, print: 0, board: 0 }, ghost: false, emptyT: 0, hasAbove: false, sig: '', pieces: null, piecesVer: -1,
     works: null, hold: false,
   };
@@ -797,7 +877,7 @@ function tickFloors(dt) {
   LIFT.door = Math.abs(LIFT.want - LIFT.door) <= step ? LIFT.want : LIFT.door + Math.sign(LIFT.want - LIFT.door) * step;
   for (const fl of FLOORS) {
     fl.lampsOn = night;
-    for (const name of ['entry', 'glass']) {
+    for (const name of flrDoorNames) {
       const target = fl.doorT[name] > 0 ? 1 : 0;
       if (fl.doorT[name] > 0) fl.doorT[name] -= dt;
       const v = fl.doors[name];
@@ -815,6 +895,8 @@ function tickFloors(dt) {
     if (fl.ghost && !fl.build) { fl.emptyT += dt; if (fl.emptyT >= flrIdleSeconds) startBuild(fl, -1); }
   }
   if (typeof worksTick === 'function') worksTick(dt);
+  if (typeof janitorsTick === 'function') janitorsTick(dt);
+  if (typeof seasonTick === 'function') seasonTick(dt);
 }
 
 function setFloorTiers(cam) {
@@ -854,6 +936,7 @@ function flrDrawFloor(g, fl, cam, T, kind, plateSeen) {
     g.drawImage(flrStatic(fl, kind), 0, PLATE_H, fl.plan.width, SLAB, 0, PLATE_H, fl.plan.width, SLAB);   // the slab under it
   } else {
     drawFloorStatic(g, fl, kind);
+    if (typeof drawWeatherFloor === 'function') drawWeatherFloor(g, fl, T);   // season.js: snow, leaves... behind the back windows
     if (!plateSeen) { g.setTransform(1, 0, 0, 1, 0, 0); return; }
     flrDrawDoors(g, fl);
     const list = flrSort;
@@ -861,6 +944,8 @@ function flrDrawFloor(g, fl, cam, T, kind, plateSeen) {
     for (const o of floorDrawables(fl)) list.push(o);
     for (const o of peopleDrawables(fl)) list.push(o);
     if (fl.works && fl.works.length) for (const o of worksDrawables(fl)) list.push(o);   // workers and cartons (works.js): not people
+    if (typeof janitorsDrawables === 'function') for (const o of janitorsDrawables(fl)) list.push(o);   // cleaners, mess, archive boxes (janitors.js): not people
+    if (typeof seasonDrawables === 'function') for (const o of seasonDrawables(fl)) list.push(o);   // seasonal decor (season.js)
     flrSortPieces(list);
     for (const o of list) o.draw(g, T);
     drawParticles(g, fl.index, T);
@@ -882,6 +967,7 @@ function renderBuilding(g, tg, cam, T) {
   const kind = skyKind(sceneHour());
   g.setTransform(1, 0, 0, 1, 0, 0);
   drawCity(g, cam, kind);
+  if (typeof drawWeather === 'function') drawWeather(g, cam, T);   // season.js: weather outside the building (sky, street)
   flrDrawTowers(g, cam, T);
   const top = cam.y, bottom = cam.y + cam.bh;
   for (let i = FLOORS.length - 1; i >= 0; i--) {   // from the top: each visible floor entirely before the next one
@@ -1155,6 +1241,13 @@ function drawFloorLabels(tg, fl, cam, T) {
     const top = flrY(32) + Math.round((24 * z - sign.length * lineH) / 2);
     flrSetBox(flrX(sx), flrY(32), 88 * z, 24 * z);
     for (let k = 0; k < sign.length; k++) flrPut(tg, ctx, sign[k], 'ink', tf, flrX(sx + 44), top + k * lineH, 'c', null);
+  }
+  // plaque of the council room on the back wall; « En séance » shows while a member works
+  if (plan.council) {
+    const px = plan.council.rect.x * 8 + 8, top = flrY(2) + Math.round((12 * z - lineH) / 2);
+    flrSetBox(flrX(px), flrY(2), 88 * z, 12 * z);
+    flrPut(tg, ctx, flrFitZ(plan.council.sign, 50), 'wallHi', tf, flrX(px + 14), top, 'l', null);
+    if (flrCouncilLive(fl)) flrPut(tg, ctx, flrFitZ('En séance', 30), 'lampHi', tf, flrX(px + 84), top, 'r', null);
   }
   // fixed signs
   const geo = flrGeo(plan);
