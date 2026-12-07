@@ -407,20 +407,22 @@ describe('finished agents leave the office', () => {
     expect(ids(at(NOW - FINISHED_STAY_MS - 1))).toEqual(['root']);
   });
 
-  test('the report time wins over the thread update', () => {
+  test('the later of the report and the thread update counts as the end', () => {
     const registry = emptyRegistry();
     registry.reports.fresh = { text: 'fait', at: ago(1) };
-    registry.reports.stale = { text: 'fait', at: ago(10) };
+    registry.reports.again = { text: 'fait', at: ago(10) };
+    registry.reports.old = { text: 'fait', at: ago(10) };
     const state = view(
       [
         thread('root', { updatedAt: ago(1) }),
         thread('fresh', { parentThreadId: 'root', updatedAt: ago(30) }),
-        thread('stale', { parentThreadId: 'root', updatedAt: ago(0) }),
+        thread('again', { parentThreadId: 'root', updatedAt: ago(0) }),
+        thread('old', { parentThreadId: 'root', updatedAt: ago(20) }),
       ],
       registry,
     );
-    expect(ids(state)).toEqual(['root', 'fresh']);
-    expect(state.finished.map((agent) => [agent.id, agent.finishedAt, agent.report])).toEqual([['stale', ago(10), { text: 'fait', at: ago(10) }]]);
+    expect(ids(state).sort()).toEqual(['again', 'fresh', 'root']);
+    expect(state.finished.map((agent) => [agent.id, agent.finishedAt, agent.report])).toEqual([['old', ago(10), { text: 'fait', at: ago(10) }]]);
   });
 
   test('the newest finished comes first, across teams, and the list holds 200 at most', () => {

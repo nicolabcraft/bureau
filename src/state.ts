@@ -72,7 +72,8 @@ export function agentState(thread: ThreadRow, reportedBack = false): { state: Ag
 }
 
 /** When an agent finished: the time of its report when it filed one, else the thread's last change. */
-const finishedAtOf = (agent: OfficeAgent): number => agent.report?.at ?? agent.updatedAt;
+/** When an agent finished: the later of its report and its last thread change (an agent that worked again after a report is not gone at once). */
+const finishedAtOf = (agent: OfficeAgent): number => Math.max(agent.report?.at ?? 0, agent.updatedAt);
 
 const byCreation = (a: ThreadRow, b: ThreadRow) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1);
 
