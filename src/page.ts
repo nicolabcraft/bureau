@@ -45,6 +45,7 @@ export const PIXEL_FILES = [
   'nav.js',
   'facade.js',
   'input.js',
+  'moves.js',
   'ui.js',
   'advanced.js',
   'tubes.js',

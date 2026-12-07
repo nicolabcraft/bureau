@@ -52,6 +52,8 @@ const Pixel = {
   follow(id) { return id ? navFollow(id) : navUnfollow(); },
   following() { return NAV.follow; },
   sound(on) { if (on !== undefined) soundSetOn(!!on); return SOUND.on; },
+  moved(id) { const fl = id ? movedTo(id) : null; return fl ? { id: fl.id, title: fl.title, name: fl.name } : null; },
+  moveBack(id) { return !!id && moveBack(id); },
   portrait(canvas, id) { drawPortrait(canvas, id); },
   toast(text, ms, err) { toast(text, ms, err); },
   view(mode) {
@@ -64,6 +66,7 @@ const Pixel = {
   onFloorChange: null,
   onViewChange: null,
   onFollow: null,            // set by app.js: (id or null) => the camera started or stopped following someone
+  onMove: null,              // set by app.js: (id) => somebody was carried to another floor or put back (moves.js)
 };
 
 /* ------------------------------ state ------------------------------ */
@@ -86,10 +89,11 @@ function applyOffice(office) {
   const t0 = performance.now();
   const first = booOffice === null;
   booOffice = office;
-  const r = syncFloors(office, !first);
+  const shown = moveApply(office);   // the building draws the people carried elsewhere on their new floor (moves.js)
+  const r = syncFloors(shown, !first);
   navShift(r.shiftY);
   const t1 = performance.now();
-  syncPeople(office, !first);
+  syncPeople(shown, !first);
   const t2 = performance.now();
   syncTalk(office);
   refreshJournal();
@@ -138,6 +142,7 @@ function booSim(dt) {
 function booUpdate(dt) {
   try {
     if (!booFrozen) booSim(dt);
+    moveTick(dt);
     navTick(dt);
   } catch (err) { booReport(err); }
 }
@@ -176,6 +181,7 @@ function booRender(T) {
     } else {
       setFloorTiers(floorCam);
       renderBuilding(g, booTg, floorCam, T);
+      drawMove(g, floorCam, T);
       booTextClear = true;
       presentBuffer(booScene, booBuf, floorCam.zoom);
     }
@@ -299,6 +305,7 @@ window.__pixel = {
     return ev.id;
   },
   perf() { return booLoop ? Object.assign({}, booLoop.stats()) : null; },
+  lift() { return { owner: LIFT.owner ? LIFT.owner.id : null, moving: LIFT.moving, fl: LIFT.fl, y: LIFT.y, door: LIFT.door, want: LIFT.want }; },
 };
 
 if (typeof document !== 'undefined') booInit();

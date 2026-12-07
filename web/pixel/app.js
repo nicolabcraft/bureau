@@ -338,7 +338,15 @@ function showFollow(){
   const on = sel != null && px().following && px().following() === sel;
   b.setAttribute('aria-pressed', String(on));
   b.textContent = on ? 'Ne plus suivre' : 'Suivre';
+  // moved by hand to another floor (visual only): a way back to the floor Boite gives
+  const place = $('#bPlace'), moved = sel != null && px().moved ? px().moved(sel) : null;
+  if(place){ place.hidden = !moved; place.title = moved ? 'Il est au ' + (moved.title || '').replace(/^R/, 'r') + ' dans le bureau, Boite ne change pas.' : ''; }
 }
+$('#bPlace').addEventListener('click', function(){
+  if(sel == null || !px().moveBack) return;
+  if(px().moveBack(sel)) toast('Il retourne à sa place.');
+  showFollow();
+});
 $('#bSuivre').addEventListener('click', function(){
   if(sel == null || !px().follow) return;
   if(px().following() === sel) px().follow(null);
@@ -390,6 +398,7 @@ function applyState(st){
 /* ------------------------------------------------------------ scene hooks */
 px().onAgentClick = (id) => { if(AG.has(id)) ouvrir(id); };
 px().onFollow = () => showFollow();
+px().onMove = () => showFollow();
 px().onOpenThread = (id) => openThread(id);
 px().onFloorChange = (pid) => { floorKey = pid == null ? null : String(pid); planTeamId = null; refreshHeader(); if(planOuvert) refreshUI(); };
 
