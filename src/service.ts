@@ -64,6 +64,25 @@ const SECURITY_HEADERS = {
   'referrer-policy': 'no-referrer',
 };
 const PAGE_CSP = "default-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'";
+/**
+ * Who may frame the page: the Bureau tab of Boite's window (ui/index.js), whose origin is
+ * http://tauri.localhost on Windows and tauri://localhost elsewhere, and Boite's interface served by
+ * the core itself. No other site: the page has buttons that act (validate a plan, stop an agent).
+ */
+const BOITE_WINDOW_ORIGINS = ['http://tauri.localhost', 'https://tauri.localhost', 'tauri://localhost'];
+
+export function pageCsp(coreUrl?: string): string {
+  const ancestors = ["'self'", ...BOITE_WINDOW_ORIGINS];
+  if (coreUrl) {
+    try {
+      const { origin } = new URL(coreUrl);
+      if (origin.startsWith('http://') || origin.startsWith('https://')) ancestors.push(origin);
+    } catch {
+      // A core address that is not a URL frames nothing more.
+    }
+  }
+  return `${PAGE_CSP}; frame-ancestors ${ancestors.join(' ')}`;
+}
 
 const json = (status: number, body: unknown): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...SECURITY_HEADERS } });
@@ -486,7 +505,7 @@ export async function startService(options: ServiceOptions): Promise<Service> {
 
     if (req.method !== 'GET') return fail(405, 'Méthode non permise.');
     if (path === '/') {
-      return new Response(typeof options.page === 'function' ? options.page() : options.page, { headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': PAGE_CSP, ...SECURITY_HEADERS } });
+      return new Response(typeof options.page === 'function' ? options.page() : options.page, { headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': pageCsp(options.coreUrl), ...SECURITY_HEADERS } });
     }
     // No icon: answer empty rather than log a 404 in the browser on every load.
     if (path === '/favicon.ico') return new Response(null, { status: 204, headers: SECURITY_HEADERS });
