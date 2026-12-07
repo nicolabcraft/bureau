@@ -31,6 +31,7 @@ export const PIXEL_FILES = [
   'palette.js',
   'font.js',
   'engine.js',
+  'sound.js',
   'floorplan.js',
   'floor.js',
   'sprites.js',

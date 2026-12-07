@@ -139,7 +139,7 @@ function renderDetail(){
   const fresh = sigs.detail === '';
   sigs.detail = sig;
   $('#dNom').textContent = d.title || 'Sans titre';
-  $('#dRole').textContent = (ROLE[d.role] || d.role) + (d.roleSource === 'guessed' ? ' (deviné)' : '');
+  $('#dRole').textContent = (ROLE[d.role] || d.role);
   $('#dService').textContent = d.service || 'Non précisé';
   $('#dSup').textContent = sup;
   $('#dModele').textContent = modelName(d.model) + (d.provider ? ' (' + d.provider + ')' : '');

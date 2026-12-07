@@ -5,7 +5,7 @@ import { join } from 'node:path';
 const root = join(import.meta.dir, '..');
 const source = readFileSync(join(root, 'web', 'pixel', 'sound.js'), 'utf8');
 
-const PUBLIC = ['SOUND', 'soundInit', 'soundSetOn', 'soundPlay'];
+const PUBLIC = ['SOUND', 'soundInit', 'soundSetOn', 'soundPlay', 'soundAt'];
 const NAMES = ['pop', 'ding', 'chime', 'step', 'type', 'hammer', 'drill', 'paper', 'door', 'done', 'error', 'click'];
 
 type Counts = { osc: number; buf: number; ctxs: number; resumes: number; suspends: number };

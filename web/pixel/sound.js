@@ -207,3 +207,20 @@ function soundPlay(name, opts) {
     sndEnds.push(recipe(bus, now + 0.005));
   } catch (e) { /* a failing sound must never break the view */ }
 }
+
+/**
+ * A sound of the scene: plays `name` only when the floor view shows that floor, panned by where it happens.
+ * fl is a Floor (floor.js), planX a plan x of that floor; opts as soundPlay (gain only, the pan is worked out here).
+ * Reads NAV and floorCam (nav.js, engine.js) at call time; silent in the advanced view.
+ */
+function soundAt(name, fl, planX, opts) {
+  try {
+    if (!SOUND.on || !fl || typeof NAV === 'undefined' || NAV.mode !== 'floor' || typeof floorCam === 'undefined') return;
+    const cam = floorCam, top = fl.y + (fl.dy || 0);
+    if (top + BLOCK < cam.y || top > cam.y + cam.bh) return;
+    const sx = STAIRS_W + (Number.isFinite(planX) ? planX : 0) - cam.x;
+    if (sx < -40 || sx > cam.bw + 40) return;
+    const pan = Math.max(-0.8, Math.min(0.8, (sx / Math.max(1, cam.bw)) * 2 - 1));
+    soundPlay(name, { gain: opts && Number.isFinite(opts.gain) ? opts.gain : 1, pan });
+  } catch (e) { /* never break the frame for a sound */ }
+}
