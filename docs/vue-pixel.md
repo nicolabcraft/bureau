@@ -993,7 +993,7 @@ Les noms de 2.3 à 2.10 ne changent qu'avec un accord écrit ici.
 La saison suit le calendrier réel : hiver de décembre à février, printemps de mars à mai, été de juin à août, automne de septembre à novembre. `?saison=hiver|printemps|ete|automne` dans l'adresse ou `__pixel.season(nom)` la forcent (démo, captures).
 
 ```js
-function seasonOf(date) -> 'hiver' | 'printemps' | 'ete' | 'automne'   // pure
+function seasonOf(date: Date) -> 'hiver' | 'printemps' | 'ete' | 'automne'   // pure
 function sceneSeason() -> season                // setSeasonOverride, then ?saison=, then the real one (cached 60 s)
 function setSeasonOverride(name | null)          // changes the season and rebuilds the look of every person (p.look = lookFor(...), p.sheet = null)
 function seasonOutfit(id, role, season) -> { sweater, cuff, hat, scarf, shade, shades } | null   // stable by hash(id)

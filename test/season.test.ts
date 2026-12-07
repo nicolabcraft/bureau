@@ -11,7 +11,7 @@ type Person = { id: string; info: { role: string } | null; role?: string; look: 
 type Plan = { cols: number; rows: number; blocked: Uint8Array; cafeteria: { x: number; y: number; w: number; h: number }; spots: Record<string, { x: number; y: number }[]> };
 type Floor = { index: number; plan: Plan; seaTree?: { sy: number; x: number; y: number; draw: unknown } };
 type Api = {
-  seasonOf(d?: Date | number): string;
+  seasonOf(d: Date): string;
   sceneSeason(): string;
   setSeasonOverride(name: string | null): void;
   seasonOutfit(id: string, role?: string, season?: string): Outfit;
@@ -57,15 +57,14 @@ describe('season.js: the season of the scene', () => {
     expect(api.seasonOf(new Date(2026, 1, 28, 23, 59))).toBe('hiver');
     expect(api.seasonOf(new Date(2026, 2, 1))).toBe('printemps');
     expect(api.seasonOf(new Date(2026, 8, 1))).toBe('automne');
-    expect(['hiver', 'printemps', 'ete', 'automne']).toContain(api.seasonOf());
-    expect(api.seasonOf(new Date(2026, 6, 1).getTime())).toBe('ete');
+    expect(['hiver', 'printemps', 'ete', 'automne']).toContain(api.seasonOf(new Date()));
   });
 
   test('sceneSeason: the real one, the page parameter, then the override', () => {
-    expect(load().sceneSeason()).toBe(load().seasonOf());
+    expect(load().sceneSeason()).toBe(load().seasonOf(new Date()));
     expect(load('?demo=1&saison=automne').sceneSeason()).toBe('automne');
     expect(load('?saison=%C3%A9t%C3%A9').sceneSeason()).toBe('ete');
-    expect(load('?saison=noel').sceneSeason()).toBe(load().seasonOf());
+    expect(load('?saison=noel').sceneSeason()).toBe(load().seasonOf(new Date()));
     const api = load('?saison=automne');
     api.setSeasonOverride('printemps');
     expect(api.sceneSeason()).toBe('printemps');

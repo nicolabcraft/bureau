@@ -530,14 +530,7 @@ function pplInSession(p, fl) {
 
 /** Position of the thread among the members of the floor, in seat order, or -1. */
 function pplCouncilRank(fl, id) {
-  const cs = fl.spec && fl.spec.councils;
-  if (!cs) return -1;
-  let n = 0;
-  for (let i = 0; i < cs.length; i++) {
-    const ids = cs[i].memberIds;
-    for (let k = 0; k < ids.length; k++, n++) if (ids[k] === id) return n;
-  }
-  return -1;
+  return councilOrder(fl.spec).indexOf(id);   // only when a slot is claimed (pplCouncilClaim), not every frame
 }
 
 /** A slot is free when nobody holds it, or the holder is gone, left the room or holds another one. */

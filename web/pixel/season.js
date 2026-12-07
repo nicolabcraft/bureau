@@ -30,9 +30,8 @@ let seaWin = SEA_WINDOW_MAX;   // what is left of the window budget in this fram
 
 /* ------------------------------ the season ------------------------------ */
 
-/** Season of a date (a Date, a timestamp, or nothing: now). Pure. */
-function seasonOf(date) {
-  const d = date instanceof Date ? date : date === undefined || date === null ? new Date() : new Date(date);
+/** Season of a Date. Pure. */
+function seasonOf(d) {
   const m = d.getMonth();
   return m === 11 || m <= 1 ? 'hiver' : m <= 4 ? 'printemps' : m <= 7 ? 'ete' : 'automne';
 }
