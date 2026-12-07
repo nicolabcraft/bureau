@@ -329,6 +329,10 @@ function tlkPump() {
 
 function tlkLines(rec) {
   const now = Date.now();
+  if (rec.council) {   // two members of a council in the council room
+    const ctx = { agent: tlkAgent(rec.parts[0].id), other: tlkAgent(rec.parts[1].id), team: tlkTeam(rec.parts[0].id), lot: null, now };
+    return pickLines('council', ctx, Math.floor(rnd(0, 4294967296)), tlkRecent);
+  }
   if (rec.kind === 'chat') {
     const ctx = { agent: tlkAgent(rec.parts[0].id), other: tlkAgent(rec.parts[1].id), team: tlkTeam(rec.parts[0].id), lot: null, now };
     return pickLines('chat', ctx, Math.floor(rnd(0, 4294967296)), tlkRecent);
@@ -614,6 +618,51 @@ function tlkStartChat(a, b) {
   }
 }
 
+/* ------------------------------------------ council room ------------------------------------------ */
+
+const tlkCouncilNext = new WeakMap();   // Floor -> tlkClock of the next exchange in its council room
+const tlkSeated = [];                   // reused: the members at their place in the council room of the floor being looked at
+
+/**
+ * Two members of a council sitting in the council room of a floor talk now and then: an exchange of two bubbles (kind 'chat', council
+ * lines of dialogues.js), the first one 8 to 16 s after the second member has taken its seat, then every 20 to 40 s. They stay seated and
+ * facing their seat. Runs twice a second with the chatter scan.
+ */
+function tlkCouncilScan() {
+  if (CONVERSATIONS.length >= tlkMaxConv - 1) return;
+  for (let i = 0; i < FLOORS.length; i++) {
+    const fl = FLOORS[i];
+    if (!fl.plan || !fl.plan.council || (fl.p !== undefined && fl.p < 1)) continue;
+    const c = tlkSeated;
+    c.length = 0;
+    for (let k = 0; k < PEOPLE.length; k++) {
+      const p = PEOPLE[k];
+      if (p.floor === fl && p.inCouncil && p.seated && tlkAtRest(p)) c.push(p);
+    }
+    if (c.length < 2) { tlkCouncilNext.delete(fl); continue; }
+    const t = tlkCouncilNext.get(fl);
+    if (t === undefined) { tlkCouncilNext.set(fl, tlkClock + rnd(8, 16)); continue; }
+    if (tlkClock < t) continue;
+    const a = c[Math.floor(rnd(0, c.length))];
+    let b = c[Math.floor(rnd(0, c.length - 1))];
+    if (b === a) b = c[c.length - 1];
+    tlkCouncilNext.set(fl, tlkClock + (tlkStartCouncilChat(a, b) ? rnd(20, 40) : 5));
+    return;
+  }
+}
+
+function tlkStartCouncilChat(a, b) {
+  const sa = tlkSnap(a);
+  const sb = tlkSnap(b);
+  sa.pose = 'sit';
+  sb.pose = 'sit';
+  const rec = {
+    kind: 'chat', council: true, event: null, fl: a.floor, parts: [a, b], stage: [null, null], assign: [1, 1],
+    otherId: null, thirdId: null, keep: [sa, sb], limit: tlkGatherMax,
+  };
+  return tlkStart(rec);
+}
+
 /* ------------------------------------------ the tick ------------------------------------------ */
 
 let tlkFaults = 0;
@@ -643,6 +692,7 @@ function tickTalk(dt) {
   if (tlkScanT >= 0.5) {
     tlkScanT = 0;
     try { tlkScan(); } catch (e) { tlkFault(e, null); }
+    try { tlkCouncilScan(); } catch (e) { tlkFault(e, null); }
   }
   for (let i = tlkBoards.length - 1; i >= 0; i--) {
     const b = tlkBoards[i];
@@ -721,6 +771,7 @@ function tlkKeep(plan) {
     if (plan.open.rect.w > 0) k.push([plan.open.rect.x * CELL, 74, Math.min(plan.open.rect.w * CELL, 92), 13]);
     const W = plan.width;
     for (const o of plan.offices) k.push([o.rect.x * CELL + 128, 32, 88, 24]);
+    if (plan.council) k.push([plan.council.rect.x * CELL + 8, 2, 88, 12]);   // plaque of the council room
     k.push([52, 274, 46, 12]);                  // Cafétéria
     k.push([W - 112, 298, 64, 12]);             // Sanitaires
     k.push([8, 308, 100, 12]);                  // Escalier

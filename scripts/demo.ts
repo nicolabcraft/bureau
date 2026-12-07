@@ -5,7 +5,8 @@
  *
  * BUREAU_DEMO=gros : 5 projects and 40 agents from the start, for measuring the view.
  * Otherwise : 3 projects and loose conversations, a 4th project with no conversation (an empty floor),
- * then a 5th project at about 30 s (its floor is built).
+ * then a 5th project at about 30 s (its floor is built). A council of three members sits in the council room of the Boutique from
+ * about 5 s and finishes at about 70, 76 and 82 s.
  */
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -199,6 +200,21 @@ if (gros) {
   }, 2_500);
   at(34, () => depart('sv-a20'));
 } else {
+  // A council in the Boutique: three members started by the chef sit in the council room (the title « Council · member · topic »
+  // is what marks them), at work from 5 s, and finish one after the other (at rest with a parent: done, they stand up and leave).
+  const council = [
+    { id: 'k-opus', member: 'Opus 5.5', model: 'claude-opus-5-5', doneAt: 70 },
+    { id: 'k-fable', member: 'Claude Fable 5.2', model: 'claude-fable-5-2', doneAt: 76 },
+    { id: 'k-sonnet', member: 'Sonnet 5.5', model: 'claude-sonnet-5-5', doneAt: 82 },
+  ];
+  council.forEach((m, k) => {
+    at(5 + k * 0.4, () => {
+      const row = thread(m.id, { title: `Council · ${m.member} · Relecture du plan de refonte`, projectId: 'dh', parentThreadId: 'chef', status: 'running', runningSince: Date.now(), model: m.model, createdAt: Date.now(), updatedAt: Date.now() });
+      byId.set(m.id, row);
+      core.emit('thread.created', row);
+    });
+    at(m.doneAt, () => rest(m.id));
+  });
   at(3, () => run('a-tests'));
   at(6, () => rest('a-comptes'));
   at(9, () => run('m-qa'));

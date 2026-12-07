@@ -14,7 +14,20 @@
      kind: 'plant' | 'printer' | 'board' | 'clock' | 'sign' (chef panel) | 'fridge' | 'micro' | 'coffee' | 'cooler' | 'vend' | 'toilet'
      | 'table' (with its two chairs) | 'sofa' (the back sorts at z, the seat 12 px later) | 'bench' | 'meet' | 'lounge' | 'recep'.
      The rect is the blocking footprint, or the anchor of a wall piece; the sprite may reach out of it (a plant grows upwards).
-   Desk positions: 3 rows at y 118, 164, 210 in a room (manager first, then agents row by row), the seat is the cell above the desk. */
+   Desk positions: 3 rows at y 118, 164, 210 in a room (manager first, then agents row by row), the seat is the cell above the desk.
+
+   Council room (additive). Boite's `council` members (OfficeAgent.council) have no desk: they sit in the closed council room that every
+   plate has in its head zone, right of the printer (112 x 40 px, rows 2 to 6, glass door in the bottom wall, left end).
+   - spec.councils = [{ key, topic, memberIds }]: one entry per council (OfficeAgent.council.key), memberIds oldest first, the councils
+     ordered by their oldest member. A member is in no room, no office, no open desk and not in `standing`.
+   - councilOrder(spec) -> [agentId]: the members of every council in seat order (public).
+   - plan.council = { rect, door, seats, stands, table, sign }: rect in cells; door = the walkable cell of the left end of the door gap
+     (the gap is 2 cells wide, the cell under it, in the walkway of row 7, is where one waits outside); seats = 6 Spots {x, y, f, px, py}, x and y the
+     walkable cell to reach (the aisle row behind a top seat, the seat cell itself for a bottom one), f 'down' for the 3 top seats (seen from the front),
+     'up' for the 3 bottom ones (seen from behind), px and py the feet of the person sitting, px, py in plan px; stands = Spots {x, y, f} of the aisles, for the
+     members after the sixth; table = {x, y, w, h} in px (blocking); sign = 'Salle du conseil'. Seat k belongs to councilOrder(spec)[k]
+     (people.js keeps the claim). The room is a furniture of kind 'council' too (its rect, for the overlap rule).
+   - A floor with three glass offices has no room for the council room in COLS_MAX columns: its third office goes to the open space. */
 
 const CELL = 8;                                  // placement and collision grid, px
 const PLATE_ROWS = 44;
@@ -36,6 +49,10 @@ const fplDeskW = 40, fplDeskH = 12, fplColW = 68;
 const fplDeskRows = [118, 164, 210];           // desk tops: the manager row and two rows of agents (46 px apart at least: the name fits under the desk)
 const fplMaxPerRoom = 8, fplMaxOffices = 3, fplOfficePitch = 232;
 const fplStairFlights = 10, fplStairXl = -42, fplStairXr = -12;
+// Council room: a glass box of 14 x 5 cells (112 x 40 px) right of the printer, rows 2 to 6; seats 34, 56 and 78 px from its left edge.
+const fplCouncilGap = 32, fplCouncilW = 112, fplCouncilH = 40, fplCouncilSeatsX = [78, 56, 34];
+const fplCouncilTopY = 35, fplCouncilBotY = 47;     // feet of a person sitting behind the table (seen from the front) and in front of it (seen from behind)
+const fplCouncilTail = 184;                          // px from the printer to the right wall of the plate: gap, room, plant, wall
 
 // Typed arrays shared by findPath and the reachability pass (a plate has 96 x 44 cells at most).
 const fplCellsMax = COLS_MAX * PLATE_ROWS;
@@ -83,6 +100,14 @@ function stairPoints(index, count) {
   return pts;
 }
 
+/** The members of every council of a floor spec in seat order: councils by their oldest member, members oldest first. */
+function councilOrder(spec) {
+  const out = [];
+  const councils = (spec && spec.councils) || [];
+  for (let i = 0; i < councils.length; i++) for (let k = 0; k < councils[i].memberIds.length; k++) out.push(councils[i].memberIds[k]);
+  return out;
+}
+
 /* ---------- from the state to floors ---------- */
 
 function fplColorKey(service) {
@@ -103,18 +128,27 @@ function fplSpec(id, name, list, index) {
   for (const t of list) for (const a of t.agents) all.push(a);
   const byId = new Map(all.map((a) => [a.id, a]));
 
-  // Glass offices: teams whose root is a chef with at least one child, the oldest first (stable), three at most.
-  const chefTeams = list.filter((t) => t.agents.length > 1 && t.agents[0].role === 'chef')
+  // Council members sit in the council room, whatever else the tree says: they are in no office, room or open desk.
+  const seats = new Map();
+  for (const a of all.filter((m) => m.council).sort(fplByAge)) {
+    let c = seats.get(a.council.key);
+    if (!c) { c = { key: a.council.key, topic: a.council.topic || '', memberIds: [] }; seats.set(a.council.key, c); }
+    c.memberIds.push(a.id);
+  }
+  const councils = [...seats.values()].sort((a, b) => fplByAge(byId.get(a.memberIds[0]), byId.get(b.memberIds[0])));
+
+  // Glass offices: teams whose root is a chef with at least one child (a council member is not a child for that), the oldest first, three at most.
+  const chefTeams = list.filter((t) => t.agents.filter((a) => !a.council).length > 1 && t.agents[0].role === 'chef')
     .sort((a, b) => fplByAge(a.agents[0], b.agents[0])).slice(0, fplMaxOffices);
   const officeChefs = new Set(chefTeams.map((t) => t.agents[0].id));
   const offices = chefTeams.map((t) => ({ teamId: t.id, chefId: t.agents[0].id, title: t.agents[0].title }));
 
   // Rooms: one per manager; an agent sits in the room of its nearest manager ancestor, else in the open space.
-  const managers = all.filter((a) => a.role === 'manager').sort(fplByAge);
+  const managers = all.filter((a) => a.role === 'manager' && !a.council).sort(fplByAge);
   const members = new Map(managers.map((m) => [m.id, []]));
   const open = [];
   for (const a of all) {
-    if (a.role === 'manager' || officeChefs.has(a.id)) continue;
+    if (a.role === 'manager' || officeChefs.has(a.id) || a.council) continue;
     let home = null, up = a.parentId, hops = 0;
     while (up && hops++ < 20) {
       const u = byId.get(up);
@@ -133,6 +167,7 @@ function fplSpec(id, name, list, index) {
     id, name, index, title: floorTitle(index),
     offices, rooms,
     open: open.sort(fplByAge).map((a) => a.id),
+    councils,
     stats: {
       total: all.length, running: fplCount(all, 'running'), waiting: fplCount(all, 'waiting'),
       queued: fplCount(all, 'queued'), done: fplCount(all, 'done'), error: fplCount(all, 'error'),
@@ -184,7 +219,9 @@ function planBuilding(office, memo) {
 // Rooms keep their capacity when they fit; else the widest lose columns, then the last ones are dropped. What does not fit stands in the open space.
 function fplSizing(spec, limit) {
   let offices = (spec.offices || []).slice(0, fplMaxOffices);
-  const headNeed = (n) => (n ? 16 + fplOfficePitch * n : 248) / CELL + 7;   // printer, then a plant and the free column on the right
+  // the head zone: the offices, the printer, then the council room and a plant; it has to fit COLS_MAX, whatever the limit is
+  const headNeed = (n) => ((n ? 16 + fplOfficePitch * n : 248) + fplCouncilTail) / CELL;
+  while (offices.length && headNeed(offices.length) > COLS_MAX) offices = offices.slice(0, -1);
   while (offices.length && headNeed(offices.length) > limit) offices = offices.slice(0, -1);
   const droppedChefs = (spec.offices || []).slice(offices.length).map((o) => o.chefId);
 
@@ -254,7 +291,7 @@ function layoutFloor(spec, cols) {
     blocked: new Uint8Array(cols * PLATE_ROWS),
     offices: [], rooms: [], open: { rect: { x: sz.fx, y: 9, w: sz.wo, h: sz.wo ? 22 : 0 }, desks: [] }, desks: [],
     spots: { coffee: [], micro: [], fountain: [], printer: [], window: [], smoke: [], rail: [], sofa: [], bench: [], board: [], plant: [], stairs: [], lift: [], entry: [] },
-    cafeteria: null, hall: null, entrance: null, door: null, landY: fplLandY, lights: [], furniture: [], standing: [],
+    cafeteria: null, hall: null, entrance: null, door: null, landY: fplLandY, lights: [], furniture: [], standing: [], council: null,
   };
   const sp = plan.spots;
   const plants = [];
@@ -326,10 +363,30 @@ function layoutFloor(spec, cols) {
   // Back wall: board, clock, printer; their spots lie on the head zone passage (rows 2 and 3).
   const printX = nOff ? 16 + fplOfficePitch * nOff : 248, pc = printX >> 3;
   fplBlock(plan, printX, 16, 24, 8); fplFurniture(plan, 'printer', printX, 16, 24, 8, 24);
-  fplFurniture(plan, 'board', 152, 0, 72, 16, 4); fplFurniture(plan, 'clock', 324, 0, 11, 16, 3);
+  fplFurniture(plan, 'board', 152, 0, 72, 16, 4); fplFurniture(plan, 'clock', nOff > 1 ? 324 : 232, 0, 11, 16, 3);   // with fewer than two offices the council plaque would sit on it
   sp.printer.push({ x: pc, y: 3, f: 'up' }, { x: pc + 1, y: 3, f: 'up' });
   for (let k = 0; k < 6; k++) sp.board.push({ x: 19 + k, y: 3, f: 'up' });
   plan.lights.push({ x: 188, y: 24, r: 20, desk: null }, { x: printX + 12, y: 28, r: 14, desk: null });
+
+  // Council room, right of the printer: a closed glass box of 112 x 40 px (rows 2 to 6), a 2 cell door at the left end of its bottom wall,
+  // an oval table (rows 3 and 4) and six seats: three behind the table, seen from the front, three in front of it, seen from behind.
+  // The seats are listed from the far corner to the door, so that the first members never walk past the ones already sitting.
+  const rx = printX + fplCouncilGap, rc = rx >> 3;
+  fplBlock(plan, rx, 16, 8, fplCouncilH); fplBlock(plan, rx + fplCouncilW - 8, 16, 8, fplCouncilH); fplBlock(plan, rx + 24, 48, fplCouncilW - 32, 8);
+  fplBlock(plan, rx + 20, 24, 72, 16);
+  fplFurniture(plan, 'council', rx, 16, fplCouncilW, fplCouncilH, 40);
+  const seats = [];
+  for (const py of [fplCouncilTopY, fplCouncilBotY]) {
+    for (const dx of fplCouncilSeatsX) {
+      const top = py === fplCouncilTopY;
+      seats.push({ x: (rx + dx) >> 3, y: top ? 2 : 5, f: top ? 'down' : 'up', px: rx + dx, py });
+    }
+  }
+  const stands = [];
+  for (const y of [3, 4, 5, 2]) stands.push({ x: rc + 12, y, f: 'left' });
+  for (const y of [3, 4, 2]) stands.push({ x: rc + 1, y, f: 'right' });
+  plan.council = { rect: { x: rc, y: 2, w: 14, h: 5 }, door: { x: rc + 1, y: 6 }, seats, stands, table: { x: rx + 20, y: 26, w: 72, h: 14 }, sign: 'Salle du conseil' };
+  plan.lights.push({ x: rx + 56, y: 34, r: 36, desk: null });
 
   // Plants (2 x 1 cells at their base) and their watering spots below.
   const lampX = Math.round(W * 0.4 / 8) * 8 + 32 + 30;
@@ -377,11 +434,11 @@ function layoutFloor(spec, cols) {
   plan.hall = { x: cafeX1 >> 3, y: 34, w: GW - 1 - (cafeX1 >> 3), h: 8 };
   plan.entrance = { x: 1, y: fplLandRow, w: GW - 2, h: 3 };
 
-  // Window spots (back wall, row 2): every 5 cells from the right half, not inside a glass office.
+  // Window spots (back wall, row 2): every 5 cells from the right half, not inside a glass office, nor in the council room.
   const inOffice = (c) => plan.offices.some((o) => c >= o.rect.x && c <= o.rect.x + o.rect.w - 1);
-  const free = (c) => c >= 1 && c < GW - 1 && !plan.blocked[2 * GW + c] && !inOffice(c);
+  const free = (c) => c >= 1 && c < GW - 1 && !plan.blocked[2 * GW + c] && !inOffice(c) && !(c >= rc && c < rc + 14);
   for (let c = 37; c <= GW - 6; c += 5) if (free(c)) sp.window.push({ x: c, y: 2, f: 'up' });
-  for (let c = GW - 3; sp.window.length < 2 && c > 2; c -= 5) if (free(c)) sp.window.push({ x: c, y: 2, f: 'up' });
+  for (let c = GW - 3; sp.window.length < 2 && c > 2; c--) if (free(c) && !sp.window.some((w) => Math.abs(w.x - c) < 5)) sp.window.push({ x: c, y: 2, f: 'up' });
 
   // Whatever the layout left cut off from the landing is closed, so every free cell can be reached.
   fplFill(plan, 1, fplLandRow);

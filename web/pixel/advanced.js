@@ -53,6 +53,7 @@ const advPitch = 13;                             // one desk slot
 const advIWMax = 520;                            // widest interior that still keeps full service names (x2 in a 1280 px view)
 const advIWMin = 260;                            // narrowest interior (the least a floor needs is 244)
 const advCafeW = 118;                            // the break corner, from the coffee machine to the bench
+const advCouncilW = 46;                          // the council nook of a floor that has council members: a table and up to six of them side by side
 const advPad = 140;                              // least sky and street beyond the world, on every side (more when the view is wider than the building)
 let advPx = advPad;                              // the margins in use, horizontal and vertical
 let advPy = advPad;
@@ -120,6 +121,14 @@ function advPlate(g, s, cx, y, fg, bg) {
 
 /* ------------------------------ layout ------------------------------ */
 
+/** How many members of a council a floor has (its spec lists them): the cutaway gives them a nook of their own. */
+function advCouncilCount(fl) {
+  const cs = fl.spec && fl.spec.councils;
+  let n = 0;
+  if (cs) for (let i = 0; i < cs.length; i++) n += cs[i].memberIds.length;
+  return n;
+}
+
 /** What a floor needs in width, and its occupied desks. */
 function advFloorInfo(fl, plan, full) {
   const offices = plan.offices;
@@ -133,10 +142,11 @@ function advFloorInfo(fl, plan, full) {
   });
   const open = plan.open.desks.filter((d) => d.ownerId);
   const head = offices.length ? 6 + offices.length * 52 + 34 : 106;
-  let need = head + 12 + advCafeW + 8;
+  const cw = advCouncilCount(fl) > 0 ? advCouncilW : 0;
+  let need = head + cw + 12 + advCafeW + 8;
   for (const r of rooms) need += r.w;
   if (open.length) need += 4 + open.length * advPitch + 3;
-  return { offices, rooms, open, head, need, svc, full };
+  return { offices, rooms, open, head, cw, need, svc, full };
 }
 
 function advBuildFloor(lay, fl, inf, i) {
@@ -174,6 +184,15 @@ function advBuildFloor(lay, fl, inf, i) {
     x = ix + inf.head;
   }
   it.push({ k: 'board', x: lf.boardX });
+  // the council nook, after the board: a glass box with a table, where the members of a council sit side by side (advAim, advDrawCouncils)
+  if (inf.cw) {
+    const cx = x, tw = textWidth('Conseil');
+    lf.council = { x: cx, w: inf.cw, station: { px: 0, py: 0, cx: cx + inf.cw / 2, lane: 'back', desk: null, seat: true, n: 0 }, rect: { x: cx + 1, y: lf.ty + 9, w: tw + 12, h: 11, text: 'Conseil' } };
+    lf.stations.push(lf.council.station);
+    lay.labels.push(lf.council.rect);
+    it.push({ k: 'council', c: lf.council });
+    x += inf.cw;
+  }
   // rooms, one partition each, then the open space
   for (const r of inf.rooms) {
     const x0 = x, x1 = x0 + r.w;
@@ -204,7 +223,7 @@ function advBuildFloor(lay, fl, inf, i) {
   it.push({ k: 'coffee', x: lf.cafe.coffee }, { k: 'micro', x: lf.cafe.micro }, { k: 'fountain', x: lf.cafe.fountain }, { k: 'printer', x: lf.cafe.printer },
     { k: 'couch', x: lf.cafe.couch }, { k: 'bench2', x: lf.cafe.bench });
   // windows on the back wall, every 58 px from the end of the head
-  for (let wx = ix + inf.head + 14; wx < ix + iw - 20; wx += 58) lf.win.push(wx);
+  for (let wx = ix + inf.head + inf.cw + 14; wx < ix + iw - 20; wx += 58) lf.win.push(wx);
   // the floor sign: the project name, one or two lines, over the break corner
   const nm = fl.name || '';
   let lines = textWidth(nm) <= 70 ? [nm] : wrapText(nm, 70);
@@ -306,7 +325,7 @@ function advLayout(floors) {
   lay.pickX = lay.ix + 44;
   for (let i = 0; i < n; i++) {
     lay.floors.push(advBuildFloor(lay, floors[i], infos[i], i));
-    lay.keys.push(floors[i].plan, floors[i].ver);
+    lay.keys.push(floors[i].plan, floors[i].ver, advCouncilCount(floors[i]));
   }
   // the roof sign (static label): over the head of the top floor
   const rw = textWidth('Bureau') + 12;
@@ -323,7 +342,7 @@ function advStale() {
   if (!lay || lay.n !== FLOORS.length) return true;
   for (let i = 0; i < lay.n; i++) {
     const fl = FLOORS[i];
-    if (lay.keys[2 * i] !== fl.plan || lay.keys[2 * i + 1] !== fl.ver) return true;
+    if (lay.keys[3 * i] !== fl.plan || lay.keys[3 * i + 1] !== fl.ver || lay.keys[3 * i + 2] !== advCouncilCount(fl)) return true;
   }
   return false;
 }
@@ -339,7 +358,7 @@ function advRecOf(p) {
   let r = advRecs.get(p);
   if (!r) {
     r = {
-      p, x: 0, y: 0, tx: 0, ty: 0, dir: 1, moving: false, wt: 0, init: false, floor: -1, st: null, seat: null, k: 0, lane: 'front',
+      p, x: 0, y: 0, tx: 0, ty: 0, dir: 1, moving: false, wt: 0, init: false, floor: -1, st: null, seat: null, k: 0, lane: 'front', council: false,
       tower: null, lastX: 0, fxT: 0, look: null, vis: false, nameSrc: null, name: '', nameW: 0,
       px: { id: p.id, info: p.info, look: p.look, sheet: null, sheetV: undefined, pose: 'stand', dir: 'down', seated: false, t: 0, prop: null, alpha: 1, nod: 0 },
     };
@@ -373,7 +392,7 @@ function advNearest(lf, p) {
 /** Fills rec.tx, ty, lane, st, seat, tower for a person. Returns false when the person is not on the cutaway. */
 function advAim(p, rec) {
   const lay = advLay;
-  rec.st = null; rec.seat = null; rec.tower = null;
+  rec.st = null; rec.seat = null; rec.tower = null; rec.council = false;
   if (!p.present) return false;
   if (p.tz) {
     const r = advRideY(p.wy), fi = Math.max(0, Math.min(lay.n - 1, r.fi));
@@ -389,6 +408,11 @@ function advAim(p, rec) {
   if (!p.visible || !p.floor) return false;
   const lf = lay.floors[p.floor.index];
   if (!lf || !lf.ty) return false;
+  if (p.inCouncil && lf.council) {   // a member of a council in the council room: at the table of the nook, side by side with the others
+    const cs = lf.council.station;
+    rec.council = true; rec.st = cs; rec.lane = 'back'; rec.ty = lf.b; rec.tx = cs.cx;
+    return true;
+  }
   if (p.seated && p.desk && p.seatId === p.desk.id) {
     const dl = lf.desks.get(p.desk.id);
     if (dl) { rec.seat = dl; rec.tx = dl.x; rec.ty = lf.b; rec.lane = 'back'; return true; }
@@ -467,6 +491,11 @@ function advPose(rec) {
     return;
   }
   px.t = p.t;
+  if (rec.council) {   // at the table of the nook: sitting (typing, hand up) when it sits in the room, else standing; always facing us
+    px.seated = p.seated; px.dir = 'down';
+    px.pose = p.seated ? (advSeatPoses[p.pose] ? p.pose : 'sit') : p.pose === 'walk' ? 'stand' : p.pose;
+    return;
+  }
   if (rec.seat) {
     px.seated = true; px.dir = 'down';
     px.pose = advSeatPoses[p.pose] ? p.pose : 'type';
@@ -748,6 +777,13 @@ function advDrawItem(g, lay, lf, it, dy) {
     case 'bench': { const x = it.x; rect(g, x, b - 3, 28, 2, 'wood'); rect(g, x, b - 3, 28, 1, 'woodL'); rect(g, x + 1, b - 1, 2, 2, 'woodD'); rect(g, x + 25, b - 1, 2, 2, 'woodD'); rect(g, x, b - 12, 28, 1, 'woodD'); rect(g, x, b - 12, 1, 9, 'woodD'); rect(g, x + 27, b - 12, 1, 9, 'woodD'); break; }
     case 'recep': { const x = it.x; rect(g, x, b - 12, 26, 12, 'woodD'); rect(g, x, b - 13, 26, 2, 'wood'); rect(g, x, b - 13, 26, 1, 'woodL'); rect(g, x + 2, b - 9, 22, 1, 'ink'); rect(g, x + 16, b - 19, 6, 5, 'ink'); rect(g, x + 17, b - 18, 4, 3, 'screen'); rect(g, x + 18, b - 14, 2, 1, 'steel'); break; }
     case 'board': { const x = it.x; rect(g, x - 1, y + 17, 28, 22, 'steelL'); rect(g, x, y + 18, 26, 20, 'white'); rect(g, x, y + 38, 26, 2, 'steel'); rect(g, x + 3, y + 38, 4, 1, 'ink'); rect(g, x + 9, y + 38, 3, 1, 'red'); break; }
+    case 'council': {   // glass box of the nook: roof line, posts, frost, the plate (its lamp and the table front are drawn each frame, advDrawCouncils)
+      const c = it.c, x = c.x, w = c.w, r = c.rect;
+      rect(g, x, y + 12, w, 1, 'steelL'); rect(g, x + w - 1, y + 12, 1, 35, 'steelL'); rect(g, x, y + 12, 1, 35, 'steelL');
+      for (let k = 0; k < 6; k++) rect(g, x + w - 5 + (k & 1) * 2, y + 22 + k * 3, 1, 1, 'white');
+      rect(g, r.x, r.y + dy, r.w, r.h, 'ink'); rect(g, r.x, r.y + dy, r.w, 1, 'lamp'); drawText(g, r.text, r.x + 9, r.y + dy, 'white');
+      break;
+    }
     case 'bigplant': { const x = it.x; g.drawImage(advSpr().plant, x + 2, b - 14); rect(g, x, b - 14, 4, 6, 'leaf'); rect(g, x + 1, b - 16, 2, 4, 'leafL'); break; }
     case 'shelf': { const x = it.x; rect(g, x, b - 18, 12, 18, 'woodD'); rect(g, x, b - 18, 12, 1, 'ink'); rect(g, x, b - 12, 12, 1, 'ink'); rect(g, x, b - 6, 12, 1, 'ink'); for (let k = 0; k < 3; k++) for (let j = 0; j < 4; j++) rect(g, x + 1 + j * 3, b - 16 + k * 6, 2, 4, advShelfCols[(j + k) % 4]); break; }
     case 'coffee': { const x = it.x; rect(g, x, b - 8, 10, 8, 'woodD'); rect(g, x, b - 8, 10, 1, 'ink'); rect(g, x + 4, b - 8, 1, 8, 'ink');
@@ -1034,6 +1070,19 @@ function advDrawDesks(g, lay, T, night) {
   }
 }
 
+/** The table of each council nook over the members sitting at it, and the « En séance » lamp of its plate. */
+function advDrawCouncils(g, lay) {
+  for (let f = 0; f < lay.floors.length; f++) {
+    const lf = lay.floors[f], c = lf.council;
+    if (!c || lf.fl.p < 1) continue;
+    const b = lf.b, x = c.x + 3, w = c.w - 6;
+    rect(g, x, b - 5, w, 3, 'wood'); rect(g, x, b - 5, w, 1, 'woodL'); rect(g, x, b - 3, w, 1, 'woodD');
+    rect(g, x + 1, b - 2, 2, 3, 'woodD'); rect(g, x + w - 3, b - 2, 2, 3, 'woodD');
+    const on = typeof flrCouncilLive === 'function' && flrCouncilLive(lf.fl);
+    rect(g, c.rect.x + 3, c.rect.y + 3, 4, 4, 'ink'); rect(g, c.rect.x + 4, c.rect.y + 4, 2, 2, on ? 'red' : 'brick');
+  }
+}
+
 /** Machines at work (the fx timers of the floor), the board of a meeting, the door of the entrance. */
 function advDrawFx(g, lay, T) {
   for (let f = 0; f < lay.floors.length; f++) {
@@ -1198,10 +1247,11 @@ function renderAdvanced(g, T) {
   advPlacedN = 0; advBubN = 0;
   // people: seated ones, then the desk fronts over them, then everybody else sorted by depth
   const list = advDrawn;
-  for (let i = 0; i < list.length; i++) { const r = list[i]; if (r.seat) pplDraw(g, r.px, r.x, r.y, T); }
+  for (let i = 0; i < list.length; i++) { const r = list[i]; if (r.seat || r.council) pplDraw(g, r.px, r.x, r.y, T); }
   advDrawDesks(g, lay, T, night);
+  advDrawCouncils(g, lay);
   advSortDepth(list);
-  for (let i = 0; i < list.length; i++) { const r = list[i]; if (!r.seat) pplDraw(g, r.px, r.x, r.y, T); advEmit(r, dt); }
+  for (let i = 0; i < list.length; i++) { const r = list[i]; if (!r.seat && !r.council) pplDraw(g, r.px, r.x, r.y, T); advEmit(r, dt); }
   advDrawCabFront(g, lay);
   advDrawFx(g, lay, T);
   drawCapsules(g, T);
