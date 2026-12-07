@@ -764,7 +764,7 @@ describe('pickLines', () => {
         for (const l of lines) {
           expect(l.text).not.toMatch(/[{}]/);
           expect(l.text.length).toBeLessThanOrEqual(59);
-          expect(l.text).not.toMatch(/[–—]/);
+          expect(l.text).not.toMatch(/[\u2013\u2014]/);
           for (const ch of l.text) expect(ALLOWED.has(ch)).toBe(true);
         }
       }

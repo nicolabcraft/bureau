@@ -358,7 +358,7 @@ describe('janitors.js: archives', () => {
 describe('janitors.js: files', () => {
   test('no dash, no network', () => {
     const text = read('janitors.js');
-    expect(text).not.toMatch(/[–—]/);
+    expect(text).not.toMatch(/[\u2013\u2014]/);
     expect(text).not.toMatch(/https?:\/\//);
   });
 

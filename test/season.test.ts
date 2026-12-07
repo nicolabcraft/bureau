@@ -203,7 +203,7 @@ describe('season.js: files', () => {
     expect(() => load()).not.toThrow();
     expect(() => load(undefined, true)).not.toThrow();
     const text = read('season.js');
-    expect(text).not.toMatch(/[–—]/);
+    expect(text).not.toMatch(/[\u2013\u2014]/);
     expect(text).not.toMatch(/https?:\/\//);
   });
 });
