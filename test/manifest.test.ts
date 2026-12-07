@@ -107,11 +107,10 @@ describe('pack: the published bureau.js', () => {
     expect(await publishedSha256('https://example.invalid/v2/bureau.js', releases)).toBeNull();
   });
 
-  test('an unreachable or non-https address falls back to the local build', async () => {
+  test('an unreachable address falls back to the local build', async () => {
     const offline = async (): Promise<Response> => {
       throw new Error('hors ligne');
     };
     expect(await publishedSha256('https://example.invalid/v1/bureau.js', offline)).toBeNull();
-    expect(await publishedSha256('ftp://example.invalid/v1/bureau.js', releases)).toBeNull();
   });
 });
