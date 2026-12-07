@@ -2,7 +2,7 @@
 
 Chaque version publiée sur GitHub reprend sa section de ce fichier, suivie du tuto d'installation complet.
 
-## Non publié
+## 0.4.0
 
 ### Ouvrir Bureau sans agent
 - Un bouton « Bureau » en bas de la barre latérale ouvre la vue dans un onglet du panneau. L'entrée « Bureau : ouvrir la vue » de la palette de commandes fait la même chose. Aucun agent ne passe par là : cela ne coûte aucun jeton.
