@@ -35,7 +35,7 @@ export interface ServiceOptions {
   pollMs?: number;
   /** Time between two automatic archiving passes. Default 10 minutes. 0 turns the timer off (`archiveNow` still works). */
   archiveEveryMs?: number;
-  /** How a thread is archived. Default: Boite's `threads.archive` while it is open to plugins, otherwise none. */
+  /** How a thread is archived. Default: Boite's `threads.archive` once connected to the core, otherwise none. */
   archiver?: Archiver | null;
   log?: (message: string) => void;
 }
@@ -363,7 +363,7 @@ export async function startService(options: ServiceOptions): Promise<Service> {
         } catch {
           // A journal that cannot be trimmed is only bigger than wanted.
         }
-        if (result.unavailable) log(`archivage : ${result.candidates.length} fil(s) à archiver, mais Boite n'ouvre pas encore threads.archive aux plugins.`);
+        if (result.unavailable) log(`archivage : ${result.candidates.length} fil(s) à archiver, mais Bureau n'est pas relié au core de Boite.`);
         if (result.archived.length > 0) {
           changed();
           advance();

@@ -8,9 +8,10 @@
  *  - the settings file `reglages.json` and the journal `archivage.jsonl` in the
  *    plugin's data directory.
  *
- * Boite does not open `threads.archive` to plugins yet (its plugin permissions
- * are threads.read, threads.write, todos and ui.reveal), so `coreArchiver`
- * stays switched off by `CORE_ARCHIVE_OPEN`. Nothing here deletes a thread.
+ * Archiving goes through Boite's `threads.archive`, open to a plugin granted
+ * `threads.write`. For a plugin it is always a Mark done: Boite forces
+ * `onlyIfIdle`, refuses a pinned thread or one with work or a card waiting,
+ * and the owner can restore it. Nothing here deletes a thread.
  */
 import { appendFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -26,12 +27,6 @@ export const HOUR_MS = 60 * 60 * 1000;
 /** The journal is cut to its newest lines beyond this size, in bytes. */
 export const JOURNAL_MAX_BYTES = 512 * 1024;
 export const MAX_DELAY_HOURS = 24 * 365;
-
-/**
- * Flip to true once Boite lets a plugin call `threads.archive` (a permission in the manifest, and
- * the method in the core's plugin table). Until then no thread is archived by Bureau.
- */
-export const CORE_ARCHIVE_OPEN = false;
 
 export interface ArchiveSettings {
   /** Archive on its own, in the service. */
@@ -317,10 +312,9 @@ export type Archiver = (threadId: string) => Promise<void>;
 
 /**
  * The official archiving: Boite's `threads.archive` with `onlyIfIdle`, so a thread that started a
- * turn since the list was read is left alone. Null while Boite keeps it closed to plugins.
+ * turn since the list was read is left alone (Boite forces it for a plugin anyway).
  */
-export function coreArchiver(client: Pick<CoreClient, 'call'>): Archiver | null {
-  if (!CORE_ARCHIVE_OPEN) return null;
+export function coreArchiver(client: Pick<CoreClient, 'call'>): Archiver {
   return async (threadId) => {
     await client.call('threads.archive', { threadId, archived: true, onlyIfIdle: true });
   };
@@ -330,7 +324,7 @@ export interface PassOptions extends ArchiveInput {
   mode: 'auto' | 'manuel';
   /** List only. */
   dryRun: boolean;
-  /** Null: Boite offers no way to archive. */
+  /** Null: no way to archive (no connection to the core). */
   archiver: Archiver | null;
   /** Threads to leave out of the candidates (for example ones Boite already refused). */
   skip?: ReadonlySet<string>;
