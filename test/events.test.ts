@@ -25,6 +25,7 @@ function agent(id: string, extra: Partial<OfficeAgent> = {}): OfficeAgent {
     createdAt: T0,
     report: null,
     files: [],
+    council: null,
     ...extra,
   };
 }

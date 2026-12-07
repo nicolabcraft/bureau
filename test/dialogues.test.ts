@@ -280,6 +280,7 @@ function agent(id: string, extra: Partial<OfficeAgent> = {}): OfficeAgent {
     createdAt: NOW - 90 * MIN,
     report: null,
     files: [],
+    council: null,
     ...extra,
   };
 }

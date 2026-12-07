@@ -57,6 +57,21 @@ export interface OfficeAgent {
   report: Report | null;
   /** Files the manager assigned, as declared with `boite bureau-role --files`. */
   files: string[];
+  /** A member of a Boite council (`boite delegate council`); null for every other thread. */
+  council: CouncilSeat | null;
+}
+
+/**
+ * Boite names a council member's thread « Council · <member> · <request> » and hangs it under the thread
+ * that called the council. Members of one council share `key`: the view seats them together in a closed room.
+ */
+export interface CouncilSeat {
+  /** `<parentId>|<topic>`: the same for every member of one council. */
+  key: string;
+  /** The member's name as Boite wrote it, e.g. « Opus 5.5 ». */
+  member: string;
+  /** The start of the request, as Boite cut it in the title. */
+  topic: string;
 }
 
 export type LotState = 'todo' | 'running' | 'done';

@@ -815,6 +815,8 @@ function tickFloors(dt) {
     if (fl.ghost && !fl.build) { fl.emptyT += dt; if (fl.emptyT >= flrIdleSeconds) startBuild(fl, -1); }
   }
   if (typeof worksTick === 'function') worksTick(dt);
+  if (typeof janitorsTick === 'function') janitorsTick(dt);
+  if (typeof seasonTick === 'function') seasonTick(dt);
 }
 
 function setFloorTiers(cam) {
@@ -854,6 +856,7 @@ function flrDrawFloor(g, fl, cam, T, kind, plateSeen) {
     g.drawImage(flrStatic(fl, kind), 0, PLATE_H, fl.plan.width, SLAB, 0, PLATE_H, fl.plan.width, SLAB);   // the slab under it
   } else {
     drawFloorStatic(g, fl, kind);
+    if (typeof drawWeatherFloor === 'function') drawWeatherFloor(g, fl, T);   // season.js: snow, leaves... behind the back windows
     if (!plateSeen) { g.setTransform(1, 0, 0, 1, 0, 0); return; }
     flrDrawDoors(g, fl);
     const list = flrSort;
@@ -861,6 +864,8 @@ function flrDrawFloor(g, fl, cam, T, kind, plateSeen) {
     for (const o of floorDrawables(fl)) list.push(o);
     for (const o of peopleDrawables(fl)) list.push(o);
     if (fl.works && fl.works.length) for (const o of worksDrawables(fl)) list.push(o);   // workers and cartons (works.js): not people
+    if (typeof janitorsDrawables === 'function') for (const o of janitorsDrawables(fl)) list.push(o);   // cleaners, mess, archive boxes (janitors.js): not people
+    if (typeof seasonDrawables === 'function') for (const o of seasonDrawables(fl)) list.push(o);   // seasonal decor (season.js)
     flrSortPieces(list);
     for (const o of list) o.draw(g, T);
     drawParticles(g, fl.index, T);
@@ -882,6 +887,7 @@ function renderBuilding(g, tg, cam, T) {
   const kind = skyKind(sceneHour());
   g.setTransform(1, 0, 0, 1, 0, 0);
   drawCity(g, cam, kind);
+  if (typeof drawWeather === 'function') drawWeather(g, cam, T);   // season.js: weather outside the building (sky, street)
   flrDrawTowers(g, cam, T);
   const top = cam.y, bottom = cam.y + cam.bh;
   for (let i = FLOORS.length - 1; i >= 0; i--) {   // from the top: each visible floor entirely before the next one
