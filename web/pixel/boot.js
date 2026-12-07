@@ -265,6 +265,16 @@ window.Pixel = Pixel;
 window.__pixel = {
   seed(n) { seedRandom(n); },
   hour(h) { setHourOverride(h); },
+  season(name) {   // 'hiver' | 'printemps' | 'ete' | 'automne', null for the real one; returns the season of the scene
+    if (name !== undefined && typeof setSeasonOverride === 'function') setSeasonOverride(name);
+    return typeof sceneSeason === 'function' ? sceneSeason() : null;
+  },
+  litter(index, n) {   // drops n pieces of mess on a floor, for the demo and captures; returns how many it has
+    const fl = FLOORS[index];
+    if (!fl || typeof janitorsLitter !== 'function') return 0;
+    janitorsLitter(fl, n);
+    return janitorsMess(fl);
+  },
   freeze(on) {
     booFrozen = !!on;
     skySetTime(booFrozen ? booLastT : null);

@@ -1,7 +1,7 @@
 /*
  * Characters of the pixel view: look of a person, baked sprite sheets, portrait and small props.
  * Lot L4, docs/vue-pixel.md 2.5. Shares one scope with the other web/pixel files: the public names are
- * SPRITE_W, SPRITE_H, lookFor, bakeSheet, FRAME, WORKER_LOOK, drawSprite, drawPortrait and PROPS,
+ * SPRITE_W, SPRITE_H, lookFor, bakeSheet, FRAME, WORKER_LOOK, JANITOR_LOOK, drawSprite, drawPortrait and PROPS,
  * everything else here is prefixed `spr`. Declares only, nothing runs at load: sheets and props are
  * baked on first use.
  *
@@ -27,6 +27,12 @@ const FRAME = {
 /** Construction worker for build.js: hard hat, orange vest. */
 const WORKER_LOOK = {
   role: 'worker', skin: 'skinB', hair: 'lamp', style: 'hat', beard: false, top: 'pot', pants: 'steelD', shoe: 'ink',
+  glasses: false, headphones: false, accent: null, badge: false, smoker: false, gardener: false,
+};
+
+/** Cleaner for janitors.js: blue grey overalls, a cap (the hat of the worker look, in the colour of a cap). */
+const JANITOR_LOOK = {
+  role: 'janitor', skin: 'skinA', hair: 'carpA', style: 'hat', beard: false, top: 'steel', pants: 'steelD', shoe: 'ink',
   glasses: false, headphones: false, accent: null, badge: false, smoker: false, gardener: false,
 };
 
@@ -59,17 +65,20 @@ function sprRoll(id, salt, n) {
   return sprMix(hash(id + '|' + salt)) % n;
 }
 
-const sprLooks = new Map(); // 'id|role' -> Look
+const sprLooks = new Map(); // 'id|role|season' -> Look (the seasonal outfit is part of the look)
+const sprSeasonKeys = ['', 'hiver', 'printemps', 'ete', 'automne'];
 const sprRoles = new Map(); // id -> last role seen, for drawPortrait
 
 /**
  * Look of a thread: skin, hair, hair style, beard, top, pants, shoe, glasses, headphones, accent (the tie
  * of a manager or a chef), badge, smoker, gardener. Everything comes from hash(id); the role only picks
- * the dress (chef: dark suit and white shirt, manager: tie). The same (id, role) gives the same object.
+ * the dress (chef: dark suit and white shirt, manager: tie). The same (id, role) gives the same object for a given
+ * season: `outfit` (season.js seasonOutfit: Christmas sweater, beanie, scarf, sunglasses, or null) comes with the season.
  */
 function lookFor(id, role) {
   const r = role || 'agent';
-  const key = id + '|' + r;
+  const season = typeof sceneSeason === 'function' ? sceneSeason() : '';
+  const key = id + '|' + r + '|' + season;
   const known = sprLooks.get(key);
   if (known) return known;
   const roll = (salt, n) => sprRoll(id, salt, n);
@@ -91,6 +100,7 @@ function lookFor(id, role) {
     badge: r === 'agent' && roll('badge', 2) === 0,
     smoker: roll('smoker', 3) === 0,
     gardener: roll('gardener', 3) === 0,
+    outfit: typeof seasonOutfit === 'function' ? seasonOutfit(id, r, season) : null,
   };
   sprLooks.set(key, look);
   sprRoles.set(id, r);
@@ -106,7 +116,7 @@ function sprForget(id) {
   const roles = ['agent', 'manager', 'chef'];
   const last = sprRoles.get(id);
   if (last && roles.indexOf(last) < 0) roles.push(last);
-  for (let i = 0; i < roles.length; i++) sprLooks.delete(id + '|' + roles[i]);
+  for (let i = 0; i < roles.length; i++) for (let k = 0; k < sprSeasonKeys.length; k++) sprLooks.delete(id + '|' + roles[i] + '|' + sprSeasonKeys[k]);
   sprRoles.delete(id);
 }
 
@@ -161,6 +171,7 @@ const sprSpecs = (() => {
 /** Draws hair styles, beard, glasses, headphones and the dress of a role onto the rows of a frame. */
 function sprDress(rows, set, look, dir) {
   const st = look.style;
+  const sweater = !!(look.outfit && look.outfit.sweater);
   const row = (s) => s.split('');
   if (st === 'hat') {
     ['..hhhhhh..', '.hhhhhhhh.', '.hhhhhhhh.', 'hhhhhhhhhh'].forEach((s, i) => { rows[i] = row(dir === 'side' && i === 3 ? '.hhhhhhhhh' : s); });
@@ -187,7 +198,9 @@ function sprDress(rows, set, look, dir) {
   if (dir === 'down') {
     if (look.glasses) rows[4] = row('.hueuueuh.');
     if (look.headphones) { rows[1] = row('.nhhhhhhn.'); for (const r of [3, 4, 5]) { set(r, 1, 'n'); set(r, 8, 'n'); } }
-    if (look.role === 'chef') {
+    if (sweater) {
+      // a Christmas sweater hides the tie and the badge
+    } else if (look.role === 'chef') {
       for (let r = 8; r <= 9; r++) { set(r, 4, 'w'); set(r, 5, 'w'); }
       for (let r = 10; r <= 12; r++) { set(r, 4, 'a'); set(r, 5, 'a'); }
     } else if (look.badge) {
@@ -201,7 +214,9 @@ function sprDress(rows, set, look, dir) {
   } else {
     if (look.glasses) { set(4, 9, 'u'); set(4, 7, 'u'); }
     if (look.headphones) { for (const r of [2, 3, 4]) set(r, 3, 'n'); set(1, 3, 'n'); }
-    if (look.role === 'chef') { for (let r = 8; r <= 12; r++) set(r, 7, r < 10 ? 'w' : 'a'); }
+    if (sweater) {
+      // no tie under a sweater
+    } else if (look.role === 'chef') { for (let r = 8; r <= 12; r++) set(r, 7, r < 10 ? 'w' : 'a'); }
     else if (look.accent) { for (let r = 8; r <= 11; r++) set(r, 7, 'a'); }
   }
 }
@@ -251,6 +266,59 @@ function sprArms(rows, set, dir, arms) {
   }
 }
 
+/** Rows of the beanie (letters of sprFrame: B beanie, w white, '-' clears a cell, '.' leaves it): bobble, crown, band over the forehead. */
+const sprBeanie = ['..--ww--..', '.-BBBBBB-.', '.BBBBBBBB.', '.wwwwwwww.'];
+
+/**
+ * Seasonal outfit (look.outfit, from season.js seasonOutfit) over the rows of a frame, after the arms: the zigzag of the
+ * Christmas sweater and its cuffs (the sweater colour itself is the top colour of sprFrame), the beanie, the scarf, the
+ * sunglasses. Every view gets it: front, back, side, seated.
+ */
+function sprOutfit(rows, set, look, dir) {
+  const o = look.outfit;
+  if (!o) return;
+  if (o.sweater) {
+    const snap = rows.map((r) => r.slice());
+    const top = (ch) => ch === 't' || ch === 'T';
+    for (let r = 2; r < rows.length - 1; r++) {
+      for (let c = 0; c < 10; c++) {
+        if (!top(snap[r][c]) || (r <= 8 && c !== 0 && c !== 9)) continue;
+        if (snap[r + 1][c] === 's' || snap[r - 1][c] === 's') rows[r][c] = 'Y';   // a sleeve end next to a hand
+      }
+    }
+    const hi = dir === 'side' ? 7 : 6;
+    for (let c = 3; c <= hi; c++) {
+      if (rows[10][c] === 't' && c % 2 === 1) rows[10][c] = 'w';
+      if (rows[11][c] === 't' && c % 2 === 0) rows[11][c] = 'w';
+    }
+  }
+  if (o.scarf) {
+    for (let r = 8; r <= 12; r++) for (let c = 3; c <= 7; c++) if ('awn'.indexOf(rows[r][c]) >= 0) rows[r][c] = 't';   // no tie under a scarf
+    if (dir === 'side') {
+      for (let c = 3; c <= 6; c++) set(7, c, 'k');
+      for (let c = 3; c <= 7; c++) set(8, c, 'k');
+      set(9, 3, 'k'); set(10, 3, 'l');
+    } else {
+      for (let c = 3; c <= 6; c++) set(7, c, 'k');
+      for (let c = 2; c <= 7; c++) set(8, c, 'k');
+      if (dir === 'down') { set(9, 3, 'k'); set(10, 3, 'l'); }
+    }
+  }
+  if (o.hat) {
+    for (let r = 0; r < sprBeanie.length; r++) {
+      for (let c = 0; c < 10; c++) {
+        const ch = sprBeanie[r][c];
+        if (ch === '-') set(r, c, '.');
+        else if (ch !== '.') set(r, c, ch);
+      }
+    }
+  }
+  if (o.shades) {
+    if (dir === 'down') { set(4, 2, 'n'); set(4, 3, 'u'); set(4, 4, 'n'); set(4, 5, 'n'); set(4, 6, 'u'); set(4, 7, 'n'); }
+    else if (dir === 'side') { set(4, 5, 'n'); set(4, 6, 'n'); set(4, 7, 'n'); set(4, 8, 'u'); set(4, 9, 'n'); }
+  }
+}
+
 const sprW = SPRITE_W;
 const sprH = SPRITE_H;
 
@@ -269,16 +337,23 @@ function sprFrame(look, spec, variant) {
   const legs = (dir === 'side' ? sprLegs.side : sprLegs.down)[spec.legs || 'n'];
   legs.forEach((s, i) => { rows[15 + i] = s.split(''); });
   sprArms(rows, set, dir, spec.arms);
+  sprOutfit(rows, set, look, dir);
   const grid = new Array(sprW * sprH).fill(null);
   const dy = spec.dy || 0;
+  const outfit = look.outfit;
+  const top = (outfit && outfit.sweater) || look.top;
   const paint = (ch) => {
     switch (ch) {
       case 'h': return look.hair;
       case 's': return look.skin;
       case 'm': return sprSkinShade[look.skin];
       case 'e': return 'ink';
-      case 't': return look.top;
-      case 'T': return sprTopShade[look.top] || 'night';
+      case 't': return top;
+      case 'T': return sprTopShade[top] || 'night';
+      case 'Y': return outfit.cuff;
+      case 'B': return outfit.hat;
+      case 'k': return outfit.scarf;
+      case 'l': return outfit.shade;
       case 'p': return look.pants;
       case 'f': return look.shoe;
       case 'a': return look.accent || 'lamp';
