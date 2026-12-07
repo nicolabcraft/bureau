@@ -21,7 +21,7 @@ bun run demo           # le vrai service contre un faux core de Boite
 - Contrat de données unique : `src/model.ts`. La vue ne fait que dessiner un `OfficeState`.
 - Bureau parle à Boite seulement par le RPC du core avec son jeton de plugin (`threads.read`, `threads.write`, `ui.reveal`).
 - Aucune ressource distante dans la vue. Pas de tiret cadratin ni demi-cadratin dans les textes visibles, pas d'emoji dans l'interface.
-- `boite-plugin.json` : `commands`, `prompt`, `slashCommands` écrits à la main ; `skills` et `artifacts` écrits par `bun run pack`.
+- `boite-plugin.json` : `commands`, `prompt`, `slashCommands` écrits à la main ; `skills` et `artifacts` écrits par `bun run pack`. Une fois la version publiée, `bun run pack` garde la somme du `bureau.js` publié (Boite télécharge l'adresse du manifeste et compare) : un `bureau.js` qui change ne sort qu'avec une nouvelle version.
 
 ## Architecture
 

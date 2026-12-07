@@ -2,7 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { manifestProblems } from '../scripts/check-manifest';
-import { parseSkill } from '../scripts/pack';
+import { createHash } from 'node:crypto';
+import { parseSkill, publishedSha256 } from '../scripts/pack';
 
 const manifestText = readFileSync(join(import.meta.dir, '..', 'boite-plugin.json'), 'utf8');
 const edit = (change: (manifest: any) => void) => {
@@ -94,5 +95,22 @@ describe('pack: skill files', () => {
     expect(() => parseSkill('x', '# Sans front matter')).toThrow('front matter');
     expect(() => parseSkill('x', '---\nname: x\n---\nCorps')).toThrow('description');
     expect(() => parseSkill('x', '---\ndescription: d\n---\n')).toThrow('vide');
+  });
+});
+
+describe('pack: the published bureau.js', () => {
+  const body = 'console.log("bureau");\n';
+  const releases = async (url: string) => (url.endsWith('/v1/bureau.js') ? new Response(body) : new Response('Not Found', { status: 404 }));
+
+  test('a released file gives its own sum, an unreleased one gives null', async () => {
+    expect(await publishedSha256('https://example.invalid/v1/bureau.js', releases)).toBe(createHash('sha256').update(body).digest('hex'));
+    expect(await publishedSha256('https://example.invalid/v2/bureau.js', releases)).toBeNull();
+  });
+
+  test('an unreachable address falls back to the local build', async () => {
+    const offline = async (): Promise<Response> => {
+      throw new Error('hors ligne');
+    };
+    expect(await publishedSha256('https://example.invalid/v1/bureau.js', offline)).toBeNull();
   });
 });
