@@ -21,7 +21,7 @@ Bureau est un plugin de Boite. Boite télécharge lui-même le fichier `bureau.j
 ### Vérifier que ça marche
 1. Dans une conversation de Boite, tape `/bureau`, ou lance la commande `boite bureau` dans un terminal.
 2. La vue s'ouvre dans l'onglet navigateur du panneau de Boite (sinon la commande affiche son adresse, par exemple `http://127.0.0.1:47317/`, avec la ligne `boite browse <adresse>`).
-3. Tu dois voir l'immeuble : un étage par projet qui a une conversation en cours, tes agents à leur bureau.
+3. Tu dois voir l'immeuble : un étage par projet Boite, tes agents à leur poste.
 4. Si `boite bureau` dit que le service ne tourne pas : Réglages > Plugins > Bureau > Démarrer, puis recommence.
 
 ### Somme SHA-256 de `bureau.js`

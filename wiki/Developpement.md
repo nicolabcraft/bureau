@@ -140,7 +140,7 @@ Arbre de l'équipe : le fil au-dessus de chaque fil est son `parentThreadId`, sa
 bun test
 ```
 
-452 tests dans 14 fichiers, sans accès à un vrai Boite :
+557 tests dans 20 fichiers, sans accès à un vrai Boite :
 
 | Fichier | Couvre |
 |---|---|
@@ -155,6 +155,7 @@ bun test
 | `test/manifest.test.ts` | validité de `boite-plugin.json` |
 | `test/github.test.ts` | fichiers du dépôt GitHub (CI, modèles) |
 | `test/release-notes.test.ts` | notes d'une version : section du journal et tuto d'installation |
+| `test/season.test.ts`, `test/janitors.test.ts`, `test/works.test.ts`, `test/moves.test.ts`, `test/sound.test.ts`, `test/journal.test.ts` | vue pixel : saisons, agents de nettoyage, ouvriers des postes, déplacer quelqu'un, sons, onglets du journal |
 
 `test/helpers.ts` fournit un faux core de Boite (`fakeCore`), des fils de test et des dossiers temporaires.
 
