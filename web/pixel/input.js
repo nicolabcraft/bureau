@@ -80,14 +80,20 @@ function inpSelect(id) {
   else if (px) px.select(id);
 }
 
+let inpLastTap = { id: null, t: 0 };   // the last person tapped, for a double tap (follow)
+
 function inpClick(sx, sy) {
   const r = pickScene(sx, sy);
   if (r.kind === 'bubble') {
     const conv = CONVERSATIONS.find((c) => c.id === r.id);
     if (conv) openDialogFor(conv);
   } else if (r.kind === 'person') {
-    inpSelect(r.id);
+    const now = performance.now(), again = inpLastTap.id === r.id && now - inpLastTap.t < 400;
+    inpLastTap = { id: r.id, t: now };
+    if (again) navFollow(r.id);   // a double click or a double tap: the camera follows that person
+    else inpSelect(r.id);
   } else if (r.kind === 'floor' && NAV.mode === 'floor') {
+    navUnfollow();
     navGoto(r.id);
   }
 }
@@ -197,6 +203,7 @@ function inpWheel(e) {
   const dy = e.shiftKey ? 0 : e.deltaY * unit, dx = (e.shiftKey ? e.deltaY : e.deltaX) * unit;
   if (NAV.mode === 'floor') {
     const k = cam.dpr / cam.zoom;      // CSS px to logical px
+    if (dy || dx) navUnfollow();
     if (dy) NAV.ty += dy * k;
     if (dx) navPanSide(dx * k);
   } else {
@@ -228,6 +235,7 @@ function inpKey(e) {
     case 'ArrowRight': if (floorView) navPanSide(16); else inpCamera().panBy(16 * inpCamera().zoom / inpCamera().dpr, 0); break;
     default: return;
   }
+  if (e.key !== '+' && e.key !== '=' && e.key !== '-' && e.key !== '_') navUnfollow();   // zoom keeps the person in view
   e.preventDefault();
 }
 

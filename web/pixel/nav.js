@@ -21,7 +21,7 @@
  *    app.js (its Escape handler runs first, in the capture phase, and yields while the dialog box is open).
  */
 
-const NAV = { mode: 'floor', floor: 0, ty: 0, plan: false };
+const NAV = { mode: 'floor', floor: 0, ty: 0, plan: false, follow: null };   // follow: id of the person the camera follows, or null
 
 const navMargin = 8;               // px of air around the floor when the zoom rule fits it
 const navEaseRate = 9;             // 1 / s: exponential ease of the scroll
@@ -144,12 +144,85 @@ function navFitZoom() {
   navGoto(NAV.floor, 'now');
 }
 
-/** One step up (+1) or down (-1) on ZOOMS around the middle of the view; the floor stays in view. */
+/** One step up (+1) or down (-1) on ZOOMS around the middle of the view; the floor (or the followed person) stays in view. */
 function navZoomBy(step) {
   const z = ZOOMS[clamp(ZOOMS.indexOf(floorCam.zoom) + step, 0, ZOOMS.length - 1)];
   if (z === floorCam.zoom) return;
   navApplyZoom(z);
+  if (NAV.follow !== null && navFollowAim(true)) return;
   navGoto(NAV.floor, 'now');
+}
+
+/* ------------------------------ following a person ------------------------------ */
+
+const navFollowCss = 4;            // CSS px per logical px the view zooms in to (at least) when it starts following
+let navStepT = 0;                  // seconds to the next footstep sound of the followed person
+let navTypeT = 0;                  // seconds to the next key sound
+
+/** World position (floor view, logical px) of the feet of a person, in a tower or on a floor; null when not in the building. */
+function navPersonPos(p) {
+  if (!p || p.gone || (p.leaving && !p.present)) return null;
+  if (p.tz) return { x: STAIRS_W + p.wx, y: p.wy };
+  if (!p.floor || !p.present) return null;
+  return { x: STAIRS_W + p.x, y: p.floor.y + (p.floor.dy || 0) + p.y };
+}
+
+/** Puts the camera targets on the followed person (`now`: at once). False, and the following stops, when the person is gone. */
+function navFollowAim(now) {
+  const p = personById(NAV.follow), pos = navPersonPos(p);
+  if (!pos) {
+    const who = p && p.info && p.info.title ? p.info.title : 'Cet agent';
+    navUnfollow();
+    toast(who + ' a quitté l’immeuble.', 2500);
+    return false;
+  }
+  const cam = floorCam, top = cam.insets.top, freeH = cam.bh - top - navInsGoal;
+  const freeW = cam.bw - cam.insets.left - cam.insets.right;
+  NAV.ty = navClampY(Math.round(pos.y - 12 - top - freeH / 2), navInsGoal);
+  navTx = navClampX(Math.round(pos.x - cam.insets.left - freeW / 2));
+  navSeen = NaN;
+  if (now || REDUCED) { cam.y = NAV.ty; cam.x = navTx; navTx = null; navClampWorld(); }
+  return true;
+}
+
+/** The camera follows the person `id` (floor view, zoomed in) until a drag, a scroll, a floor change or Escape. */
+function navFollow(id) {
+  const p = personById(id);
+  if (!navPersonPos(p)) return false;
+  if (NAV.mode !== 'floor') navSetMode('floor');
+  NAV.follow = id;
+  const cam = floorCam, want = Math.round(navFollowCss * cam.dpr);
+  let z = cam.zoom;
+  for (const v of ZOOMS) if (v <= want && v > z) z = v;
+  if (z !== cam.zoom) navApplyZoom(z);
+  navFollowAim(true);
+  navStepT = 0; navTypeT = 0;
+  navNotify('onFollow', id);
+  if (typeof soundPlay === 'function') soundPlay('click', { gain: 0.6 });
+  return true;
+}
+
+/** Stops following; true when the camera was following someone. */
+function navUnfollow() {
+  if (NAV.follow === null) return false;
+  NAV.follow = null;
+  navNotify('onFollow', null);
+  return true;
+}
+
+/** Footsteps and keys of the followed person, the only ones heard (dt in seconds). */
+function navFollowSounds(dt) {
+  const p = personById(NAV.follow);
+  if (!p || typeof soundAt !== 'function') return;
+  const fl = p.floor, x = p.tz ? (p.wx || 0) : p.x;
+  if (p.pose === 'walk' || p.tz === 'stairs') {
+    navStepT -= dt;
+    if (navStepT <= 0) { navStepT = 0.32; if (p.tz) soundPlay('step', { gain: 0.5 }); else soundAt('step', fl, x, { gain: 0.6 }); }
+  } else navStepT = 0;
+  if (p.pose === 'type' && !p.tz) {
+    navTypeT -= dt;
+    if (navTypeT <= 0) { navTypeT = 0.09 + rnd(0, 0.22); soundAt('type', fl, x, { gain: 0.45 }); }
+  }
 }
 
 /** Called when the window or #zone changes size (or the pixel ratio changes): measures, resizes the cameras, applies the rule. */
@@ -252,6 +325,7 @@ function navFloorPanTo(stop, how) {
 
 /** A drag moved the camera by itself: the scroll target follows it, no sideways target is left, the floor is worked out again. */
 function navHold() {
+  navUnfollow();
   NAV.ty = floorCam.y;
   navTx = null;
   navSeen = NaN;
@@ -277,6 +351,7 @@ function navJournal() {
 function navSetMode(mode) {
   if (mode !== 'floor' && mode !== 'advanced') return;
   if (NAV.mode === mode) return;
+  if (mode === 'advanced') navUnfollow();
   NAV.mode = mode;
   if (mode === 'floor') NAV.plan = false;
   navJournal();
@@ -295,6 +370,7 @@ function navSetPlan(on) {
 /** Escape: the dialog box, then (app.js) the card, then the wait filter, then the advanced view, then nothing. Returns true when it did something. */
 function navBack() {
   if (dialogHeight() > 0) { hideDialog(); return true; }
+  if (navUnfollow()) return true;
   if (pplWaitFilter) {
     const b = document.getElementById('bAttente');
     if (b) { b.click(); return true; }
@@ -318,6 +394,7 @@ function navBind() {
     return el;
   };
   on('zIn', () => navZoomBy(1));
+  on('bSuivi', () => navUnfollow());
   on('zOut', () => navZoomBy(-1));
   on('bVueAvancee', () => navSetMode(NAV.mode === 'advanced' ? 'floor' : 'advanced'));
   on('bPlanTech', () => navSetPlan(!NAV.plan));
@@ -329,6 +406,8 @@ function navBind() {
   navEls.zout = document.getElementById('zOut');
   navEls.zin = document.getElementById('zIn');
   navEls.zval = document.getElementById('zVal');
+  navEls.follow = document.getElementById('suivi');
+  navEls.followName = navEls.follow ? navEls.follow.querySelector('b') : null;
   navEls.pan = pan;
   navEls.stops = pan ? Array.from(pan.querySelectorAll('button[data-stop]')) : [];
 }
@@ -336,8 +415,16 @@ function navBind() {
 let navZoomKey = '';
 let navPanKey = '';
 
+let navFollowKey = null;
+
 /** The little controls follow the camera; the DOM is written only when something changed. */
 function navUpdateControls() {
+  if (navEls.follow && navFollowKey !== NAV.follow) {
+    navFollowKey = NAV.follow;
+    const p = NAV.follow !== null ? personById(NAV.follow) : null;
+    navEls.follow.hidden = !p;
+    if (p && navEls.followName) navEls.followName.textContent = (p.info && p.info.title) || 'Sans titre';
+  }
   const cam = activeCamera();
   const zk = cam.zoom + '@' + cam.dpr;
   if (zk !== navZoomKey) {
@@ -381,6 +468,7 @@ function navTick(dt) {
   if (navInsets(dt) && FLOORS.length) navGoto(NAV.floor);
   const s = navWorld();
   cam.clampTo(s.w, s.h);
+  if (NAV.follow !== null && NAV.mode === 'floor' && navFollowAim(false)) navFollowSounds(dt);
   NAV.ty = navClampY(NAV.ty, navInsGoal);
   if (cam.y !== NAV.ty) {
     const d = NAV.ty - cam.y;

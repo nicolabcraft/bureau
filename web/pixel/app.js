@@ -4,7 +4,7 @@
  * agent, the « Qui m'attend » list, the mission plan and « Valider le plan », « Ouvrir la conversation », « Répondre »,
  * « Arrêter », the connection banner, the empty state and the archive messages. Taken from web/app.js (isometric view,
  * read only). It adds `lot { title, state }` to every OfficeAgent before Pixel.state, and talks to the scene through
- * window.Pixel only: state, select, filterWaiting, portrait, toast, onAgentClick, onOpenThread, onFloorChange.
+ * window.Pixel only: state, select, filterWaiting, portrait, toast, follow, following, onAgentClick, onOpenThread, onFloorChange, onFollow.
  * It writes the header parts that depend on its own state: « Qui m'attend » and its count, the plan button, the banner.
  */
 (() => {
@@ -227,6 +227,7 @@ function ouvrir(id){
   if(!opener && document.activeElement && document.activeElement.tagName === 'BUTTON' && !el.fiche.contains(document.activeElement)) opener = document.activeElement;
   sel = id; planOuvert = false; stopArmed = false; sigs.detail = '';
   refreshUI();
+  showFollow();
   px().select(id);
   focusHeading('#dNom');
 }
@@ -293,6 +294,19 @@ function openThread(id, btn){
 }
 $('#bConv').addEventListener('click', function(){ openThread(sel, this); });
 $('#bRep').addEventListener('click', function(){ openThread(sel, this); });
+/* « Suivre »: the camera follows the agent of the card (zoomed in) until a drag, a scroll or Escape; pressed again, it stops. */
+function showFollow(){
+  const b = $('#bSuivre'); if(!b) return;
+  const on = sel != null && px().following && px().following() === sel;
+  b.setAttribute('aria-pressed', String(on));
+  b.textContent = on ? 'Ne plus suivre' : 'Suivre';
+}
+$('#bSuivre').addEventListener('click', function(){
+  if(sel == null || !px().follow) return;
+  if(px().following() === sel) px().follow(null);
+  else if(!px().follow(sel)) toast('Cet agent n’est pas dans l’immeuble en ce moment.', true);
+  showFollow();
+});
 let stopTimer = 0;
 $('#bStop').addEventListener('click', function(){
   const a = AG.get(sel); if(!a) return;
@@ -337,6 +351,7 @@ function applyState(st){
 
 /* ------------------------------------------------------------ scene hooks */
 px().onAgentClick = (id) => { if(AG.has(id)) ouvrir(id); };
+px().onFollow = () => showFollow();
 px().onOpenThread = (id) => openThread(id);
 px().onFloorChange = (pid) => { floorKey = pid == null ? null : String(pid); planTeamId = null; refreshHeader(); if(planOuvert) refreshUI(); };
 

@@ -49,6 +49,9 @@ const Pixel = {
     if (fl) navGoto(fl.index);
   },
   filterWaiting(on) { setWaitFilter(!!on); },
+  follow(id) { return id ? navFollow(id) : navUnfollow(); },
+  following() { return NAV.follow; },
+  sound(on) { if (on !== undefined) soundSetOn(!!on); return SOUND.on; },
   portrait(canvas, id) { drawPortrait(canvas, id); },
   toast(text, ms, err) { toast(text, ms, err); },
   view(mode) {
@@ -60,6 +63,7 @@ const Pixel = {
   onOpenThread: null,        // set by app.js: (id) => open the Boite thread of that agent (the dialog box calls it)
   onFloorChange: null,
   onViewChange: null,
+  onFollow: null,            // set by app.js: (id or null) => the camera started or stopped following someone
 };
 
 /* ------------------------------ state ------------------------------ */
@@ -186,6 +190,27 @@ function booRender(T) {
 
 /* ------------------------------ page ------------------------------ */
 
+/** Sounds of the scene: the switch in the header, a short pop for each line said on the floor in view. */
+function booSounds() {
+  soundInit();
+  const b = document.getElementById('bSon');
+  const show = () => {
+    if (!b) return;
+    b.setAttribute('aria-pressed', String(SOUND.on));
+    b.textContent = SOUND.on ? 'Son activé' : 'Son coupé';
+  };
+  if (b) {
+    b.hidden = false;
+    show();
+    b.addEventListener('click', () => { soundSetOn(!SOUND.on); show(); soundPlay('click'); });
+  }
+  onTalk((e) => {
+    if (e.type !== 'line' || !e.conv || !e.entry) return;
+    const who = e.conv.parts[e.entry.idx];
+    soundAt('pop', e.conv.floor, who ? who.x : 0, { gain: 0.7 });
+  });
+}
+
 function booInit() {
   palStrict = uiDemo;   // outside the demo, an unknown colour name draws magenta instead of throwing on every frame
   booScene = document.getElementById('scene');
@@ -194,6 +219,7 @@ function booInit() {
   booTg = booText.getContext('2d');
   booTg.imageSmoothingEnabled = false;
   navBind();
+  booSounds();
   uiInit();
   bindInput(booScene);
   buildJournal();

@@ -155,6 +155,11 @@ function setPersonState(p, info) {
   if (info.role !== p.role) { p.role = info.role; p.look = lookFor(p.id, info.role); p.sheet = null; }
   if (info.state === old) return;
   p.state = info.state;
+  if (typeof soundAt === 'function' && p.present && !p.tz) {   // only what changes on the floor in view is heard
+    if (info.state === 'waiting') soundAt('chime', p.floor, p.x);
+    else if (info.state === 'error') soundAt('error', p.floor, p.x, { gain: 0.7 });
+    else if (info.state === 'done') soundAt('done', p.floor, p.x, { gain: 0.6 });
+  }
   if (info.state === 'done') p.deliverPending = true;
   else p.deliverPending = false;
   pplRestart(p);
@@ -626,6 +631,7 @@ function* pplLiftMove(destArg, rider) {
   if (rider) rider.wy = LIFT.y;
   LIFT.moving = false;
   LIFT.dir = 0;
+  if (typeof soundAt === 'function') soundAt('ding', dest, (FLOORS[0] && FLOORS[0].plan ? FLOORS[0].plan.width : 0) + LIFT_W / 2, { gain: 0.6 });
 }
 
 /** A floor given as an object or an index, or null. */
