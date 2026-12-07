@@ -438,21 +438,23 @@ Ordre de `PIXEL_FILES` (aussi l'ordre de chargement). Un lot ne touche que ses f
 | 8 | `web/pixel/actions.js` | L4 | `act` | actions de vie de bureau (générateurs) |
 | 9 | `web/pixel/people.js` | L4 | `ppl` | personnages, états, trajets, passage par les tours, entrée et départ |
 | 10 | `web/pixel/sky.js` | L7 | `sky` | ciel, rue, heure, lumière de nuit |
-| 11 | `web/pixel/build.js` | L7 | `bld` | chantier d'un étage et grue |
-| 12 | `web/pixel/works.js` | ouvriers | `works` | ouvriers qui montent et démontent un poste (`desk.work`), cartons |
-| 13 | `web/pixel/dialogues.js` | L5 | `dlg` | **pur** : catalogue (section 1) et choix des répliques |
-| 14 | `web/pixel/talk.js` | L5 | `tlk` | discussions, bulles, papotage, journal des échanges |
-| 15 | `web/pixel/dialog.js` | L5 | `dbx` | boîte de dialogue à portraits |
-| 16 | `web/pixel/nav.js` | L6 | `nav` | vue affichée, défilement entre étages, règle de zoom, suivre une personne |
-| 17 | `web/pixel/facade.js` | L6 | `fac` | barre d'étages à droite |
-| 18 | `web/pixel/input.js` | L6 | `inp` | souris, toucher, clavier, désignation d'un objet |
-| 19 | `web/pixel/moves.js` | déplacer | `mov` | déplacer quelqu'un d'un étage à l'autre au glisser, pour l'oeil seulement (`localStorage` `bureau.places`) |
-| 20 | `web/pixel/ui.js` | L6 | `ui` | en-tête, compteurs, puce d'étage, infobulle, horloge, fiche (aide), mobile |
-| 21 | `web/pixel/advanced.js` | L9 | `adv` | vue avancée : géométrie de la coupe et rendu |
-| 22 | `web/pixel/tubes.js` | L9 | `tub` | tubes, capsules, grue de la coupe |
-| 23 | `web/pixel/journal.js` | L10 | `jrn` | journal des échanges (DOM) |
-| 24 | `web/pixel/techplan.js` | L10 | `tec` | plan technique (rendu sur le canevas) |
-| 25 | `web/pixel/boot.js` | L6 | `boo` | applyOffice, boucle, `window.Pixel`, `window.__pixel` |
+| 11 | `web/pixel/season.js` | saisons | `sea` | saison de la scène, tenues de saison, météo dehors et derrière les vitres, sapin de décembre |
+| 12 | `web/pixel/build.js` | L7 | `bld` | chantier d'un étage et grue |
+| 13 | `web/pixel/works.js` | ouvriers | `works` | ouvriers qui montent et démontent un poste (`desk.work`), cartons |
+| 14 | `web/pixel/janitors.js` | nettoyage | `jan` | bazar des étages, agents de nettoyage, cartons d'archives |
+| 15 | `web/pixel/dialogues.js` | L5 | `dlg` | **pur** : catalogue (section 1) et choix des répliques |
+| 16 | `web/pixel/talk.js` | L5 | `tlk` | discussions, bulles, papotage, journal des échanges |
+| 17 | `web/pixel/dialog.js` | L5 | `dbx` | boîte de dialogue à portraits |
+| 18 | `web/pixel/nav.js` | L6 | `nav` | vue affichée, défilement entre étages, règle de zoom, suivre une personne |
+| 19 | `web/pixel/facade.js` | L6 | `fac` | barre d'étages à droite |
+| 20 | `web/pixel/input.js` | L6 | `inp` | souris, toucher, clavier, désignation d'un objet |
+| 21 | `web/pixel/moves.js` | déplacer | `mov` | déplacer quelqu'un d'un étage à l'autre au glisser, pour l'oeil seulement (`localStorage` `bureau.places`) |
+| 22 | `web/pixel/ui.js` | L6 | `ui` | en-tête, compteurs, puce d'étage, infobulle, horloge, fiche (aide), mobile |
+| 23 | `web/pixel/advanced.js` | L9 | `adv` | vue avancée : géométrie de la coupe et rendu |
+| 24 | `web/pixel/tubes.js` | L9 | `tub` | tubes, capsules, grue de la coupe |
+| 25 | `web/pixel/journal.js` | L10 | `jrn` | journal des échanges (DOM) |
+| 26 | `web/pixel/techplan.js` | L10 | `tec` | plan technique (rendu sur le canevas) |
+| 27 | `web/pixel/boot.js` | L6 | `boo` | applyOffice, boucle, `window.Pixel`, `window.__pixel` |
 
 Hors portée commune : `web/pixel/shell.html` (balisage et CSS, marque `<!-- scripts -->`) et `web/pixel/app.js` (liaison avec le service), tous deux L6.
 
@@ -468,7 +470,7 @@ Fichiers hors `web/pixel/`, un seul propriétaire chacun :
 | `scripts/mesure-pixel.js`, `README.md`, `wiki/`, `CHANGELOG.md`, `boite-plugin.json` (par `bun run pack`) | L8 |
 | `docs/vue-pixel.md` | A2 (sections 1 et 2) ; L8 ajoute une section 3 (vérification) sans toucher aux deux premières |
 
-**Étape 0, faite par le manager Développement avant de lancer L3 :** créer les 22 fichiers vides (25 aujourd'hui : `sound.js`, `works.js` et `moves.js` sont venus après) avec leur en-tête (`/* web/pixel/<nom>.js : lot Lx, voir docs/vue-pixel.md */`), écrire `PIXEL_FILES` et `readPage` / `readIsoPage` dans `src/page.ts`, un `shell.html` minimal (un canevas `#scene`, les ids de 2.10), un `app.js` minimal et le **squelette de `boot.js`** (`applyOffice`, boucle, `window.Pixel`, `window.__pixel` dans l'ordre de 2.10, appels aux fonctions des autres lots protégés par `typeof fn === 'function'` tant qu'elles n'existent pas ; L6 retire ces gardes à la fin), et faire passer les contrôles actuels de `test/page.test.ts` sur `readIsoPage()` (la vue isométrique) pour que `bun test` reste vert. Ainsi `bun run demo` sert la page dès le premier lot, et `src/page.ts` et `test/page.test.ts` ne sont plus édités avant L8.
+**Étape 0, faite par le manager Développement avant de lancer L3 :** créer les 22 fichiers vides (27 aujourd'hui : `sound.js`, `works.js`, `moves.js`, `season.js` et `janitors.js` sont venus après) avec leur en-tête (`/* web/pixel/<nom>.js : lot Lx, voir docs/vue-pixel.md */`), écrire `PIXEL_FILES` et `readPage` / `readIsoPage` dans `src/page.ts`, un `shell.html` minimal (un canevas `#scene`, les ids de 2.10), un `app.js` minimal et le **squelette de `boot.js`** (`applyOffice`, boucle, `window.Pixel`, `window.__pixel` dans l'ordre de 2.10, appels aux fonctions des autres lots protégés par `typeof fn === 'function'` tant qu'elles n'existent pas ; L6 retire ces gardes à la fin), et faire passer les contrôles actuels de `test/page.test.ts` sur `readIsoPage()` (la vue isométrique) pour que `bun test` reste vert. Ainsi `bun run demo` sert la page dès le premier lot, et `src/page.ts` et `test/page.test.ts` ne sont plus édités avant L8.
 
 ### 2.3 Moteur (L2) : `palette.js`, `font.js`, `engine.js`
 
@@ -895,7 +897,7 @@ function applyOffice(office)     // boot.js. First state: everything placed with
                                  // syncFloors and syncPeople read moveApply(office): the people carried to another floor stand there (moves.js).
                                  // An empty state received while the core is not 'connected' is ignored (as in the isometric view).
 function getOffice() -> OfficeState | null   // the last state applied
-// Frame, in this order (boot.js): update: setFloorTiers, tickFloors (worksTick), tickBuild, tickPeople, tickTalk, tickCapsules, tickParticles, moveTick, navTick.
+// Frame, in this order (boot.js): update: setFloorTiers, tickFloors (worksTick, janitorsTick, seasonTick), tickBuild, tickPeople, tickTalk, tickCapsules, tickParticles, moveTick, navTick.
 // render: renderBuilding (clears #texte, draws the labels) then drawMove in the floor view, or renderAdvanced (then drawTechPlan if NAV.plan); presentBuffer; updateFloorBar.
 ```
 
@@ -904,6 +906,7 @@ Points d'accroche pour les tests et les captures : `window.__pixel` (boot.js, to
 ```js
 window.__pixel = {
   seed(n), hour(h | null), freeze(on), advance(seconds),   // advance runs the simulation without drawing: fast, reproducible
+  season(name | null), litter(index, n),                    // season of the scene (2.14); n pieces of mess on a floor (2.15)
   floors(), people(), conversations(), log(), stats(),     // plain data copies for assertions
   goto(index), view(mode), emit(event),                    // emit: plays a fake OfficeEvent (L5 can work before L1 is done)
   perf(),                                                   // startLoop().stats()
@@ -983,6 +986,66 @@ Moyens, par fichier : décor statique (plateau et dalle) pré-rendu hors écran 
 5. La vue avancée ignore `Floor.y` et `dy` : elle lit les `FloorPlan` et `person.act`.
 
 Les noms de 2.3 à 2.10 ne changent qu'avec un accord écrit ici.
+
+### 2.14 Saisons : `season.js`
+
+La saison suit le calendrier réel : hiver de décembre à février, printemps de mars à mai, été de juin à août, automne de septembre à novembre. `?saison=hiver|printemps|ete|automne` dans l'adresse ou `__pixel.season(nom)` la forcent (démo, captures).
+
+```js
+function seasonOf(date) -> 'hiver' | 'printemps' | 'ete' | 'automne'   // pure
+function sceneSeason() -> season                // setSeasonOverride, then ?saison=, then the real one (cached 60 s)
+function setSeasonOverride(name | null)          // changes the season and rebuilds the look of every person (p.look = lookFor(...), p.sheet = null)
+function seasonOutfit(id, role, season) -> { sweater, cuff, hat, scarf, shade, shades } | null   // stable by hash(id)
+function seasonTick(dt)                          // weather clock (frozen with REDUCED), notices a change of the real season
+function drawWeather(g, cam, T)                  // world px, after drawCity: falling flakes, leaves or petals, snow on the roof and the street, carpet of leaves
+function drawWeatherFloor(g, fl, T)              // plan px, after the static decor: the same weather behind the windows of the back wall, clipped to the glass
+function seasonDrawables(fl) -> [{ sy, draw(g, T) }]   // the decorated tree of December, in the cafeteria, on 4 free cells
+```
+
+- Tenues : en hiver 40 % de pulls de Noël (rouge ou vert, poignets de l'autre couleur, jamais pour le chef) et 30 % de bonnets, certains les deux ; en automne 28 % d'écharpes ; en été 30 % de lunettes de soleil ; rien au printemps. `lookFor` (sprites.js) ajoute `outfit`, la saison entre dans la clé de cache des planches ; les nouvelles lettres de planche sont B (bonnet), k et l (écharpe et son ombre), Y (poignet).
+- Météo : tableaux typés préalloués, 120 éléments dehors et 30 derrière les vitres, 150 au plus. Avec REDUCED, rien ne tombe : seules la neige posée et les feuilles au sol restent. En été, une lumière un peu plus chaude le jour.
+
+### 2.15 Nettoyage : `janitors.js`
+
+Le bazar et les agents de nettoyage. Ce ne sont pas des personnes de `PEOPLE` : pas de clic, pas de compteur, dessinés dans les objets triés de l'étage comme les ouvriers de `works.js`.
+
+```js
+const JANITOR_LOOK                               // sprites.js: grey blue overalls and a cap
+function janitorsTick(dt)                        // called by tickFloors: mess left by people, calls a cleaner, moves the cleaners
+function janitorsDrawables(fl) -> [{ sy, draw(g, T) }]   // cleaner, trolley, mess, the « Archives » box
+function janitorsMess(fl) -> count               // pieces of mess on a floor
+function janitorsLitter(fl, n)                   // drops n pieces (demo and tests)
+function janNeedsCleaner(count, jobs, hour) -> boolean   // pure: 5 pieces or more, or 1 after 20 h
+function janNearest(items, x, y) -> index        // pure: the closest piece first
+```
+
+- Le bazar : une pause café, micro-ondes, imprimante ou une discussion laisse parfois un gobelet, des feuilles, du papier froissé ou une assiette près de la personne ; un départ laisse un carton au poste vide. 14 objets au plus par étage. Rien au premier état reçu, rien avec REDUCED.
+- L'agent arrive par le palier (escalier ou ascenseur) avec son chariot à 48 px/s, va d'objet en objet (`findPath`, le plus proche d'abord), balaie 1 à 1,5 s avec un peu de poussière, puis repart. Au plus 1 par étage et 2 dans l'immeuble.
+- Les archives : une conversation que Bureau archive (événement `depart` avec `reason: 'archived'`, ou nouvelle note de `OfficeState.archives`) fait venir un agent au poste de celui qui part ; il range ses affaires dans un carton « Archives » posé sur le chariot et l'emporte. Ce n'est que l'image de l'archivage que le service décide déjà (`src/archive.ts`) : la vue n'archive rien.
+
+### 2.16 Salle du conseil : `floorplan.js`, `floor.js`, `people.js`
+
+Un membre de council (`OfficeAgent.council`, reconnu par le service au titre « Council · membre · demande » d'un fil enfant) n'a pas de poste : il s'assoit dans la salle du conseil de son étage. Chaque plateau a cette salle, fermée, à droite de l'imprimante : 14 x 5 cases (112 x 40 px), vitres dépolies, stores baissés, porte vitrée qui glisse au passage, table ovale et 6 sièges (3 de face derrière la table, 3 de dos devant), les suivants debout.
+
+```js
+// floorplan.js
+FloorSpec.councils = [{ key, topic, memberIds }]   // one per council (council.key), members oldest first, councils by their oldest member
+function councilOrder(spec) -> [agentId]           // members of every council in seat order: seat k belongs to councilOrder(spec)[k]
+FloorPlan.council = { rect, door, seats, stands, table, sign }   // rect in cells; seats: 6 Spots { x, y, f, px, py }; stands: Spots of the aisles; table in px; sign 'Salle du conseil'
+// floor.js
+fl.doors.council, fl.doorT.council               // the door, opened by openDoor(fl, 'council')
+// people.js
+Person.inCouncil, cs, csFloor, seatFace          // a member walks in, closes the door, sits and types; done, it stands up and leaves like a finished agent
+// actions.js, dialogues.js, talk.js
+ACTIONS.council, kind 'council' (ACT_KINDS, pickLines, buildVars with sujet), tlkCouncilScan   // an exchange every 20 to 40 s from 2 members in the room
+```
+
+- Un membre n'est ni dans une salle d'équipe, ni dans un bureau vitré, ni en open space. Appeler un council ne fait pas d'un fil un manager (`src/state.ts`).
+- La plaque « Salle du conseil » est sur le mur du fond ; « En séance » s'allume (voyant rouge, sans halo) tant qu'un membre est `running` ou `queued`.
+- Le plan reste statique : `flrSignature` ignore les councils, les membres viennent de `fl.spec.councils`.
+- Avec la salle, un étage à trois bureaux vitrés n'a plus la place dans `COLS_MAX` : son troisième bureau passe en open space. Avec un bureau vitré ou moins, l'horloge passe à x 232 pour laisser la plaque libre.
+- Vue avancée : les membres sont assis côte à côte dans une niche de la coupe.
+- Démo : trois membres dans la Boutique vers 5 s, finis à 70, 76 et 82 s.
 
 ## 3. Vérification
 

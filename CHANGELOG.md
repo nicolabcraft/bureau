@@ -12,6 +12,9 @@ Chaque version publiée sur GitHub reprend sa section de ce fichier, suivie du t
 - Quand l'ascenseur est pris, les agents prennent l'escalier : plus de file d'attente devant la cabine.
 - L'escalier et l'ascenseur s'arrêtent au toit et à la rue.
 - La fiche n'affiche plus « (deviné) ».
+- Salle du conseil : les membres d'un council de Boite n'ont plus de poste, ils s'assoient autour de la table d'une salle fermée de leur étage ; « En séance » s'allume tant qu'ils travaillent, et ils sortent quand ils ont fini.
+- Saisons : en hiver, pulls de Noël et bonnets, neige qui tombe dehors et derrière les fenêtres, neige sur le toit et la rue, un sapin décoré dans les cafétérias en décembre ; en automne, écharpes et feuilles qui tombent ; au printemps, quelques pétales ; en été, des lunettes de soleil.
+- Des agents de nettoyage viennent quand un étage est en bazar (gobelets, feuilles, cartons) et, quand Bureau archive une conversation, emportent les affaires du poste dans un carton « Archives ».
 
 ## 0.2.1
 
