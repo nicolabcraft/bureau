@@ -17,6 +17,8 @@ Bureau est un plugin de Boite. Boite télécharge lui-même le fichier `bureau.j
 1. Réglages > Plugins > Bureau > Mettre à jour. Boite remplace `bureau.js` et le manifeste ; rien à supprimer à la main.
 2. Si Boite ne propose pas la mise à jour : retire le plugin (Réglages > Plugins > Bureau > Supprimer), puis refais la première installation ci-dessus.
 3. Tes données sont gardées dans le dossier privé du plugin, que Boite ne vide pas : registre des rôles et des missions (`registre.json`), réglages et journal de l'archivage.
+4. Depuis la 0.3.0 ou avant : Boite demande une permission de plus, `ui`, en rouge. Accepte-la, sinon le bouton « Bureau » de la barre latérale n'apparaît pas (le reste marche, et `/bureau` aussi).
+5. Depuis la 0.3.0 ou avant : l'archivage automatique archive maintenant pour de vrai (« Marquer fini » dans Boite, que tu peux restaurer). Il est actif par défaut, pour les fils des équipes Bureau au repos depuis 6 heures. Pour voir ce qu'il ferait : `boite bureau-archive --dry-run`. Pour le couper : `boite bureau-archive reglages --auto non`.
 
 ### Vérifier que ça marche
 1. Clique sur le bouton « Bureau » en bas de la barre latérale : la vue s'ouvre dans un onglet du panneau, sans agent. En secours, tape `/bureau` dans une conversation (il passe par un agent), ou lance la commande `boite bureau` dans un terminal.
