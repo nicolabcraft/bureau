@@ -28,6 +28,9 @@ svg{display:block;flex:none}
 .compteur span{display:inline-flex;align-items:center;gap:6px}
 .compteur i{width:8px;height:8px;display:block}
 .compteur b{color:var(--texte);font-weight:600;font-variant-numeric:tabular-nums}
+.compteur .finis{display:inline-flex;align-items:center;gap:6px;padding:2px 6px;margin:-2px -6px;border:1px solid transparent;border-radius:4px;background:transparent;font-size:inherit;color:inherit;white-space:inherit}
+.compteur .finis:hover{background:var(--panneau2);border-color:var(--ligne2)}
+.compteur .finis[aria-pressed=true]{background:var(--panneau2);border-color:var(--ligne2)}
 .horloge{flex:none;display:flex;align-items:baseline;gap:8px;padding:2px 10px;border-left:1px solid var(--ligne2)}
 .horloge b{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.02em;line-height:1.1}
 .horloge span{color:var(--doux);font-size:12.5px;min-width:52px}
@@ -135,6 +138,7 @@ dd small{display:block;color:var(--doux);font-size:12.5px}
 .entete-liste{display:flex;justify-content:space-between;align-items:center}
 .liste-attente{display:grid;gap:8px;margin-top:10px}
 .liste-attente > p{color:var(--doux)}
+.liste-finis .ligne-liste{border-left-color:#59627A}
 .ligne-liste{display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;white-space:normal;gap:2px;text-align:left;width:100%;padding:10px 12px;border:1px solid var(--ligne2);border-left:3px solid var(--lampe);border-radius:4px;background:var(--panneau2)}
 .ligne-liste:hover{background:#314058}
 .ligne-liste small{color:var(--doux);font-size:12.5px}
@@ -243,6 +247,14 @@ dd small{display:block;color:var(--doux);font-size:12.5px}
           <button class="btn icone" type="button" data-fermer aria-label="Fermer la liste"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         </div>
         <div class="liste-attente" id="listeAttente"></div>
+      </section>
+
+      <section id="pFinis" hidden aria-labelledby="finisTitre">
+        <div class="entete-liste">
+          <h2 id="finisTitre" tabindex="-1">Finis</h2>
+          <button class="btn icone" type="button" data-fermer aria-label="Fermer la liste"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+        </div>
+        <div class="liste-attente liste-finis" id="listeFinis"></div>
       </section>
 
       <section id="pDetail" hidden aria-labelledby="dNom">

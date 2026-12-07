@@ -49,13 +49,13 @@ const sinceOf = (d) => d.since != null ? d.since : d.updatedAt;
 /* ------------------------------------------------------------ current state */
 let STATE = null;
 let sel = null;                 // agent id whose card is open
-let filtreAttente = false, listeFermee = false, planOuvert = false;
+let filtreAttente = false, listeFermee = false, planOuvert = false, finisOuvert = false;
 let floorKey = null;            // project id of the floor being looked at ('' = « Sans projet »), null = none
 let svcDown = false, stopArmed = false, opener = null;
 const AG = new Map();           // agent id -> {d, team}
 
 const el = {
-  fiche: $('#fiche'), liste: $('#pListe'), detail: $('#pDetail'), plan: $('#pPlan'),
+  fiche: $('#fiche'), liste: $('#pListe'), finis: $('#pFinis'), detail: $('#pDetail'), plan: $('#pPlan'),
   bAttente: $('#bAttente'), bPlan: $('#bPlan'), bandeau: $('#bandeau'), vide: $('#videScene')
 };
 
@@ -103,6 +103,7 @@ function shownTeam(){
   return t || missionTeam();
 }
 const projectLabel = (t) => t.projectName || 'Sans projet';
+const finishedList = () => (STATE && STATE.finished) || [];
 
 /* ------------------------------------------------------------ header and banner */
 function refreshHeader(){
@@ -113,6 +114,8 @@ function refreshHeader(){
   el.bPlan.hidden = !mt;
   el.bPlan.classList.toggle('plein', !!mt && mt.mission.status === 'proposed');
   el.bPlan.setAttribute('aria-pressed', String(planOuvert && !!mt));
+  const bf = $('[data-finis]');       // the « finis » counter is a button: ui.js builds it, we say whether its list is open
+  if(bf) bf.setAttribute('aria-pressed', String(finisOuvert));
 }
 function refreshBanner(){
   let txt = '', alerte = false;
@@ -128,7 +131,7 @@ function showEmpty(mode){
 }
 
 /* ------------------------------------------------------------ card */
-let sigs = {detail: '', liste: '', plan: ''};
+let sigs = {detail: '', liste: '', finis: '', plan: ''};
 function renderDetail(){
   const a = AG.get(sel); if(!a) return;
   const d = a.d, t = a.team;
@@ -176,6 +179,22 @@ function renderList(){
     b.appendChild(btn);
   }
 }
+/* « Finis »: the agents that left the office (OfficeState.finished, newest first), one line each; a click opens their conversation */
+function renderFinis(){
+  const list = finishedList();
+  const b = $('#listeFinis');
+  const sig = JSON.stringify(list.map((f) => [f.id, f.title, f.projectName, f.finishedAt]));
+  if(sig === sigs.finis) return;
+  sigs.finis = sig;
+  if(!list.length){ b.innerHTML = '<p>Aucun agent fini pour l’instant.</p>'; return; }
+  b.innerHTML = '';
+  for(const f of list){
+    const btn = document.createElement('button');
+    btn.className = 'ligne-liste'; btn.type = 'button'; btn.dataset.id = f.id;
+    btn.innerHTML = '<b>' + esc(f.title || 'Sans titre') + '</b><span>' + esc(f.projectName || 'Sans projet') + '</span><small>fini <span data-since="' + Number(f.finishedAt) + '" data-ilya="1">' + esc(ilya(f.finishedAt)) + '</span></small>';
+    b.appendChild(btn);
+  }
+}
 function renderPlan(){
   const t = shownTeam(), m = t && t.mission;
   if(!m) return;
@@ -203,12 +222,13 @@ function renderPlan(){
 }
 let lastMode = 'vide';
 function showPanel(){
-  const mode = sel != null ? 'detail' : planOuvert ? 'plan' : (filtreAttente && !listeFermee) ? 'liste' : 'vide';
-  el.liste.hidden = mode !== 'liste'; el.detail.hidden = mode !== 'detail'; el.plan.hidden = mode !== 'plan';
+  const mode = sel != null ? 'detail' : planOuvert ? 'plan' : finisOuvert ? 'finis' : (filtreAttente && !listeFermee) ? 'liste' : 'vide';
+  el.liste.hidden = mode !== 'liste'; el.finis.hidden = mode !== 'finis'; el.detail.hidden = mode !== 'detail'; el.plan.hidden = mode !== 'plan';
   el.fiche.hidden = mode === 'vide';
-  if(mode !== lastMode){ sigs = {detail: '', liste: '', plan: ''}; el.detail.dataset.id = ''; lastMode = mode; }
+  if(mode !== lastMode){ sigs = {detail: '', liste: '', finis: '', plan: ''}; el.detail.dataset.id = ''; lastMode = mode; }
   if(mode === 'detail') renderDetail();
   if(mode === 'liste') renderList();
+  if(mode === 'finis') renderFinis();
   if(mode === 'plan') renderPlan();
   return mode;
 }
@@ -225,7 +245,7 @@ function focusHeading(id){
 function ouvrir(id){
   if(!AG.has(id)) return;
   if(!opener && document.activeElement && document.activeElement.tagName === 'BUTTON' && !el.fiche.contains(document.activeElement)) opener = document.activeElement;
-  sel = id; planOuvert = false; stopArmed = false; sigs.detail = '';
+  sel = id; planOuvert = false; finisOuvert = false; stopArmed = false; sigs.detail = '';
   refreshUI();
   showFollow();
   px().select(id);
@@ -234,12 +254,15 @@ function ouvrir(id){
 function fermer(){
   if(sel != null){ sel = null; stopArmed = false; px().select(null); }
   else if(planOuvert){ planOuvert = false; }
+  else if(finisOuvert){ finisOuvert = false; if(!opener) opener = $('[data-finis]'); }
   else if(filtreAttente && !listeFermee){ listeFermee = true; }
   refreshUI();
+  // ui.js rebuilds the counters when a number changes: the « finis » button we opened from may be a new element
+  if(opener && !document.contains(opener) && opener.dataset && opener.dataset.finis) opener = $('[data-finis]');
   if(opener && document.contains(opener) && !el.fiche.contains(opener) && opener.offsetParent !== null) opener.focus({preventScroll: true});
   opener = null;
 }
-const panelOpen = () => sel != null || planOuvert || (filtreAttente && !listeFermee);
+const panelOpen = () => sel != null || planOuvert || finisOuvert || (filtreAttente && !listeFermee);
 document.querySelectorAll('[data-fermer]').forEach((b) => b.addEventListener('click', fermer));
 $('#listeAttente').addEventListener('click', (ev) => { const b = ev.target.closest('[data-id]'); if(b){ opener = el.bAttente; ouvrir(b.dataset.id); } });
 /* Escape closes the card first; a second press is the scene's (the wait filter, the advanced view). While the dialog box
@@ -254,18 +277,31 @@ document.addEventListener('keydown', (ev) => {
 el.bAttente.addEventListener('click', () => {
   filtreAttente = !filtreAttente; listeFermee = false;
   el.bAttente.setAttribute('aria-pressed', String(filtreAttente));
-  if(filtreAttente) planOuvert = false;
+  if(filtreAttente){ planOuvert = false; finisOuvert = false; }
   sigs.liste = '';
   refreshUI();
   if(filtreAttente && sel == null) focusHeading('#listeTitre');
 });
 el.bPlan.addEventListener('click', () => {
   planOuvert = !planOuvert; planTeamId = null;
-  if(planOuvert){ const t = missionTeam(); planTeamId = t ? t.id : null; if(sel != null){ sel = null; px().select(null); } }
+  if(planOuvert){ finisOuvert = false; const t = missionTeam(); planTeamId = t ? t.id : null; if(sel != null){ sel = null; px().select(null); } }
   sigs.plan = '';
   refreshUI();
   if(planOuvert) focusHeading('#planTitre');
 });
+/* the « finis » counter of the header (a button built by ui.js, found through its data attribute): opens or closes the list */
+$('#compteur').addEventListener('click', (ev) => {
+  const bf = ev.target.closest('[data-finis]'); if(!bf) return;
+  finisOuvert = !finisOuvert;
+  if(finisOuvert){
+    planOuvert = false; opener = bf;
+    if(sel != null){ sel = null; stopArmed = false; px().select(null); }
+  }
+  sigs.finis = '';
+  refreshUI();
+  if(finisOuvert) focusHeading('#finisTitre');
+});
+$('#listeFinis').addEventListener('click', (ev) => { const b = ev.target.closest('[data-id]'); if(b) openThread(b.dataset.id); });
 
 /* ------------------------------------------------------------ actions */
 async function post(path, body){
@@ -287,8 +323,10 @@ async function busy(btn, fn){
 }
 /* Opens the Boite thread of an agent: the card buttons (btn given) and the dialog box of a talk (Pixel.onOpenThread). */
 function openThread(id, btn){
-  const a = AG.get(id); if(!a) return;
-  const run = async () => { await post('/api/reveal', {threadId: id}); toast('Conversation de ' + (a.d.title || 'l’agent') + ' ouverte dans Boite.'); };
+  const a = AG.get(id), f = a ? null : finishedList().find((x) => x.id === id);   // a finished agent is no longer in the teams
+  const who = a ? a.d : f;
+  if(!who) return;
+  const run = async () => { await post('/api/reveal', {threadId: id}); toast('Conversation de ' + (who.title || 'l’agent') + ' ouverte dans Boite.'); };
   if(btn) busy(btn, run);
   else run().catch((err) => toast(err && err.message ? err.message : 'Action impossible.', true));
 }
