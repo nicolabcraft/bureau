@@ -99,19 +99,19 @@ describe('pack: skill files', () => {
 });
 
 describe('pack: the published bureau.js', () => {
+  const body = 'console.log("bureau");\n';
+  const releases = async (url: string) => (url.endsWith('/v1/bureau.js') ? new Response(body) : new Response('Not Found', { status: 404 }));
+
   test('a released file gives its own sum, an unreleased one gives null', async () => {
-    const body = 'console.log("bureau");\n';
-    const server = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: (request) => (new URL(request.url).pathname === '/v1/bureau.js' ? new Response(body) : new Response('Not Found', { status: 404 })) });
-    try {
-      const base = `http://127.0.0.1:${server.port}`;
-      expect(await publishedSha256(`${base}/v1/bureau.js`)).toBe(createHash('sha256').update(body).digest('hex'));
-      expect(await publishedSha256(`${base}/v2/bureau.js`)).toBeNull();
-    } finally {
-      server.stop(true);
-    }
+    expect(await publishedSha256('https://example.invalid/v1/bureau.js', releases)).toBe(createHash('sha256').update(body).digest('hex'));
+    expect(await publishedSha256('https://example.invalid/v2/bureau.js', releases)).toBeNull();
   });
 
-  test('an unreachable address falls back to the local build', async () => {
-    expect(await publishedSha256('http://127.0.0.1:1/bureau.js')).toBeNull();
+  test('an unreachable or non-https address falls back to the local build', async () => {
+    const offline = async (): Promise<Response> => {
+      throw new Error('hors ligne');
+    };
+    expect(await publishedSha256('https://example.invalid/v1/bureau.js', offline)).toBeNull();
+    expect(await publishedSha256('ftp://example.invalid/v1/bureau.js', releases)).toBeNull();
   });
 });

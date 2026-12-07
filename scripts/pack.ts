@@ -49,10 +49,15 @@ export function parseSkill(name: string, text: string): SkillFile {
 /**
  * The SHA-256 of the file already published at `url`, null when nothing is there yet (a version not
  * released) or when the URL cannot be reached (offline: the local build is used, with a warning).
+ * Only an https address is read. `get` is there for the tests.
  */
-export async function publishedSha256(url: string): Promise<string | null> {
+export async function publishedSha256(url: string, get: (url: string) => Promise<Response> = (address) => fetch(address, { redirect: 'follow' })): Promise<string | null> {
+  if (!url.startsWith('https://')) {
+    console.warn(`Avertissement : ${url} n'est pas en https, la somme du bureau.js local est utilisée.`);
+    return null;
+  }
   try {
-    const response = await fetch(url, { redirect: 'follow' });
+    const response = await get(url);
     if (response.status === 404) return null;
     if (!response.ok) {
       console.warn(`Avertissement : ${url} répond ${response.status}, la somme du bureau.js local est utilisée.`);
