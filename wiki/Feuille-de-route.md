@@ -4,22 +4,7 @@ Ce qui existe est décrit dans les autres pages. Cette page ne liste que ce qui 
 
 ## Prévu : demandes à Boite
 
-Deux manques viennent de Boite lui-même, pas de Bureau. Bureau les contourne aujourd'hui.
-
-### Permission `threads.archive` pour les plugins
-
-Aujourd'hui, Boite ne l'ouvre pas aux plugins (permissions possibles : `threads.read`, `threads.write`, `todos`, `ui.reveal`). Conséquence : l'[archivage automatique](Archivage-automatique) applique ses règles, tient son journal et son passage à blanc, mais n'archive rien.
-
-Quand Boite ouvrira la méthode :
-
-1. déclarer la permission dans `boite-plugin.json` ;
-2. passer `CORE_ARCHIVE_OPEN` à `true` dans `src/archive.ts`.
-
-### Un panneau de plugin dans Boite
-
-Boite ne propose pas de point d'extension pour dessiner dans sa fenêtre : `PluginProvides` ne couvre que `accountPools`, `desktopApp`, `gateway`, `service`, `commands`, `skills`, `prompt` et `slashCommands`. Bureau sert donc une page locale, ouverte dans l'onglet navigateur du panneau.
-
-Un vrai onglet de plugin dans le panneau est une piste, par une contribution à Boite. Il remplacerait la page locale ouverte avec `/bureau`.
+Rien pour l'instant. Les deux manques de Boite que Bureau contournait sont couverts : `threads.archive` est ouvert aux plugins qui ont `threads.write`, et `provides.ui` (permission `ui`) laisse un plugin charger un script dans la fenêtre de Boite. Bureau s'en sert pour l'[archivage réel](Archivage-automatique) et le bouton qui ouvre la vue sans agent.
 
 ## Limites connues
 

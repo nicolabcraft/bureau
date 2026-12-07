@@ -1,8 +1,8 @@
 # Archivage automatique
 
-Bureau range les conversations que plus personne n'utilise. Il archive, il ne supprime jamais.
+Bureau range les conversations que plus personne n'utilise, par `threads.archive` de Boite. Il archive, il ne supprime jamais.
 
-> **Limite actuelle** : Boite n'ouvre pas `threads.archive` aux plugins (les permissions possibles sont `threads.read`, `threads.write`, `todos` et `ui.reveal`). Tant que c'est le cas, Bureau applique les règles, tient le journal et le passage à blanc, mais n'archive rien. Un passage réel le dit et sort en erreur (code 1). Voir la [Feuille de route](Feuille-de-route).
+Boite garde la main. Pour un plugin, l'archivage est toujours un « Marquer fini » : Boite le fait au repos seulement, refuse un fil épinglé, un fil qui travaille ou qui attend une réponse, et le propriétaire peut restaurer ce que Bureau a archivé. Boite écrit « Archivé par le plugin Bureau » sous le fil, qui compte ensuite pour « Supprimer les fils finis après ».
 
 ## Règles
 
@@ -72,14 +72,12 @@ Un refus de Boite est journalisé, et le fil n'est pas retenté avant le redéma
 
 Un fil archivé sort par la porte d'entrée, puis disparaît.
 
-## Archiver à la main en attendant
+## Archiver à la main
 
 ```
-boite thread archive <id>
+boite bureau-archive
 ```
 
-La liste des candidats vient de `boite bureau-archive --dry-run`.
+Un passage réel archive les fils au repos et écrit « Archivé : <id> | <titre> », puis sort avec 0. Si Boite refuse un fil, il écrit « Refusé par Boite : <id> | <raison> » et sort avec 1. `--dry-run` ne change rien : il donne la même liste que le passage à blanc.
 
-## Quand Boite ouvrira la méthode
-
-Il faudra déclarer la permission dans `boite-plugin.json` et passer `CORE_ARCHIVE_OPEN` à `true` dans `src/archive.ts`. Rien d'autre ne change : règles, réglages et journal sont déjà en place.
+La commande de Boite `boite thread archive <id>` reste disponible pour archiver un fil à la main. La liste des candidats vient de `boite bureau-archive --dry-run`.

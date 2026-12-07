@@ -10,7 +10,7 @@ Bureau est un plugin de Boite. Boite télécharge lui-même le fichier `bureau.j
 1. Ouvre Boite, puis Réglages > Plugins.
 2. Choisis « Ajouter depuis une URL git ».
 3. Colle l'adresse `https://github.com/nicolabcraft/bureau` et valide. Boite lit `boite-plugin.json` sur la branche `main`, télécharge `bureau.js` attaché à cette version ({{TAG}}) et contrôle sa somme SHA-256 (plus bas).
-4. Accepte les trois permissions : `threads.read` (voir les conversations pour dessiner l'immeuble), `threads.write` (prévenir le chef quand tu valides un plan, arrêter un agent), `ui.reveal` (ouvrir la bonne conversation).
+4. Accepte les quatre permissions : `threads.read` (voir les conversations pour dessiner l'immeuble), `threads.write` (prévenir le chef quand tu valides un plan, arrêter un agent), `ui.reveal` (ouvrir la bonne conversation), `ui` (le bouton Bureau, demandé en rouge : son script tourne dans la fenêtre de Boite).
 5. Dans la même page, sur la ligne Bureau, clique « Démarrer » pour lancer son service.
 
 ### Mettre à jour une ancienne version
@@ -19,8 +19,8 @@ Bureau est un plugin de Boite. Boite télécharge lui-même le fichier `bureau.j
 3. Tes données sont gardées dans le dossier privé du plugin, que Boite ne vide pas : registre des rôles et des missions (`registre.json`), réglages et journal de l'archivage.
 
 ### Vérifier que ça marche
-1. Dans une conversation de Boite, tape `/bureau`, ou lance la commande `boite bureau` dans un terminal.
-2. La vue s'ouvre dans l'onglet navigateur du panneau de Boite (sinon la commande affiche son adresse, par exemple `http://127.0.0.1:47317/`, avec la ligne `boite browse <adresse>`).
+1. Clique sur le bouton « Bureau » en bas de la barre latérale : la vue s'ouvre dans un onglet du panneau, sans agent. En secours, tape `/bureau` dans une conversation (il passe par un agent), ou lance la commande `boite bureau` dans un terminal.
+2. La vue s'ouvre dans l'onglet du panneau (sinon la commande affiche son adresse, par exemple `http://127.0.0.1:47317/`, avec la ligne `boite browse <adresse>`).
 3. Tu dois voir l'immeuble : un étage par projet Boite, tes agents à leur poste.
 4. Si `boite bureau` dit que le service ne tourne pas : Réglages > Plugins > Bureau > Démarrer, puis recommence.
 

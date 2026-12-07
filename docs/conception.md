@@ -3,13 +3,13 @@
 Plugin Boite (manifeste schema 2) en deux morceaux : la fenêtre qui montre le bureau, et l'organisation qui cadre le travail des agents.
 
 ## 1. Ce que Boite donne à un plugin
-- Pas de point d'extension pour dessiner dans la fenêtre de Boite (vérifié dans beboite/boite 6ee6740, `PluginProvides` : accountPools, desktopApp, gateway, service, commands, skills, prompt, slashCommands).
-- Choix (la vue doit être DANS Boite, 2026-11-08) : un `service` en runtime `bun` (un seul .js pour toutes les machines) sert une page locale `http://127.0.0.1:<port>` mise à jour en direct (SSE) ; elle s'ouvre dans l'onglet navigateur du panneau de Boite (`boite browse`, qui accepte localhost). Commande `/bureau` pour l'ouvrir.
-- Plus tard, possible : PR amont dans Boite pour un vrai onglet « plugin » du panneau.
+- Point d'extension d'interface : `provides.ui` laisse un plugin déclarer un script chargé dans la fenêtre de Boite, avec la permission `ui`. Le script peut ajouter un bouton de barre latérale, une entrée de palette et un onglet du panneau.
+- Choix (la vue doit être DANS Boite, 2026-11-08) : un `service` en runtime `bun` (un seul .js pour toutes les machines) sert une page locale `http://127.0.0.1:<port>` mise à jour en direct (SSE). Le bouton Bureau de la barre latérale, servi par `ui/index.js` (`provides.ui`), l'ouvre dans un onglet du panneau, sans agent ; `/bureau` la rouvre par un agent, utile sur un téléphone.
 - Permissions demandées :
   - `threads.read` : `threads.list`, `threads.get`, événements `thread.created`, `thread.updated`, `turn.started`, `turn.finished`.
-  - `threads.write` : `threads.create`, `turns.start` pour lancer une mission depuis la fenêtre.
+  - `threads.write` : `threads.create`, `turns.start` pour lancer une mission depuis la fenêtre, `threads.archive` pour l'archivage.
   - `ui.reveal` : « Ouvrir la conversation » amène Boite sur le bon fil.
+  - `ui` : `ui/index.js` tourne dans la fenêtre de Boite et ouvre l'onglet Bureau (bouton et palette).
 - Pas de `desktopApp`.
 - Données d'un fil utiles : `status` (idle, queued, running, waiting, ...), `parentThreadId` (qui a délégué à qui), `model`, `runningSince`, `title`, `doneAt`.
 - Commandes `boite <nom>` pour les agents (reçoivent `BOITE_CALLER_THREAD_ID`), skills, ligne de guide, commandes `/` du composeur.
@@ -43,7 +43,7 @@ Le chef ne crée que les managers utiles à la mission (une correction simple : 
 - `boite bureau-plan <fichier mission.md>` : le chef dépose son plan ; la vue l'affiche avec « Valider le plan ».
 - `boite bureau-mission [--json]` : organigramme et état de la mission.
 - `boite bureau-rapport <fichier|texte>` : rapport d'un agent vers son manager.
-- `/mission <demande>` et `/bureau` (ouvrir la vue) dans le composeur. Skills : `bureau-chef`, `bureau-manager`, `bureau-agent`.
+- `/mission <demande>` et `/bureau` (rouvrir la vue par un agent) dans le composeur ; le bouton Bureau de la barre latérale l'ouvre sans agent. Skills : `bureau-chef`, `bureau-manager`, `bureau-agent`.
 
 La délégation passe par `boite delegate spawn` (hiérarchie via `parentThreadId`), mais Boite n'autorise qu'un étage : un sous-agent ne peut pas lancer d'agents. Les trois étages (chef, responsables, agents) viennent donc de deux mécanismes :
 - le chef lance chaque responsable avec `boite thread new` (conversation indépendante, sans `parentThreadId`, son premier rapport revient au chef) ;
