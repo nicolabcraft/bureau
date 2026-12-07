@@ -379,6 +379,9 @@ function flrLedge(g, x, y, w, label) {
   if (label && textWidth(label) <= w - 2) { rect(g, x + 1, y + 8, w - 2, 13, 'ink'); drawText(g, label, x + 1 + ((w - 2 - textWidth(label)) >> 1), y + 8, 'lampHi'); }
 }
 
+/** World y of the top of the towers (the roof of the top floor); they end at SKY_H + n * BLOCK, on the street. */
+function flrTowerTop(n) { return n ? floorTop(n - 1, n) : SKY_H; }
+
 function flrTowers() {
   const n = FLOORS.length;
   const w = n ? FLOORS[0].plan.width : COLS_MIN * 8;
@@ -386,7 +389,12 @@ function flrTowers() {
   const H = buildingSize(n, 0).h;
   const left = makeBuffer(STAIRS_W, H), right = makeBuffer(LIFT_W, H);
   const lg = left.g, rg = right.g;
-  rect(lg, 0, 0, STAIRS_W, H, 'ink'); rect(rg, 0, 0, LIFT_W, H, 'ink');
+  // the towers stand from the street to the roof of the top floor, with a parapet; the sky and the street show around them
+  const tTop = flrTowerTop(n), tH = n * BLOCK;
+  rect(lg, 0, tTop, STAIRS_W, tH, 'ink'); rect(rg, 0, tTop, LIFT_W, tH, 'ink');
+  if (n) for (const [tg, tw] of [[lg, STAIRS_W], [rg, LIFT_W]]) {
+    rect(tg, 0, tTop - 4, tw, 4, 'ink'); rect(tg, 1, tTop - 3, tw - 2, 2, 'steel'); rect(tg, 1, tTop - 3, tw - 2, 1, 'steelL');
+  }
   for (let i = 0; i < n; i++) {
     const y0 = floorTop(i, n), lbl = i ? String(i) : 'R';
     rect(lg, 0, y0, 8, BLOCK, 'ink'); rect(lg, 1, y0, 7, BLOCK, 'steelD'); rect(lg, 5, y0, 2, BLOCK, 'steel');
@@ -431,8 +439,9 @@ function flrWy(v) { return Math.round(v - flrCamY); }
 function flrDrawTowers(g, cam, T) {
   const n = FLOORS.length;
   if (!n) return;
-  const tw = flrTowers(), H = buildingSize(n, 0).h, plateW = FLOORS[0].plan.width, rx = STAIRS_W + plateW;
-  const sy0 = Math.max(0, cam.y), sy1 = Math.min(H, cam.y + cam.bh);
+  const tw = flrTowers(), plateW = FLOORS[0].plan.width, rx = STAIRS_W + plateW;
+  const tTop = flrTowerTop(n) - 4, tBot = flrTowerTop(n) + n * BLOCK;   // parapet to street, nothing above or below
+  const sy0 = Math.max(tTop, cam.y), sy1 = Math.min(tBot, cam.y + cam.bh);
   if (sy1 <= sy0) return;
   g.drawImage(tw.L, 0, sy0, STAIRS_W, sy1 - sy0, -cam.x, sy0 - cam.y, STAIRS_W, sy1 - sy0);
   g.drawImage(tw.R, 0, sy0, LIFT_W, sy1 - sy0, rx - cam.x, sy0 - cam.y, LIFT_W, sy1 - sy0);
