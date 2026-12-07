@@ -3,6 +3,10 @@
  * copies skills/<name>.md into `provides.skills`, writes the file's SHA-256
  * into `artifacts.any.sha256` and checks the result against Boite's limits.
  * Upload bureau.js unchanged at the URL `artifacts.any.url` names.
+ *
+ * Once that URL serves a file (the version is released), the manifest keeps
+ * that file's SHA-256: Boite downloads the URL and compares, so a manifest
+ * that describes a newer local build breaks every install from `main`.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -42,6 +46,25 @@ export function parseSkill(name: string, text: string): SkillFile {
   return { description, body: `${body}\n` };
 }
 
+/**
+ * The SHA-256 of the file already published at `url`, null when nothing is there yet (a version not
+ * released) or when the URL cannot be reached (offline: the local build is used, with a warning).
+ */
+export async function publishedSha256(url: string): Promise<string | null> {
+  try {
+    const response = await fetch(url, { redirect: 'follow' });
+    if (response.status === 404) return null;
+    if (!response.ok) {
+      console.warn(`Avertissement : ${url} répond ${response.status}, la somme du bureau.js local est utilisée.`);
+      return null;
+    }
+    return createHash('sha256').update(new Uint8Array(await response.arrayBuffer())).digest('hex');
+  } catch (error) {
+    console.warn(`Avertissement : ${url} injoignable (${error instanceof Error ? error.message : String(error)}), la somme du bureau.js local est utilisée.`);
+    return null;
+  }
+}
+
 if (import.meta.main) {
   const manifestPath = join(root, 'boite-plugin.json');
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
@@ -79,7 +102,13 @@ if (import.meta.main) {
     }
   }
   manifest.provides.skills = skills;
-  manifest.artifacts.any.sha256 = createHash('sha256').update(readFileSync(join(root, outfile))).digest('hex');
+  const built = createHash('sha256').update(readFileSync(join(root, outfile))).digest('hex');
+  const published = await publishedSha256(manifest.artifacts.any.url);
+  if (published !== null && published !== built) {
+    console.warn(`Avertissement : ${outfile} diffère de celui déjà publié à ${manifest.artifacts.any.url}.`);
+    console.warn('Le manifeste garde la somme publiée. Pour publier ce bureau.js, monter la version (voir wiki/Developpement.md).');
+  }
+  manifest.artifacts.any.sha256 = published ?? built;
 
   const text = `${JSON.stringify(manifest, null, 2)}\n`;
   const problems = manifestProblems(text);
@@ -89,6 +118,7 @@ if (import.meta.main) {
     process.exit(1);
   }
   writeFileSync(manifestPath, text);
-  console.log(`${outfile} : sha256 ${manifest.artifacts.any.sha256}`);
+  console.log(`${outfile} : sha256 ${built}`);
+  if (manifest.artifacts.any.sha256 !== built) console.log(`Manifeste : sha256 ${manifest.artifacts.any.sha256} (bureau.js publié)`);
   console.log(`Manifeste mis à jour : ${skills.length}/${SKILLS.length} skills.`);
 }

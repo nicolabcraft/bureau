@@ -10,7 +10,7 @@
   "artifacts": {
     "any": {
       "url": "https://github.com/nicolabcraft/bureau/releases/download/v0.2.0/bureau.js",
-      "sha256": "646137d4be50b7c75a083662d26981de64dc3a895efb01d1a2f29bdc13c5e5f2"
+      "sha256": "fb79a1248612a54359fd99af05f4a022aa929a7721e86f270ea5f94df210f5e9"
     }
   },
   "permissions": [

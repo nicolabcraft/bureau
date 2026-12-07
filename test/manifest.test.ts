@@ -2,7 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { manifestProblems } from '../scripts/check-manifest';
-import { parseSkill } from '../scripts/pack';
+import { createHash } from 'node:crypto';
+import { parseSkill, publishedSha256 } from '../scripts/pack';
 
 const manifestText = readFileSync(join(import.meta.dir, '..', 'boite-plugin.json'), 'utf8');
 const edit = (change: (manifest: any) => void) => {
@@ -94,5 +95,23 @@ describe('pack: skill files', () => {
     expect(() => parseSkill('x', '# Sans front matter')).toThrow('front matter');
     expect(() => parseSkill('x', '---\nname: x\n---\nCorps')).toThrow('description');
     expect(() => parseSkill('x', '---\ndescription: d\n---\n')).toThrow('vide');
+  });
+});
+
+describe('pack: the published bureau.js', () => {
+  test('a released file gives its own sum, an unreleased one gives null', async () => {
+    const body = 'console.log("bureau");\n';
+    const server = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: (request) => (new URL(request.url).pathname === '/v1/bureau.js' ? new Response(body) : new Response('Not Found', { status: 404 })) });
+    try {
+      const base = `http://127.0.0.1:${server.port}`;
+      expect(await publishedSha256(`${base}/v1/bureau.js`)).toBe(createHash('sha256').update(body).digest('hex'));
+      expect(await publishedSha256(`${base}/v2/bureau.js`)).toBeNull();
+    } finally {
+      server.stop(true);
+    }
+  });
+
+  test('an unreachable address falls back to the local build', async () => {
+    expect(await publishedSha256('http://127.0.0.1:1/bureau.js')).toBeNull();
   });
 });
