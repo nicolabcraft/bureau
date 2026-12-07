@@ -18,11 +18,11 @@ La vue est en pixel art, vue de dessus : les étages sont empilés, chacun est u
 
 ## L'immeuble
 
-- **Un étage par projet Boite** qui a au moins une conversation en cours ; les conversations sans projet occupent le rez-de-chaussée, « Sans projet », qui reste toujours en bas.
+- **Un étage par projet Boite**, qu'il ait des conversations en cours ou non : tous tes projets ont leur étage. Les conversations sans projet occupent le rez-de-chaussée, « Sans projet », qui reste toujours en bas.
 - Chaque étage a son escalier, son ascenseur, sa cafétéria et ses sanitaires. Le rez-de-chaussée a aussi la porte d'entrée et le banc d'attente.
 - Un agent qui change de projet prend l'ascenseur jusqu'à son nouvel étage. Un agent dont la conversation est archivée descend et sort par la porte d'entrée, et un message le signale.
 - Un nouveau projet fait construire son étage : grue au sommet, dalle, murs, mobilier. Une nouvelle équipe fait construire sa zone.
-- Un projet sans conversation pendant 20 secondes perd son étage : ses agents sortent, l'étage est démoli (chantier à l'envers) et les étages du dessus descendent.
+- Un projet supprimé de Boite perd son étage : ses agents sortent, l'étage est démoli (chantier à l'envers) et les étages du dessus descendent.
 - L'éclairage suit l'heure réelle : jour, soir, nuit avec lampes de bureau et lumière des fenêtres.
 
 ## Un étage

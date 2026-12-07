@@ -2,6 +2,10 @@
 
 Chaque version publiée sur GitHub reprend sa section de ce fichier, suivie du tuto d'installation complet.
 
+## Non publié
+
+- Tous tes projets Boite ont leur étage dans l'immeuble, même sans conversation en cours (avant : seulement les projets actifs depuis moins d'un jour).
+
 ## 0.2.0
 
 ### La vue : l'immeuble vu de dessus

@@ -157,11 +157,14 @@ function planBuilding(office, memo) {
   }
   for (const list of byProject.values()) list.sort((a, b) => (b.lastActivity - a.lastActivity) || fplCmp(a.id, b.id));
 
+  // Every project Boite knows has its floor, team or not; a project missing from projects.list keeps one while it has a team.
   // Order: the memo as it is, then the new projects in projects.list order (unknown ones last). The ground floor is always first.
+  const known = new Set(projects.map((p) => p.id).filter((id) => typeof id === 'string' && id !== ''));
+  const has = (id) => known.has(id) || byProject.has(id);
   const rank = (id) => { const k = projects.findIndex((p) => p.id === id); return k < 0 ? projects.length : k; };
-  const fresh = [...byProject.keys()].filter((id) => id !== '' && !stored.includes(id))
+  const fresh = [...new Set([...known, ...byProject.keys()])].filter((id) => id !== '' && !stored.includes(id))
     .sort((a, b) => (rank(a) - rank(b)) || fplCmp(a, b));
-  const order = stored.filter((id) => byProject.has(id)).concat(fresh);
+  const order = stored.filter(has).concat(fresh);
 
   const nameOf = (id, list) => {
     const p = projects.find((q) => q.id === id);
@@ -169,7 +172,7 @@ function planBuilding(office, memo) {
   };
   const floors = [fplSpec('', 'Sans projet', byProject.get('') || [], 0)];
   for (const id of order) {
-    const list = byProject.get(id);
+    const list = byProject.get(id) || [];
     floors.push(fplSpec(id, nameOf(id, list), list, floors.length));
   }
   return { floors, order };

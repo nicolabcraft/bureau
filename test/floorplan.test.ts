@@ -237,20 +237,29 @@ describe('planBuilding', () => {
     expect(planBuilding(null as unknown as Office, null).floors).toHaveLength(1);
   });
 
-  test('first load: projects.list order, one floor per project that has a team, indexes and titles follow', () => {
+  test('first load: projects.list order, one floor per project Boite knows, indexes and titles follow', () => {
     const plan = planBuilding(office([crew('c3', 'p3', ['Dev']), crew('c1', 'p1', ['Dev']), crew('cx', null, ['Dev'])], PROJECTS), null);
-    expect(ids(plan)).toEqual(['', 'p1', 'p3']);
-    expect(plan.order).toEqual(['p1', 'p3']);
-    expect(plan.floors.map((f) => f.index)).toEqual([0, 1, 2]);
-    expect(plan.floors.map((f) => f.title)).toEqual(['Rez-de-chaussée', '1er étage', '2e étage']);
+    expect(ids(plan)).toEqual(['', 'p1', 'p2', 'p3']);
+    expect(plan.order).toEqual(['p1', 'p2', 'p3']);
+    expect(plan.floors.map((f) => f.index)).toEqual([0, 1, 2, 3]);
+    expect(plan.floors.map((f) => f.title)).toEqual(['Rez-de-chaussée', '1er étage', '2e étage', '3e étage']);
     expect(plan.floors[1]!.name).toBe('Boutique');
+  });
+
+  test('a project without a team has its floor, empty', () => {
+    const plan = planBuilding(office([], PROJECTS), null);
+    expect(ids(plan)).toEqual(['', 'p1', 'p2', 'p3']);
+    expect(plan.floors[2]).toMatchObject({ id: 'p2', name: 'Atelier', offices: [], rooms: [], open: [], missions: [] });
+    expect(plan.floors[2]!.stats.total).toBe(0);
   });
 
   test('memory is kept as it is, new projects land on top, unknown and empty ids are forgotten', () => {
     const teams = [crew('c1', 'p1', ['Dev']), crew('c2', 'p2', ['Dev']), crew('c3', 'p3', ['Dev'])];
     expect(ids(planBuilding(office(teams, PROJECTS), ['p3', 'p1']))).toEqual(['', 'p3', 'p1', 'p2']);
     expect(planBuilding(office(teams, PROJECTS), ['p3', 'gone', '', 'p3', 'p1']).order).toEqual(['p3', 'p1', 'p2']);
-    expect(ids(planBuilding(office([teams[1]!], PROJECTS), ['p1', 'p2']))).toEqual(['', 'p2']);
+    expect(ids(planBuilding(office([teams[1]!], PROJECTS), ['p1', 'p2']))).toEqual(['', 'p1', 'p2', 'p3']);
+    // a project gone from projects.list loses its floor once it has no team
+    expect(ids(planBuilding(office([teams[1]!], [PROJECTS[1]!]), ['p1', 'p2']))).toEqual(['', 'p2']);
   });
 
   test('a project without a known name uses the team name, else a default', () => {
