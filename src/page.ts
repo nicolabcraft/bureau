@@ -39,6 +39,7 @@ export const PIXEL_FILES = [
   'people.js',
   'sky.js',
   'build.js',
+  'works.js',
   'dialogues.js',
   'talk.js',
   'dialog.js',
