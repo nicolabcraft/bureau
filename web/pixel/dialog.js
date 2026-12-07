@@ -20,7 +20,7 @@
 
 const dbxLabels = {
   delegate: 'Délégation', report: 'Rapport', blocked: 'Blocage', waiting: 'Attente', plan: 'Plan de mission',
-  arrive: 'Arrivée', depart: 'Départ', answered: 'Réponse', chat: 'Papotage',
+  arrive: 'Arrivée', depart: 'Départ', answered: 'Réponse', chat: 'Papotage', seance: 'Séance',
 };
 
 const dbxCss = `
@@ -157,7 +157,7 @@ function dbxRender(force) {
   const sig = spoken + ':' + (live ? conv.typed : -1) + ':' + conv.phase + ':' + (conv.cur ? conv.cur.who : -1);
   if (!force && sig === dbxSig) return;
   dbxSig = sig;
-  const label = (dbxLabels[conv.kind] || 'Discussion') + (dbxFloorName(conv) ? ', ' + dbxFloorName(conv) : '');
+  const label = (dbxLabels[talkKind(conv)] || 'Discussion') + (dbxFloorName(conv) ? ', ' + dbxFloorName(conv) : '');
   if (dbxEl.kind.textContent !== label) dbxEl.kind.textContent = label;
   dbxPortraits(conv);
   const log = dbxEl.log;

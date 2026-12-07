@@ -746,7 +746,8 @@ function drawBubbles(g, fl, cam, T)              // state bubbles (« ? » or ke
 function bubbleRects(fl) -> [[x, y, w, h, conv | null]]   // plan px of the bubbles drawn this frame on fl (reused array), so that drawFloorLabels leaves a bubble uncovered
 function bubbleAt(fl, px, py) -> Conversation | null   // plan px of floor fl
 function openDialogFor(conv)                     // click on a bubble or a pair: dialog.js
-const TALK_LOG = [];                             // { at, convId, kind, floorId, fromId, toId, who, name, idx, text }, one entry per spoken line, 300 at most; who = id of the thread that speaks, name = its name, idx = index of the line in the conversation
+const TALK_LOG = [];                             // { at, convId, kind, floorId, fromId, toId, who, name, idx, text }, one entry per spoken line, 300 at most; who = id of the thread that speaks, name = its name, idx = index of the line in the conversation; kind 'seance' for an exchange of the council room
+function talkKind(conv) -> kind                 // 'seance' when conv.council (council room), else conv.kind: kind of the TALK_LOG entries and label of the dialog box
 function onTalk(fn) -> unsubscribe               // fn({ type: 'start' | 'line' | 'end', conv, entry }): the capsules (L9) and the journal (L10) listen here
 function tickMarks(cam, T)                       // every frame of the floor view, after renderBuilding: sparks of typing over busy desks, fills OFF_VIEW (2.17)
 const OFF_VIEW = [];                             // { id, name, floor, dir: 'up' | 'down' | 'left' | 'right' }: waiting people the floor camera does not show, reused
@@ -843,9 +844,9 @@ function drawCapsules(g, T)
 function drawCrane(g, T)                         // crane of the section, over the floor being built
 
 // journal.js : fills #journal (2.10); lines come from TALK_LOG and onTalk
-function buildJournal()                          // tabs Tout, Travail, Papotage, Alertes
+function buildJournal()                          // tabs Tout, Travail, Papotage, Séance, Alertes
 function refreshJournal()
-//   Travail = delegate, report, plan, answered, arrive, depart; Papotage = chat; Alertes = blocked, waiting
+//   Travail = delegate, report, plan, answered, arrive, depart; Papotage = chat; Séance = seance; Alertes = blocked, waiting
 //   hover on a line: advHighlight([fromId, toId]); click: advFocus(id)
 
 // techplan.js : the « Plan technique » view, drawn on the canvas when NAV.plan is true
@@ -1038,7 +1039,7 @@ fl.doors.council, fl.doorT.council               // the door, opened by openDoor
 // people.js
 Person.inCouncil, cs, csFloor, seatFace          // a member walks in, closes the door, sits and types; done, it stands up and leaves like a finished agent
 // actions.js, dialogues.js, talk.js
-ACTIONS.council, kind 'council' (ACT_KINDS, pickLines, buildVars with sujet), tlkCouncilScan   // an exchange every 20 to 40 s from 2 members in the room
+ACTIONS.council, kind 'council' (ACT_KINDS, pickLines, buildVars with sujet), tlkCouncilScan   // an exchange every 20 to 40 s from 2 members in the room, logged as 'seance' (talkKind)
 ```
 
 - Un membre n'est ni dans une salle d'équipe, ni dans un bureau vitré, ni en open space. Appeler un council ne fait pas d'un fil un manager (`src/state.ts`).
@@ -1046,6 +1047,7 @@ ACTIONS.council, kind 'council' (ACT_KINDS, pickLines, buildVars with sujet), tl
 - Le plan reste statique : `flrSignature` ignore les councils, les membres viennent de `fl.spec.councils`.
 - Avec la salle, un étage à trois bureaux vitrés n'a plus la place dans `COLS_MAX` : son troisième bureau passe en open space. Avec un bureau vitré ou moins, l'horloge passe à x 232 pour laisser la plaque libre.
 - Vue avancée : les membres sont assis côte à côte dans une niche de la coupe.
+- Journal : les échanges de la salle ont leur onglet « Séance », entre Papotage et Alertes ; la boîte de dialogue les annonce « Séance ».
 - Démo : trois membres dans la Boutique vers 5 s, finis à 70, 76 et 82 s.
 
 ### 2.17 Signal net : `talk.js`, `facade.js`, `app.js`, `shell.html`
@@ -1101,6 +1103,18 @@ Budget (2.12) : images/s au moins 60, pire image au plus 34 ms, CPU/image au plu
 - Étage de nuit : un seul passage a dépassé (40 ms). Relancé seul, trois passages donnent une pire image de 26,7 ms, budget tenu. Le temps de calcul JavaScript reste à 2,5 ms au plus : l'écart vient d'hors de la boucle (composition du navigateur, ramasse-miettes), cause non trouvée.
 - 75 images/s est probablement le rafraîchissement de l'écran de mesure, pas un plafond de la vue.
 - Les personnages et les conversations de la démo continuent de changer pendant la mesure : elle n'est pas figée.
+
+Relevée de nouveau le 2026-12-07, en hiver (neige dehors, pulls et bonnets, sapin des cafétérias), avec la salle du conseil, les agents de nettoyage, les bulles d'attente avec durée et les pastilles de bord. Mêmes conditions.
+
+| Mesure | images/s | pire image (ms) | CPU/image (ms) | CPU max (ms) | Ko/image | budget |
+|---|---|---|---|---|---|---|
+| Étage, jour (3 étages à l'écran) | 75 | 13,5 | 0,66 | 2 | 8 | tenu |
+| Étage, nuit (3 étages à l'écran) | 75 | 13,5 | 0,62 | 2 | 9 | tenu |
+| Défilement d'un étage au suivant | 75 | 13,5 | 0,91 | 4,9 | 10 | tenu |
+| Vue avancée, capsules en cours | 75 | 13,5 | 0,84 | 3,6 | 4 | tenu |
+| Plan technique | 75 | 13,5 | 1,28 | 3,7 | 7 | tenu |
+
+- Budget tenu partout, la nuit comprise. Le CPU max du défilement (4,9 ms) est un pic isolé : la moyenne reste sous 1 ms par image.
 
 ### 3.3 Démo
 

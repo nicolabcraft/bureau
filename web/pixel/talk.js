@@ -6,7 +6,7 @@
  * Lot L5, contract in 2.6.
  * Shares one scope with the other web/pixel files: the public names are the ones of the 2.6 block
  * (Conversation shape, CONVERSATIONS, syncTalk, tickTalk, drawBubbles, bubbleRects, bubbleAt, openDialogFor,
- * TALK_LOG, onTalk, tickMarks, OFF_VIEW), every other top-level name wears `tlk`. Declares only, nothing runs at load.
+ * TALK_LOG, onTalk, tickMarks, OFF_VIEW, talkKind), every other top-level name wears `tlk`. Declares only, nothing runs at load.
  *
  * Choices recorded here (all additive to 2.6):
  *  - Who stands where. delegate: the delegator walks to the desk of the receiver (parts = [delegator, receiver]).
@@ -22,8 +22,9 @@
  *    (person gone, newcomer already inside) is dropped. 8 events wait at most, 4 conversations play at most; chatter
  *    gives way to an event.
  *  - Rhythm: text written at 30 letters per second (at once under REDUCED), then kept 1.4 s plus 30 ms per letter.
- *  - Conversation (additive fields): `spoken` (lines begun), `solo`, `started`. TALK_LOG entries: who = thread id of
- *    the speaker, plus `name` (its title) and `idx` (index in parts). onTalk returns a function that unsubscribes.
+ *  - Conversation (additive fields): `spoken` (lines begun), `solo`, `started`, `council`. TALK_LOG entries: who = thread id of
+ *    the speaker, plus `name` (its title) and `idx` (index in parts); kind 'seance' for the council room (talkKind).
+ *    onTalk returns a function that unsubscribes.
  *  - bubbleRects(fl) entries are [x, y, w, h, conv | null] in plan px, the tail included; hit test and labels read them.
  *  - Speech bubbles are placed in plan px: above the head, shifted aside, stacked, then below the feet; inside the
  *    plate, inside the part of the view that Camera.insets leave free (the dialog box), clear of the headers of the
@@ -353,6 +354,11 @@ function tlkHoldFor(text) {
   return tlkHoldBase + tlkHoldPerChar * text.length;
 }
 
+/** Kind of a TALK_LOG entry and of the dialog box label: an exchange of the council room is 'seance', the rest keep their kind. */
+function talkKind(conv) {
+  return conv.council ? 'seance' : conv.kind;
+}
+
 function tlkStart(rec) {
   const lines = tlkLines(rec);
   if (!lines || !lines.length) return false;
@@ -361,7 +367,7 @@ function tlkStart(rec) {
     for (let i = CONVERSATIONS.length - 1; i >= 0; i--) if (CONVERSATIONS[i].solo && CONVERSATIONS[i].parts[0] === rec.parts[0]) tlkEnd(CONVERSATIONS[i], true);
   }
   const conv = {
-    id: 'cv' + (++tlkSeq), kind: rec.kind,
+    id: 'cv' + (++tlkSeq), kind: rec.kind, council: !!rec.council,
     floor: rec.fl, parts: rec.parts.slice(), lines: lines.map((l) => ({ who: tlkWho[l.who], text: l.text })), line: 0,
     phase: 'gather', typed: 0, cur: null, event: rec.event || null,
     spoken: 0, solo, started: false, stage: rec.stage, keep: rec.keep || [], ready: [], assigned: [],
@@ -497,7 +503,7 @@ function tlkBeginLine(conv) {
   if (!conv.buf || conv.buf.c.width !== cur.w || conv.buf.c.height !== cur.h) conv.buf = makeBuffer(cur.w, cur.h);
   const speaker = conv.parts[ln.who];
   const entry = {
-    at: Date.now(), convId: conv.id, kind: conv.kind, floorId: conv.floor ? conv.floor.id : null,
+    at: Date.now(), convId: conv.id, kind: talkKind(conv), floorId: conv.floor ? conv.floor.id : null,
     fromId: conv.parts[0].id, toId: conv.parts[1] ? conv.parts[1].id : null,
     who: speaker.id, name: tlkTitle(speaker), idx: ln.who, text: ln.text,
   };
@@ -631,8 +637,8 @@ const tlkSeated = [];                   // reused: the members at their place in
 
 /**
  * Two members of a council sitting in the council room of a floor talk now and then: an exchange of two bubbles (kind 'chat', council
- * lines of dialogues.js), the first one 8 to 16 s after the second member has taken its seat, then every 20 to 40 s. They stay seated and
- * facing their seat. Runs twice a second with the chatter scan.
+ * lines of dialogues.js, logged as 'seance' by talkKind), the first one 8 to 16 s after the second member has taken its seat, then
+ * every 20 to 40 s. They stay seated and facing their seat. Runs twice a second with the chatter scan.
  */
 function tlkCouncilScan() {
   if (CONVERSATIONS.length >= tlkMaxConv - 1) return;
