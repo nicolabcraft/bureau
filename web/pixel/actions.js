@@ -337,6 +337,7 @@ function* actDeliver(p) {
   yield* personWalkTo(p, v.x, v.y);
   personFaceTo(p, boss);
   p.pose = 'stand';
+  if (typeof soundAt === 'function') soundAt('paper', p.floor, p.x, { gain: 0.8 });
   yield* actWait(2.5);
   p.prop = null;
 }

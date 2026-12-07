@@ -14,6 +14,8 @@
    - A building change (a floor added or demolished) moves every floorTop. syncFloors and floorGone only re-seat LIFT.y when the cab is idle with no owner;
      the trips in progress are people.js business: it re-reads floorTop and liftStopY from FLOORS at each step (agreed with L4), so a rider or the cab
      in motion is re-seated there, and floor.js leaves p.wy and LIFT.y alone while LIFT.owner is set or LIFT.moving is true.
+   - Desks put up or taken down by workers (works.js): `desk.work` says which parts of a desk show (flrDrawDesk's `part`), `fl.works` holds the sites and
+     `fl.hold` keeps the old plan, and the width of the building, while a desk is taken down (flrHolds). Nothing of it is baked.
    - Persons in the towers and the waiting ones under the veil are drawn with pplDraw(g, p, x, y, T) (people.js); the filter is the boolean pplWaitFilter. */
 
 const FLOORS = [];                               // Floor[], index 0 = ground floor
@@ -379,6 +381,9 @@ function flrLedge(g, x, y, w, label) {
   if (label && textWidth(label) <= w - 2) { rect(g, x + 1, y + 8, w - 2, 13, 'ink'); drawText(g, label, x + 1 + ((w - 2 - textWidth(label)) >> 1), y + 8, 'lampHi'); }
 }
 
+/** World y of the top of the towers (the roof of the top floor); they end at SKY_H + n * BLOCK, on the street. */
+function flrTowerTop(n) { return n ? floorTop(n - 1, n) : SKY_H; }
+
 function flrTowers() {
   const n = FLOORS.length;
   const w = n ? FLOORS[0].plan.width : COLS_MIN * 8;
@@ -386,7 +391,12 @@ function flrTowers() {
   const H = buildingSize(n, 0).h;
   const left = makeBuffer(STAIRS_W, H), right = makeBuffer(LIFT_W, H);
   const lg = left.g, rg = right.g;
-  rect(lg, 0, 0, STAIRS_W, H, 'ink'); rect(rg, 0, 0, LIFT_W, H, 'ink');
+  // the towers stand from the street to the roof of the top floor, with a parapet; the sky and the street show around them
+  const tTop = flrTowerTop(n), tH = n * BLOCK;
+  rect(lg, 0, tTop, STAIRS_W, tH, 'ink'); rect(rg, 0, tTop, LIFT_W, tH, 'ink');
+  if (n) for (const [tg, tw] of [[lg, STAIRS_W], [rg, LIFT_W]]) {
+    rect(tg, 0, tTop - 4, tw, 4, 'ink'); rect(tg, 1, tTop - 3, tw - 2, 2, 'steel'); rect(tg, 1, tTop - 3, tw - 2, 1, 'steelL');
+  }
   for (let i = 0; i < n; i++) {
     const y0 = floorTop(i, n), lbl = i ? String(i) : 'R';
     rect(lg, 0, y0, 8, BLOCK, 'ink'); rect(lg, 1, y0, 7, BLOCK, 'steelD'); rect(lg, 5, y0, 2, BLOCK, 'steel');
@@ -431,8 +441,9 @@ function flrWy(v) { return Math.round(v - flrCamY); }
 function flrDrawTowers(g, cam, T) {
   const n = FLOORS.length;
   if (!n) return;
-  const tw = flrTowers(), H = buildingSize(n, 0).h, plateW = FLOORS[0].plan.width, rx = STAIRS_W + plateW;
-  const sy0 = Math.max(0, cam.y), sy1 = Math.min(H, cam.y + cam.bh);
+  const tw = flrTowers(), plateW = FLOORS[0].plan.width, rx = STAIRS_W + plateW;
+  const tTop = flrTowerTop(n) - 4, tBot = flrTowerTop(n) + n * BLOCK;   // parapet to street, nothing above or below
+  const sy0 = Math.max(tTop, cam.y), sy1 = Math.min(tBot, cam.y + cam.bh);
   if (sy1 <= sy0) return;
   g.drawImage(tw.L, 0, sy0, STAIRS_W, sy1 - sy0, -cam.x, sy0 - cam.y, STAIRS_W, sy1 - sy0);
   g.drawImage(tw.R, 0, sy0, LIFT_W, sy1 - sy0, rx - cam.x, sy0 - cam.y, LIFT_W, sy1 - sy0);
@@ -475,18 +486,26 @@ function flrChair(g, px, y) {
 }
 
 /** Desk seen from the front: the monitor shows its BACK to the viewer, the screen light falls on the face of the person behind it. */
-function flrDrawDesk(g, fl, d, T) {
+function flrDrawDesk(g, fl, d, T, part) {
+  // part (works.js, a desk being put up or taken down): bit 1 the shadow and the legs, bit 2 the top and the front panel, bit 4 what stands on it.
+  if (part === undefined) part = 7;
   const x = d.x, y = d.y, w = d.w;
   const occ = d.ownerId ? personById(d.ownerId) : null;
   const on = !!(occ && occ.seated && occ.present && occ.visible);
   const st = on && occ.info ? occ.info.state : null;
-  rect(g, x + 3, y + 12, w, 2, 'ink');                                                              // shadow on the floor
-  rect(g, x, y, w, 8, 'wood'); rect(g, x, y, w, 1, 'woodL'); rect(g, x, y + 1, w, 1, 'parqA'); rect(g, x + w - 1, y, 1, 8, 'woodD');
-  const gr = d.grain;   // wood grain: five strokes (x, y, width) worked out once in flrBuildPieces
-  for (let k = 0; k < 15; k += 3) rect(g, x + gr[k], y + gr[k + 1], gr[k + 2], 1, 'woodL');
-  rect(g, x, y + 8, w, 4, 'woodD'); rect(g, x, y + 8, w, 1, 'wood'); rect(g, x + 1, y + 11, w - 2, 1, 'ink');                  // front panel
-  rect(g, x + 3, y + 9, 14, 3, 'wood'); rect(g, x + 3, y + 9, 14, 1, 'woodL'); rect(g, x + 9, y + 10, 3, 1, 'lamp');
-  rect(g, x + w - 17, y + 9, 14, 3, 'wood'); rect(g, x + w - 17, y + 9, 14, 1, 'woodL'); rect(g, x + w - 11, y + 10, 3, 1, 'lamp');
+  if (part & 1) rect(g, x + 3, y + 12, w, 2, 'ink');                                                // shadow on the floor
+  if (part & 2) {
+    rect(g, x, y, w, 8, 'wood'); rect(g, x, y, w, 1, 'woodL'); rect(g, x, y + 1, w, 1, 'parqA'); rect(g, x + w - 1, y, 1, 8, 'woodD');
+    const gr = d.grain;   // wood grain: five strokes (x, y, width) worked out once in flrBuildPieces
+    for (let k = 0; k < 15; k += 3) rect(g, x + gr[k], y + gr[k + 1], gr[k + 2], 1, 'woodL');
+    rect(g, x, y + 8, w, 4, 'woodD'); rect(g, x, y + 8, w, 1, 'wood'); rect(g, x + 1, y + 11, w - 2, 1, 'ink');                  // front panel
+    rect(g, x + 3, y + 9, 14, 3, 'wood'); rect(g, x + 3, y + 9, 14, 1, 'woodL'); rect(g, x + 9, y + 10, 3, 1, 'lamp');
+    rect(g, x + w - 17, y + 9, 14, 3, 'wood'); rect(g, x + w - 17, y + 9, 14, 1, 'woodL'); rect(g, x + w - 11, y + 10, 3, 1, 'lamp');
+  } else if (part & 1) {   // bare frame: two legs and a rail
+    rect(g, x + 2, y + 5, 3, 8, 'ink'); rect(g, x + 3, y + 5, 1, 7, 'woodL'); rect(g, x + w - 5, y + 5, 3, 8, 'ink'); rect(g, x + w - 4, y + 5, 1, 7, 'woodL');
+    rect(g, x + 5, y + 7, w - 10, 2, 'woodD'); rect(g, x + 5, y + 7, w - 10, 1, 'wood');
+  }
+  if (!(part & 4)) return;
   const cx = x + w / 2;
   let sc = null;
   if (on) { if (st === 'running') sc = 'screen'; else if (st === 'waiting') sc = ((T * 2) | 0) % 2 ? 'lampHi' : 'lamp'; else if (st === 'error') sc = 'red'; }
@@ -528,8 +547,23 @@ function flrBuildPieces(fl) {
     d.lamp = d.where.indexOf('office:') === 0 || d.id.endsWith('#0') || hash('lamp' + d.id) % 2 === 0;
     d.grain = new Int16Array(15);   // wood grain of the top: x, y, width of five strokes (the draw loop makes no string)
     for (let k = 0; k < 5; k++) { const hh = hash('gr' + d.x + d.y + k); d.grain[k * 3] = 2 + (hh % (d.w - 12)); d.grain[k * 3 + 1] = 2 + ((hh >>> 8) % 5); d.grain[k * 3 + 2] = 6 + (hh % 5); }
-    flrPiece(list, d.y + 12, d.x, d.y - 6, d.w, 42, (g, T) => flrDrawDesk(g, fl, d, T));
-    flrPiece(list, d.y + 2, d.x + 12, d.y - 15, 16, 16, (g) => flrChair(g, Math.round(d.x + d.w / 2), d.y));
+    // d.work is set by works.js while workers put the desk up or take it down: it says which parts show (and a fade for a site without workers).
+    flrPiece(list, d.y + 12, d.x, d.y - 6, d.w, 42, (g, T) => {
+      const k = d.work;
+      if (!k) { flrDrawDesk(g, fl, d, T); return; }
+      if (k.part === 0) return;
+      if (k.alpha < 1) g.globalAlpha = k.alpha > 0 ? k.alpha : 0;
+      flrDrawDesk(g, fl, d, T, k.part);
+      if (k.alpha < 1) g.globalAlpha = 1;
+    });
+    flrPiece(list, d.y + 2, d.x + 12, d.y - 15, 16, 16, (g) => {
+      const k = d.work;
+      if (!k) { flrChair(g, Math.round(d.x + d.w / 2), d.y); return; }
+      if (!k.chair) return;
+      if (k.alpha < 1) g.globalAlpha = k.alpha > 0 ? k.alpha : 0;
+      flrChair(g, Math.round(d.x + d.w / 2), d.y);
+      if (k.alpha < 1) g.globalAlpha = 1;
+    });
   }
   for (const f of flrFurn(plan, 'plant')) {
     const x = f.x * 8, y = f.y * 8;
@@ -633,10 +667,29 @@ function flrMake(spec) {
     index: 0, id: spec.id, name: spec.name, title: spec.title, spec, plan: null, ver: 0, y: 0, dy: 0, dyT: 1, p: 1, build: null, tier: 2,
     doors: { entry: 0, glass: 0 }, doorT: { entry: 0, glass: 0 }, stats: spec.stats, missions: spec.missions, lampsOn: false,
     agents: new Map(), fx: { micro: 0, coffee: 0, print: 0, board: 0 }, ghost: false, emptyT: 0, hasAbove: false, sig: '', pieces: null, piecesVer: -1,
+    works: null, hold: false,
   };
 }
 
 function flrSignature(spec) { return JSON.stringify([spec.offices, spec.rooms, spec.open]); }
+
+/**
+ * Taking desks down keeps the floor as it is until the workers are done (works.js worksStrip): its plan, and with it the width of the
+ * whole building, stay. Returns the width to lay the floors out at: the one the held floors have, or more when the building has to grow.
+ */
+function flrHolds(floors, cols, animate) {
+  let width = cols;
+  for (const fl of floors) {
+    if (fl.hold && (!fl.plan || fl.plan.cols < cols)) { fl.hold = false; worksClear(fl); }   // the building has to grow: no time for the workers
+  }
+  for (const fl of floors) {
+    if (!fl.plan || typeof worksStrip !== 'function') continue;
+    if (fl.hold) { width = Math.max(width, fl.plan.cols); continue; }
+    if (!animate || fl.ghost || fl.build || fl.p < 1 || cols > fl.plan.cols || flrSignature(fl.spec) === fl.sig) continue;
+    if (worksStrip(fl, fl.plan, layoutFloor(fl.spec, fl.plan.cols))) { fl.hold = true; width = Math.max(width, fl.plan.cols); }
+  }
+  return width;
+}
 
 function syncFloors(office, animate) {
   const old = FLOORS.slice();
@@ -660,7 +713,7 @@ function syncFloors(office, animate) {
     if (!fl) { fl = flrMake(r.spec); added.push(fl); }
     return fl;
   });
-  const cols = buildingCols(result.map((r) => r.spec));
+  let cols = buildingCols(result.map((r) => r.spec));
   result.forEach((r, i) => {
     const fl = floors[i];
     fl.index = i;
@@ -678,6 +731,7 @@ function syncFloors(office, animate) {
     const fl = floors.find((f) => f.id === pid && !f.ghost);
     if (fl) for (const a of t.agents) fl.agents.set(a.id, a);
   }
+  cols = flrHolds(floors, cols, animate);
   FLOORS.length = 0;
   for (const fl of floors) FLOORS.push(fl);
   const n = FLOORS.length;
@@ -685,10 +739,13 @@ function syncFloors(office, animate) {
     fl.y = floorTop(i, n);
     const above = i < n - 1;
     if (fl.hasAbove !== above) { fl.hasAbove = above; if (fl.plan) fl.ver++; }
+    if (fl.hold) return;   // desks are being taken down: the plan stays as it is
     const sig = flrSignature(fl.spec);
     if (!fl.plan || fl.plan.cols !== cols || sig !== fl.sig) {
+      const prev = fl.plan;
       fl.plan = layoutFloor(fl.spec, cols); fl.sig = sig; fl.ver++;
       if (!added.includes(fl)) changed.push(fl);
+      if (prev && animate && !fl.build && !fl.ghost && fl.p >= 1 && typeof worksBuild === 'function') worksBuild(fl, prev, fl.plan);   // new desks are put up by workers
     }
   });
   for (const fl of added) {
@@ -757,6 +814,7 @@ function tickFloors(dt) {
     }
     if (fl.ghost && !fl.build) { fl.emptyT += dt; if (fl.emptyT >= flrIdleSeconds) startBuild(fl, -1); }
   }
+  if (typeof worksTick === 'function') worksTick(dt);
 }
 
 function setFloorTiers(cam) {
@@ -802,6 +860,7 @@ function flrDrawFloor(g, fl, cam, T, kind, plateSeen) {
     list.length = 0;
     for (const o of floorDrawables(fl)) list.push(o);
     for (const o of peopleDrawables(fl)) list.push(o);
+    if (fl.works && fl.works.length) for (const o of worksDrawables(fl)) list.push(o);   // workers and cartons (works.js): not people
     flrSortPieces(list);
     for (const o of list) o.draw(g, T);
     drawParticles(g, fl.index, T);
@@ -1041,7 +1100,7 @@ function flrY(py) { return flrCtx.oy + Math.round(py * flrCtx.z); }
 /** flrFit for a width given in logical px, at the zoom and text factor of the frame. */
 function flrFitZ(text, logical) { return flrFit(text, Math.floor((logical * flrCtx.z) / flrCtx.tf)); }
 function flrServiceOf(fl, rm) {
-  const rooms = fl.spec.rooms;
+  const rooms = (fl.plan.spec || fl.spec).rooms;   // the plan's own spec: a plan kept while its desks are taken down is older than fl.spec
   for (let i = 0; i < rooms.length; i++) if (rooms[i].key === rm.key && rooms[i].service) return rooms[i].service;
   return rm.title;
 }
@@ -1082,7 +1141,7 @@ function drawFloorLabels(tg, fl, cam, T) {
   // names under the desks, in the colour of the state (dimmed while the person is away), in a column of 64 px
   const maxW = Math.floor((64 * z) / tf) - 4;   // the plate adds two pixels on each side
   for (const d of plan.desks) {
-    if (!d.ownerId || d.where.indexOf('office:') === 0) continue;   // the panel of the chef carries its name
+    if (!d.ownerId || d.work || d.where.indexOf('office:') === 0) continue;   // the panel of the chef carries its name; no name on a desk still in works
     const a = fl.agents.get(d.ownerId), p = personById(d.ownerId), seated = !!(p && p.seated && p.present);
     if (!a) continue;
     const colour = flrStateColour(a, seated), cx = flrX(d.x + d.w / 2);

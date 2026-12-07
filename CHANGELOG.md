@@ -2,6 +2,17 @@
 
 Chaque version publiée sur GitHub reprend sa section de ce fichier, suivie du tuto d'installation complet.
 
+## Prochaine version
+
+- Suivre un agent : bouton « Suivre » de la fiche ou double clic sur lui. La caméra zoome et reste sur lui, d'étage en étage ; « Arrêter de suivre » en haut.
+- Sons de la scène : ascenseur, papiers, bulles, attente, fin, erreur, outils des ouvriers, et les pas et le clavier de l'agent suivi. Activés par défaut, le bouton « Son activé » du bandeau les coupe.
+- Déplacer quelqu'un : un glisser depuis un agent le porte, il part vers l'étage où tu le lâches et s'y installe. C'est visuel seulement, rien ne change dans Boite ; « Remettre à sa place » dans sa fiche.
+- Des ouvriers en casque montent les nouveaux postes et démontent ceux qui partent.
+- Les agents finis quittent leur poste 2 minutes après leur dernière activité ; un clic sur « finis » en haut les liste.
+- Quand l'ascenseur est pris, les agents prennent l'escalier : plus de file d'attente devant la cabine.
+- L'escalier et l'ascenseur s'arrêtent au toit et à la rue.
+- La fiche n'affiche plus « (deviné) ».
+
 ## 0.2.1
 
 - Tous tes projets Boite ont leur étage dans l'immeuble, même sans conversation en cours (avant : seulement les projets actifs depuis moins d'un jour).

@@ -3,7 +3,7 @@
  * registry in, a state out, no clock and no I/O, so tests feed it plain data.
  */
 import type { ProjectRow, ThreadRow } from './core-types';
-import type { AgentState, ArchiveNote, OfficeAgent, OfficeEvent, OfficeState, Mission, ProjectInfo, Report, Role, Team } from './model';
+import type { AgentState, ArchiveNote, FinishedAgent, OfficeAgent, OfficeEvent, OfficeState, Mission, ProjectInfo, Report, Role, Team } from './model';
 import type { Registry } from './registry';
 
 export interface StateInput {
@@ -29,6 +29,10 @@ export const MAX_TEAMS = 30;
  * up to this long after the report still belongs to it. Later changes mean the manager worked again.
  */
 export const REPORT_GRACE_MS = 2 * 60 * 1000;
+/** A finished agent stays in the office this long after it finished, then it leaves and is listed in `OfficeState.finished`. */
+export const FINISHED_STAY_MS = 2 * 60 * 1000;
+/** `OfficeState.finished` holds this many agents at most, most recent first. */
+export const MAX_FINISHED = 200;
 
 /**
  * Has an attached manager handed its work back? With a report on file, only while the thread has not
@@ -66,6 +70,10 @@ export function agentState(thread: ThreadRow, reportedBack = false): { state: Ag
       return { state: thread.parentThreadId || reportedBack ? 'done' : 'idle', waitingFor: null };
   }
 }
+
+/** When an agent finished: the time of its report when it filed one, else the thread's last change. */
+/** When an agent finished: the later of its report and its last thread change (an agent that worked again after a report is not gone at once). */
+const finishedAtOf = (agent: OfficeAgent): number => Math.max(agent.report?.at ?? 0, agent.updatedAt);
 
 const byCreation = (a: ThreadRow, b: ThreadRow) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1);
 
@@ -236,6 +244,40 @@ export function buildState(input: StateInput): OfficeState {
     (team.mission !== null && team.mission.status !== 'done') ||
     input.now - team.lastActivity < ACTIVE_WINDOW_MS;
   if (input.live === true) teams.splice(0, teams.length, ...teams.filter(isLive).slice(0, MAX_TEAMS));
+  // The view lets the finished leave once their stay is over. A root never leaves, and an agent stays while
+  // anyone below it stays (finished recently or still working), so the tree keeps its shape.
+  const finished: FinishedAgent[] = [];
+  if (input.live === true) {
+    for (const team of teams) {
+      const keptParents = new Set<string>();
+      const staying = new Set<string>();
+      // Breadth-first order puts a child after its parent: walking backwards sees every child first.
+      for (let i = team.agents.length - 1; i >= 0; i--) {
+        const agent = team.agents[i]!;
+        const left =
+          agent.parentId !== null && agent.state === 'done' && input.now - finishedAtOf(agent) > FINISHED_STAY_MS && !keptParents.has(agent.id);
+        if (left) {
+          finished.push({
+            id: agent.id,
+            title: agent.title,
+            projectId: team.projectId,
+            projectName: team.projectName,
+            role: agent.role,
+            model: agent.model,
+            provider: agent.provider,
+            finishedAt: finishedAtOf(agent),
+            report: agent.report,
+          });
+          continue;
+        }
+        staying.add(agent.id);
+        if (agent.parentId !== null) keptParents.add(agent.parentId);
+      }
+      if (staying.size < team.agents.length) team.agents = team.agents.filter((agent) => staying.has(agent.id));
+    }
+    finished.sort((a, b) => b.finishedAt - a.finishedAt || (a.id < b.id ? -1 : 1));
+    finished.length = Math.min(finished.length, MAX_FINISHED);
+  }
   const waitingCount = teams.reduce((sum, team) => sum + team.agents.filter((agent) => agent.state === 'waiting').length, 0);
-  return { teams, projects, waitingCount, core: input.core, generatedAt: input.now, archives: input.archives ?? [], events: input.events ?? [] };
+  return { teams, projects, finished, waitingCount, core: input.core, generatedAt: input.now, archives: input.archives ?? [], events: input.events ?? [] };
 }

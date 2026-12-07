@@ -385,7 +385,7 @@ async function bureauMission(args: string[], ctx: CommandContext): Promise<numbe
   const depthOf = new Map<string, number>();
   for (const agent of team.agents) depthOf.set(agent.id, agent.parentId === null ? 0 : (depthOf.get(agent.parentId) ?? 0) + 1);
   for (const agent of team.agents) {
-    const label = `${agent.role}${agent.service ? ` ${agent.service}` : ''}${agent.roleSource === 'guessed' ? ' (deviné)' : ''}`;
+    const label = `${agent.role}${agent.service ? ` ${agent.service}` : ''}`;
     const waiting = agent.waitingFor ? ` (${agent.waitingFor === 'question' ? 'question' : 'permission'})` : '';
     ctx.io.out(
       `${'  '.repeat(depthOf.get(agent.id) ?? 0)}${label} | ${agent.title} | ${STATE_TEXT[agent.state]}${waiting} | modèle : ${agent.model ?? 'inconnu'} | id : ${agent.id}`

@@ -28,6 +28,9 @@ svg{display:block;flex:none}
 .compteur span{display:inline-flex;align-items:center;gap:6px}
 .compteur i{width:8px;height:8px;display:block}
 .compteur b{color:var(--texte);font-weight:600;font-variant-numeric:tabular-nums}
+.compteur .finis{display:inline-flex;align-items:center;gap:6px;padding:2px 6px;margin:-2px -6px;border:1px solid transparent;border-radius:4px;background:transparent;font-size:inherit;color:inherit;white-space:inherit}
+.compteur .finis:hover{background:var(--panneau2);border-color:var(--ligne2)}
+.compteur .finis[aria-pressed=true]{background:var(--panneau2);border-color:var(--ligne2)}
 .horloge{flex:none;display:flex;align-items:baseline;gap:8px;padding:2px 10px;border-left:1px solid var(--ligne2)}
 .horloge b{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.02em;line-height:1.1}
 .horloge span{color:var(--doux);font-size:12.5px;min-width:52px}
@@ -67,6 +70,10 @@ svg{display:block;flex:none}
 .mini button[aria-pressed=true]{background:var(--ligne);color:var(--texte)}
 .mini output{min-width:34px;text-align:center;color:var(--doux);font-variant-numeric:tabular-nums}
 #zoom{left:10px;bottom:calc(10px + var(--dh,0px) + var(--jh,0px))}
+.suivi{left:50%;top:10px;transform:translateX(-50%);gap:8px;padding:3px 3px 3px 12px;max-width:calc(100% - 20px)}
+.suivi span{color:var(--doux);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.suivi b{color:var(--texte);font-weight:650}
+.suivi button{color:var(--texte)}
 #pan{left:calc((100% - var(--jr,0px)) / 2);bottom:calc(10px + var(--dh,0px) + var(--jh,0px) + var(--sh,0px));transform:translateX(-50%)}
 #dialog{position:absolute;left:0;right:0;bottom:0;z-index:6}
 #journal{position:absolute;right:0;top:0;bottom:0;z-index:5;width:min(340px,100%);overflow:auto;background:var(--panneau);border-left:1px solid var(--ligne)}
@@ -131,6 +138,7 @@ dd small{display:block;color:var(--doux);font-size:12.5px}
 .entete-liste{display:flex;justify-content:space-between;align-items:center}
 .liste-attente{display:grid;gap:8px;margin-top:10px}
 .liste-attente > p{color:var(--doux)}
+.liste-finis .ligne-liste{border-left-color:#59627A}
 .ligne-liste{display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;white-space:normal;gap:2px;text-align:left;width:100%;padding:10px 12px;border:1px solid var(--ligne2);border-left:3px solid var(--lampe);border-radius:4px;background:var(--panneau2)}
 .ligne-liste:hover{background:#314058}
 .ligne-liste small{color:var(--doux);font-size:12.5px}
@@ -207,6 +215,7 @@ dd small{display:block;color:var(--doux);font-size:12.5px}
     <button class="btn" id="bPlan" type="button" aria-pressed="false" hidden>Plan de mission</button>
     <button class="btn" id="bVueAvancee" type="button" aria-pressed="false" hidden>Vue avancée</button>
     <button class="btn" id="bPlanTech" type="button" aria-pressed="false" hidden>Plan technique</button>
+    <button class="btn" id="bSon" type="button" aria-pressed="true" hidden>Son activé</button>
     <button class="btn" id="bDemo" type="button" aria-pressed="false" aria-expanded="false" aria-controls="pied" hidden>Démo</button>
   </div>
 </header>
@@ -217,6 +226,7 @@ dd small{display:block;color:var(--doux);font-size:12.5px}
     <canvas id="scene" tabindex="0" aria-label="L’immeuble, étage par étage. Molette ou glisser pour monter et descendre, flèches haut et bas pour changer d’étage, clic sur un personnage pour sa fiche."></canvas>
     <canvas id="texte" aria-hidden="true"></canvas>
     <div class="puce" id="puce" hidden><b></b><small></small></div>
+    <div class="mini suivi" id="suivi" role="status" hidden><span>Tu suis <b></b></span><button id="bSuivi" type="button">Arrêter de suivre</button></div>
     <div class="mini" id="zoom" role="group" aria-label="Zoom">
       <button id="zOut" type="button" aria-label="Dézoomer">-</button><output id="zVal" aria-live="off">×2</output><button id="zIn" type="button" aria-label="Zoomer">+</button>
     </div>
@@ -237,6 +247,14 @@ dd small{display:block;color:var(--doux);font-size:12.5px}
           <button class="btn icone" type="button" data-fermer aria-label="Fermer la liste"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         </div>
         <div class="liste-attente" id="listeAttente"></div>
+      </section>
+
+      <section id="pFinis" hidden aria-labelledby="finisTitre">
+        <div class="entete-liste">
+          <h2 id="finisTitre" tabindex="-1">Finis</h2>
+          <button class="btn icone" type="button" data-fermer aria-label="Fermer la liste"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+        </div>
+        <div class="liste-attente liste-finis" id="listeFinis"></div>
       </section>
 
       <section id="pDetail" hidden aria-labelledby="dNom">
@@ -260,6 +278,8 @@ dd small{display:block;color:var(--doux);font-size:12.5px}
         </dl>
         <div class="boutons">
           <button class="btn" id="bConv" type="button">Ouvrir la conversation</button>
+          <button class="btn" id="bSuivre" type="button" aria-pressed="false">Suivre</button>
+          <button class="btn" id="bPlace" type="button" hidden>Remettre à sa place</button>
           <button class="btn plein" id="bRep" type="button" hidden>Répondre</button>
           <button class="btn danger" id="bStop" type="button" hidden>Arrêter</button>
         </div>

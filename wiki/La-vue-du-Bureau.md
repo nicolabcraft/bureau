@@ -90,6 +90,7 @@ Le bouton « Plan technique », visible dans la vue avancée, dessine l'arbre de
 ## En-tête et messages
 
 - « Qui m'attend » et le bouton « Plan de mission » sont dans l'en-tête, avec leur compteur.
+- Un agent fini quitte l'immeuble 2 minutes après avoir fini. Le compteur « finis » de l'en-tête est un bouton : il ouvre la liste « Finis » (titre, projet, « fini il y a 5 min »), et un clic sur une ligne ouvre sa conversation dans Boite.
 - Les messages courts (validation, erreur, archivage) apparaissent en haut de la scène, puis disparaissent.
 
 ## Bandeau de connexion

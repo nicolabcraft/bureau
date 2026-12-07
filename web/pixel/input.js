@@ -15,6 +15,8 @@
  *  - A tap or click on a person calls Pixel.onAgentClick (app.js opens the card, which calls Pixel.select back);
  *    without app.js it selects directly. A click on a bubble opens the dialog box (openDialogFor, talk.js); a click on
  *    an empty spot of a floor centres that floor.
+ *  - A drag that starts on a person of a floor carries them instead of panning (moves.js: moveStart, moveDrag,
+ *    moveDrop); a second finger or pointercancel cancels the carry, Escape too.
  *  - Keys act on the document, never while a field, the card, the dialog box or the journal has the focus (they scroll
  *    themselves); Escape goes to navBack except in a field. inpTick(), every frame, re-reads what is under a resting
  *    mouse so the tip follows someone who walks away.
@@ -23,7 +25,7 @@
 const inpPick = { kind: null, id: null };
 const inpPointers = new Map();     // pointer id -> { x, y } in canvas CSS px
 let inpCanvas = null;
-let inpDrag = null;                // { id, sx, sy, lx, ly, moved }
+let inpDrag = null;                // { id, sx, sy, lx, ly, moved, carry: person id or null, carrying }
 let inpPinch = null;               // { d0 }
 let inpWheelAcc = 0;
 let inpHover = { x: 0, y: 0, on: false };
@@ -80,14 +82,20 @@ function inpSelect(id) {
   else if (px) px.select(id);
 }
 
+let inpLastTap = { id: null, t: 0 };   // the last person tapped, for a double tap (follow)
+
 function inpClick(sx, sy) {
   const r = pickScene(sx, sy);
   if (r.kind === 'bubble') {
     const conv = CONVERSATIONS.find((c) => c.id === r.id);
     if (conv) openDialogFor(conv);
   } else if (r.kind === 'person') {
-    inpSelect(r.id);
+    const now = performance.now(), again = inpLastTap.id === r.id && now - inpLastTap.t < 400;
+    inpLastTap = { id: r.id, t: now };
+    if (again) navFollow(r.id);   // a double click or a double tap: the camera follows that person
+    else inpSelect(r.id);
   } else if (r.kind === 'floor' && NAV.mode === 'floor') {
+    navUnfollow();
     navGoto(r.id);
   }
 }
@@ -102,12 +110,14 @@ function inpDown(e) {
   hideTip();
   inpHover.on = false;
   if (inpPointers.size === 1) {
-    inpDrag = { id: e.pointerId, sx: p.x, sy: p.y, lx: p.x, ly: p.y, moved: false };
+    const r = NAV.mode === 'floor' ? pickScene(p.x, p.y) : null;
+    const carry = r && r.kind === 'person' && moveCanCarry(r.id) ? r.id : null;
+    inpDrag = { id: e.pointerId, sx: p.x, sy: p.y, lx: p.x, ly: p.y, moved: false, carry, carrying: false };
     inpPinch = null;
   } else if (inpPointers.size === 2) {
     const [a, b] = Array.from(inpPointers.values());
     inpPinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
-    if (inpDrag) inpDrag.moved = true;
+    if (inpDrag) { inpDrag.moved = true; inpDrag.carry = null; if (inpDrag.carrying) { inpDrag.carrying = false; moveCancel(); } }
   }
 }
 
@@ -130,8 +140,12 @@ function inpMove(e) {
   if (!d.moved && Math.abs(p.x - d.sx) + Math.abs(p.y - d.sy) > inpSlop) {
     d.moved = true;
     inpCanvas.classList.add('drag');
+    if (d.carry && !inpPinch) { d.carrying = moveStart(d.carry, d.sx, d.sy); if (!d.carrying) d.carry = null; }
   }
-  if (d.moved) {
+  if (d.carrying) {
+    if (MOVES.carry) moveDrag(p.x, p.y);
+    else d.carrying = false;   // Escape let go: the rest of this press does nothing
+  } else if (d.moved && !d.carry) {
     inpCamera().panBy(d.lx - p.x, d.ly - p.y);
     if (NAV.mode === 'floor') navHold();
   }
@@ -147,7 +161,8 @@ function inpEnd(e, click) {
   if (inpPointers.size === 0) {
     inpCanvas.classList.remove('drag');
     inpDrag = null;
-    if (click && d && !d.moved && d.id === e.pointerId) inpClick(d.lx, d.ly);
+    if (d && d.carrying) { if (click) moveDrop(); else moveCancel(); }
+    else if (click && d && !d.moved && d.id === e.pointerId) inpClick(d.lx, d.ly);
     if (e.pointerType === 'mouse') { const p = inpCanvasPoint(e); inpHover.x = p.x; inpHover.y = p.y; inpHover.on = true; }
   }
 }
@@ -197,6 +212,7 @@ function inpWheel(e) {
   const dy = e.shiftKey ? 0 : e.deltaY * unit, dx = (e.shiftKey ? e.deltaY : e.deltaX) * unit;
   if (NAV.mode === 'floor') {
     const k = cam.dpr / cam.zoom;      // CSS px to logical px
+    if (dy || dx) navUnfollow();
     if (dy) NAV.ty += dy * k;
     if (dx) navPanSide(dx * k);
   } else {
@@ -211,6 +227,7 @@ function inpKey(e) {
   const t = e.target, field = t && t.closest ? t.closest('input,select,textarea,[contenteditable="true"]') : null;
   if (field) return;
   if (e.key === 'Escape') {
+    if (MOVES.carry) { moveCancel(); e.preventDefault(); return; }
     if (navBack()) e.preventDefault();
     return;
   }
@@ -228,6 +245,7 @@ function inpKey(e) {
     case 'ArrowRight': if (floorView) navPanSide(16); else inpCamera().panBy(16 * inpCamera().zoom / inpCamera().dpr, 0); break;
     default: return;
   }
+  if (e.key !== '+' && e.key !== '=' && e.key !== '-' && e.key !== '_') navUnfollow();   // zoom keeps the person in view
   e.preventDefault();
 }
 

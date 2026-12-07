@@ -34,7 +34,7 @@ function team(id: string, agents: OfficeAgent[], mission: Mission | null = null)
   return { id, title: `Équipe ${id}`, projectId: null, projectName: null, agents, mission, lastActivity: T0 };
 }
 function state(teams: Team[], extra: Partial<OfficeState> = {}): OfficeState {
-  return { teams, projects: [], waitingCount: 0, core: 'connected', generatedAt: T0, archives: [], events: [], ...extra };
+  return { teams, projects: [], finished: [], waitingCount: 0, core: 'connected', generatedAt: T0, archives: [], events: [], ...extra };
 }
 function mission(extra: Partial<Mission> = {}): Mission {
   return {

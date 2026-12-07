@@ -54,7 +54,7 @@ function pplMake(info, targetId) {
     look: lookFor(info.id, info.role),
     co: null, res: [], t: rnd(0, 5), acc: 0, nod: 0, trip: 0, dirty: false,
     arrival: false, arriving: false, deliverPending: false, gone: false, faults: 0,
-    sheet: null, sheetV: undefined, dr: null, inCab: false,
+    sheet: null, sheetV: undefined, dr: null, inCab: false, held: false,
   };
   p.dr = { sy: 0, draw: (g, T) => pplDraw(g, p, p.x, p.y, T) };
   return p;
@@ -155,6 +155,11 @@ function setPersonState(p, info) {
   if (info.role !== p.role) { p.role = info.role; p.look = lookFor(p.id, info.role); p.sheet = null; }
   if (info.state === old) return;
   p.state = info.state;
+  if (typeof soundAt === 'function' && p.present && !p.tz) {   // only what changes on the floor in view is heard
+    if (info.state === 'waiting') soundAt('chime', p.floor, p.x);
+    else if (info.state === 'error') soundAt('error', p.floor, p.x, { gain: 0.7 });
+    else if (info.state === 'done') soundAt('done', p.floor, p.x, { gain: 0.6 });
+  }
   if (info.state === 'done') p.deliverPending = true;
   else p.deliverPending = false;
   pplRestart(p);
@@ -260,7 +265,7 @@ function personAt(fl, px, py) {
   let best = null;
   for (let i = 0; i < PEOPLE.length; i++) {
     const p = PEOPLE[i];
-    if (p.floor !== fl || !p.visible || !p.present || p.tz) continue;
+    if (p.floor !== fl || !p.visible || !p.present || p.tz || p.held) continue;
     if (Math.abs(px - p.x) <= 6 && py >= p.y - 19 && py <= p.y + 1 && (!best || p.y > best.y)) best = p;
   }
   return best;
@@ -385,7 +390,7 @@ function peopleDrawables(fl) {
   list.length = 0;
   for (let i = 0; i < PEOPLE.length; i++) {
     const p = PEOPLE[i];
-    if (p.floor !== fl || !p.visible || !p.present || p.tz) continue;
+    if (p.floor !== fl || !p.visible || !p.present || p.tz || p.held) continue;   // held: moves.js draws them under the pointer
     p.dr.sy = p.y;
     list.push(p.dr);
   }
@@ -626,6 +631,7 @@ function* pplLiftMove(destArg, rider) {
   if (rider) rider.wy = LIFT.y;
   LIFT.moving = false;
   LIFT.dir = 0;
+  if (typeof soundAt === 'function') soundAt('ding', dest, (FLOORS[0] && FLOORS[0].plan ? FLOORS[0].plan.width : 0) + LIFT_W / 2, { gain: 0.6 });
 }
 
 /** A floor given as an object or an index, or null. */
@@ -757,7 +763,8 @@ function* personTravel(p, toArg, how) {
       const dest = pplLive(dest0);
       if (!dest || p.floor === dest) break;
       const d = pplIdx(dest) - pplIdx(p.floor);
-      const stairs = how === 'stairs' || (how !== 'lift' && Math.abs(d) === 1 && rnd(0, 1) < 0.5);
+      const busy = !!LIFT.owner && LIFT.owner !== p;   // the cab carries one person at a time: when it is taken, the stairs
+      const stairs = how === 'stairs' || (how !== 'lift' && (busy || (Math.abs(d) === 1 && rnd(0, 1) < 0.5)));
       if (stairs) yield* personRideStairs(p, dest);
       else yield* personRideLift(p, dest);
     }

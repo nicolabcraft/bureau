@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { Mission } from '../src/model';
 import { emptyRegistry } from '../src/registry';
-import { buildState, agentState, hasReportedBack, REPORT_GRACE_MS } from '../src/state';
+import { buildState, agentState, hasReportedBack, FINISHED_STAY_MS, MAX_FINISHED, REPORT_GRACE_MS } from '../src/state';
 import { thread } from './helpers';
 
 const NOW = 5_000_000;
@@ -369,5 +369,132 @@ describe('live teams', () => {
   test('the office holds 30 teams at most', () => {
     const many = Array.from({ length: 40 }, (_, i) => thread(`t${i}`, { updatedAt: 10_000 + i }));
     expect(later(many, 20_000).teams.length).toBe(30);
+  });
+});
+
+describe('finished agents leave the office', () => {
+  const MIN = 60_000;
+  const view = (threads: ReturnType<typeof thread>[], registry = emptyRegistry(), projects: { id: string; name: string; path: string }[] = []) =>
+    buildState({ threads, projects, registry, core: 'connected', now: NOW, live: true });
+  const ago = (min: number) => NOW - min * MIN;
+  const ids = (state: ReturnType<typeof view>) => state.teams.flatMap((team) => team.agents.map((agent) => agent.id));
+
+  test('the stay is two minutes', () => {
+    expect(FINISHED_STAY_MS).toBe(2 * MIN);
+  });
+
+  test('an agent finished 1 minute ago stays', () => {
+    const state = view([thread('root', { updatedAt: ago(1) }), thread('kid', { parentThreadId: 'root', updatedAt: ago(1) })]);
+    expect(ids(state)).toEqual(['root', 'kid']);
+    expect(state.finished).toEqual([]);
+  });
+
+  test('an agent finished 3 minutes ago leaves its team and is listed as finished', () => {
+    const state = view(
+      [thread('root', { projectId: 'p1', updatedAt: ago(1) }), thread('kid', { parentThreadId: 'root', updatedAt: ago(3), title: 'Lot A', model: 'claude-haiku-5-5' })],
+      emptyRegistry(),
+      [{ id: 'p1', name: 'Boutique', path: 'C:/p1' }],
+    );
+    expect(ids(state)).toEqual(['root']);
+    expect(state.finished).toEqual([
+      { id: 'kid', title: 'Lot A', projectId: 'p1', projectName: 'Boutique', role: 'agent', model: 'claude-haiku-5-5', provider: 'claude', finishedAt: ago(3), report: null },
+    ]);
+  });
+
+  test('the exact end of the stay still stays, a millisecond later it leaves', () => {
+    const at = (updatedAt: number) => view([thread('root'), thread('kid', { parentThreadId: 'root', updatedAt })]);
+    expect(ids(at(NOW - FINISHED_STAY_MS))).toEqual(['root', 'kid']);
+    expect(ids(at(NOW - FINISHED_STAY_MS - 1))).toEqual(['root']);
+  });
+
+  test('the later of the report and the thread update counts as the end', () => {
+    const registry = emptyRegistry();
+    registry.reports.fresh = { text: 'fait', at: ago(1) };
+    registry.reports.again = { text: 'fait', at: ago(10) };
+    registry.reports.old = { text: 'fait', at: ago(10) };
+    const state = view(
+      [
+        thread('root', { updatedAt: ago(1) }),
+        thread('fresh', { parentThreadId: 'root', updatedAt: ago(30) }),
+        thread('again', { parentThreadId: 'root', updatedAt: ago(0) }),
+        thread('old', { parentThreadId: 'root', updatedAt: ago(20) }),
+      ],
+      registry,
+    );
+    expect(ids(state).sort()).toEqual(['again', 'fresh', 'root']);
+    expect(state.finished.map((agent) => [agent.id, agent.finishedAt, agent.report])).toEqual([['old', ago(10), { text: 'fait', at: ago(10) }]]);
+  });
+
+  test('the newest finished comes first, across teams, and the list holds 200 at most', () => {
+    const threads = [thread('rootA', { updatedAt: ago(1) }), thread('rootB', { updatedAt: ago(1) })];
+    for (let i = 0; i < MAX_FINISHED + 20; i++) threads.push(thread(`k${i}`, { parentThreadId: i % 2 ? 'rootA' : 'rootB', updatedAt: ago(3) - i * 1000 }));
+    const state = view(threads);
+    expect(state.finished.length).toBe(MAX_FINISHED);
+    expect(state.finished[0]!.id).toBe('k0');
+    expect(state.finished[1]!.id).toBe('k1');
+    const times = state.finished.map((agent) => agent.finishedAt);
+    expect(times).toEqual([...times].sort((a, b) => b - a));
+    expect(state.finished.at(-1)!.id).toBe(`k${MAX_FINISHED - 1}`);
+  });
+
+  test('a finished agent with a child at work stays, and leaves with it', () => {
+    const threads = [
+      thread('root', { updatedAt: ago(1) }),
+      thread('mgr', { parentThreadId: 'root', updatedAt: ago(10) }),
+      thread('worker', { parentThreadId: 'mgr', status: 'running', updatedAt: ago(0) }),
+      thread('lone', { parentThreadId: 'root', updatedAt: ago(10) }),
+    ];
+    const state = view(threads);
+    expect(ids(state)).toEqual(['root', 'mgr', 'worker']);
+    expect(state.finished.map((agent) => agent.id)).toEqual(['lone']);
+    const later = view(threads.map((t) => (t.id === 'worker' ? { ...t, status: 'idle' as const, updatedAt: ago(5) } : t)));
+    expect(ids(later)).toEqual(['root']);
+    expect(later.finished.map((agent) => agent.id).sort()).toEqual(['lone', 'mgr', 'worker']);
+  });
+
+  test('a recently finished child keeps its finished parent in the tree', () => {
+    const state = view([
+      thread('root', { updatedAt: ago(1) }),
+      thread('mgr', { parentThreadId: 'root', updatedAt: ago(10) }),
+      thread('kid', { parentThreadId: 'mgr', updatedAt: ago(1) }),
+    ]);
+    expect(ids(state)).toEqual(['root', 'mgr', 'kid']);
+    expect(state.finished).toEqual([]);
+  });
+
+  test('a root is never retired, nor an agent that is not done', () => {
+    const state = view([
+      thread('root', { updatedAt: ago(60) }),
+      thread('idle', { parentThreadId: 'root', status: 'error', updatedAt: ago(60) }),
+    ]);
+    expect(ids(state)).toEqual(['root', 'idle']);
+    expect(state.finished).toEqual([]);
+  });
+
+  test('a manager attached by a chef link leaves once its report is old, like a child', () => {
+    const registry = emptyRegistry();
+    registry.roles.mgr = { role: 'manager', service: 'Dev', files: [], at: 1, chefId: 'chef' };
+    registry.reports.mgr = { text: 'fini', at: ago(5) };
+    const state = view([thread('chef', { updatedAt: ago(1) }), thread('mgr', { updatedAt: ago(5) })], registry);
+    expect(ids(state)).toEqual(['chef']);
+    expect(state.finished.map((agent) => agent.id)).toEqual(['mgr']);
+  });
+
+  test('waitingCount and the teams do not change', () => {
+    const threads = [
+      thread('root', { updatedAt: ago(1) }),
+      thread('ask', { parentThreadId: 'root', status: 'waiting', updatedAt: ago(1) }),
+      thread('old', { parentThreadId: 'root', updatedAt: ago(30) }),
+    ];
+    const state = view(threads);
+    expect(state.waitingCount).toBe(1);
+    expect(state.teams.length).toBe(1);
+    expect(state.teams[0]!.lastActivity).toBe(ago(1));
+  });
+
+  test('commands and the archiver see every agent: without live nothing leaves', () => {
+    const state = build([thread('root'), thread('kid', { parentThreadId: 'root', updatedAt: 1 })]);
+    expect(ids(state)).toEqual(['root', 'kid']);
+    expect(state.finished).toEqual([]);
   });
 });

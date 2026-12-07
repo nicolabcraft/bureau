@@ -61,7 +61,10 @@ function uiPl(n, one, many) {
 
 /* ------------------------------ header ------------------------------ */
 
-/** Counters by state, the summary under the title. Called with every state of the service. */
+/**
+ * Counters by state, the summary under the title. Called with every state of the service. The « finis » counter adds the
+ * agents that already left the office (`office.finished`) to the ones still in it, and is a button: app.js opens the list.
+ */
 function updateHud(office) {
   const teams = (office && office.teams) || [];
   const count = { running: 0, idle: 0, waiting: 0, queued: 0, done: 0, error: 0 };
@@ -74,6 +77,8 @@ function updateHud(office) {
       if (a.state in count) count[a.state]++;
     }
   }
+  const left = (office && office.finished && office.finished.length) || 0;
+  count.done += left;
   const key = uiStates.map((s) => count[s[0]]).join('.');
   const box = uiEl('compteur');
   if (box && key !== uiCountKey) {
@@ -82,7 +87,13 @@ function updateHud(office) {
     for (const [name, colour, one, many, always] of uiStates) {
       const n = count[name];
       if (!n && !always) continue;
-      const item = document.createElement('span');
+      const item = document.createElement(name === 'done' ? 'button' : 'span');
+      if (name === 'done') {
+        item.type = 'button';
+        item.className = 'finis';
+        item.dataset.finis = '1';
+        item.setAttribute('aria-label', 'Voir les agents finis');
+      }
       const dot = document.createElement('i');
       dot.style.background = colour;
       dot.setAttribute('aria-hidden', 'true');

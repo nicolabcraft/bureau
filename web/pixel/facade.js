@@ -100,7 +100,7 @@ function buildFloorBar() {
       const lines = clamp(Math.floor((bandH - 34) / 12), 0, 3);   // lines of the name that fit under the number (0: none)
       if (lines) b.style.setProperty('--l', String(lines)); else b.classList.add('court');
       b.append(facEl('span', 'no', i === 0 ? 'Rez' : String(i)), facEl('span', 'na', facShortName(fl)), facEl('span', 'dot'));
-      b.addEventListener('click', () => navGoto(i));
+      b.addEventListener('click', () => { navUnfollow(); navGoto(i); });
       kids.push(b);
       facBands.push({ el: b, i, wait: -1, cons: fl.p < 1, on: false, label: '' });
       facIds.push(fl.id);
