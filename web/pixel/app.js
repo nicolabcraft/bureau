@@ -9,6 +9,8 @@
  */
 (() => {
 'use strict';
+// In Boite's panel tab (ui/index.js frames this page): tell the tab this frame is Bureau, so it keeps it.
+if (window.parent !== window) window.parent.postMessage({bureau: 'ready'}, '*');
 const $ = (s) => document.querySelector(s);
 const MIN = 60000;
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
