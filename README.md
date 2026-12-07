@@ -18,7 +18,7 @@ Bureau est un plugin de [Boite](https://github.com/mtsu-dev/boite). Il fait deux
 - Le filtre « Qui m'attend » réunit les agents qui attendent une réponse de votre part, tous fournisseurs confondus.
 - Un plan de mission visible, avec un bouton « Valider le plan » : rien ne part sans votre accord.
 - Des boutons pour ouvrir la bonne conversation ou arrêter le tour d'un agent.
-- Un archivage automatique des conversations inutilisées, avec journal et passage à blanc (voir la limite actuelle dans le [wiki](https://github.com/nicolabcraft/bureau/wiki/Archivage-automatique)).
+- Un archivage automatique des conversations inutilisées, qui range pour de vrai les fils au repos, avec journal et passage à blanc. Boite garde la main : jamais un fil épinglé, un fil qui travaille ou un fil qui attend une réponse. Voir [Archivage automatique](https://github.com/nicolabcraft/bureau/wiki/Archivage-automatique).
 - Respect de « réduire les animations » du système.
 
 ## Installation
@@ -26,13 +26,14 @@ Bureau est un plugin de [Boite](https://github.com/mtsu-dev/boite). Il fait deux
 1. Dans Boite : Réglages > Plugins > Ajouter depuis une URL git.
 2. Coller `https://github.com/nicolabcraft/bureau` et valider.
 3. Démarrer le service Bureau dans la même page de réglages.
-4. Dans une conversation, lancer `/bureau` pour ouvrir la vue.
+4. Cliquer sur le bouton « Bureau » en bas de la barre latérale pour ouvrir la vue, sans agent. À défaut, `/bureau` dans une conversation la rouvre par un agent.
 
 ## Utilisation rapide
 
 | Geste | Effet |
 |---|---|
-| `/bureau` | ouvre la vue du bureau dans le panneau |
+| Bouton « Bureau » | ouvre la vue du bureau dans le panneau, sans agent ni jeton |
+| `/bureau` | ouvre la vue par un agent (utile sur un téléphone, coûte des jetons) |
 | `/mission <demande>` | lance une mission : le chef reformule, écrit le plan, attend la validation |
 | « Valider le plan » | le bouton de la vue démarre la mission (ou écrire « valide » au chef) |
 | « Qui m'attend » | filtre les agents qui attendent une réponse |

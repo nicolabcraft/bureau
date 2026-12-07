@@ -16,7 +16,8 @@
   "permissions": [
     "threads.read",
     "threads.write",
-    "ui.reveal"
+    "ui.reveal",
+    "ui"
   ],
   "provides": {
     "service": {},
@@ -72,7 +73,7 @@
     "slashCommands": [
       {
         "name": "bureau",
-        "description": "Ouvre la vue Bureau dans le panneau de Boite.",
+        "description": "Ouvre la vue Bureau par un agent. Sans agent ni jeton : le bouton Bureau en bas de la barre latérale.",
         "prompt": "Lance `boite bureau`, puis `boite browse` sur l'adresse affichée, sans autre commentaire."
       },
       {
@@ -81,6 +82,9 @@
         "hint": "<demande>",
         "prompt": "Tu es le chef de projet de cette mission. Lis le skill bureau-chef et suis-le à la lettre. Demande :"
       }
-    ]
+    ],
+    "ui": {
+      "script": "ui/index.js"
+    }
   }
 }

@@ -4,7 +4,7 @@ Bureau n'a pas d'écran de réglages dans Boite : Boite ne laisse pas un plugin 
 
 ## Permissions
 
-Déclarées dans `boite-plugin.json` : `threads.read`, `threads.write`, `ui.reveal`. Détail dans [Installation](Installation). Bureau parle à Boite seulement par le RPC du core, avec son jeton de plugin.
+Déclarées dans `boite-plugin.json` : `threads.read`, `threads.write`, `ui.reveal`, `ui`. La permission `ui` charge `ui/index.js` dans la fenêtre de Boite : le bouton Bureau et l'entrée de palette ouvrent l'onglet du panneau, sans agent. Détail dans [Installation](Installation). Bureau parle à Boite seulement par le RPC du core, avec son jeton de plugin.
 
 ## Le service
 

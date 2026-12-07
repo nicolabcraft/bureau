@@ -2,6 +2,20 @@
 
 Chaque version publiée sur GitHub reprend sa section de ce fichier, suivie du tuto d'installation complet.
 
+## Non publié
+
+### Ouvrir Bureau sans agent
+- Un bouton « Bureau » en bas de la barre latérale ouvre la vue dans un onglet du panneau. L'entrée « Bureau : ouvrir la vue » de la palette de commandes fait la même chose. Aucun agent ne passe par là : cela ne coûte aucun jeton.
+- Le bouton trouve le service tout seul. Si rien ne répond en 6 secondes, l'onglet le dit et propose « Réessayer ». Sur un téléphone, le bouton ne joint pas le service : `/bureau` reste là pour ça.
+- Boite demande une permission de plus, `ui`, affichée en rouge à l'installation : le script du bouton tourne dans la fenêtre de Boite.
+
+### Archivage réel
+- Bureau archive maintenant pour de vrai les conversations au repos, par `threads.archive` de Boite. Boite applique ses gardes : jamais un fil épinglé, jamais un fil qui travaille ou qui attend une réponse. Toi, tu peux restaurer ce que Bureau a archivé.
+- Le passage automatique (toutes les 10 minutes, 6 heures de repos pour une équipe Bureau) et `boite bureau-archive` archivent. Un fil refusé par Boite est signalé, et la commande sort avec le code 1.
+
+### Sécurité
+- La page de la vue ne s'affiche plus dans un cadre que pour la fenêtre de Boite : un autre site ne peut plus la mettre dans un cadre et faire cliquer sur ses boutons.
+
 ## 0.3.0
 
 ### Écran plus lisible

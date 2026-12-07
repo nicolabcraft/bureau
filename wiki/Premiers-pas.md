@@ -4,7 +4,7 @@ Une fois le plugin installé et le service démarré (voir [Installation](Instal
 
 ## 1. Ouvrir la vue
 
-Dans une conversation, taper `/bureau`. L'agent lance `boite bureau`, puis `boite browse` sur l'adresse affichée. La vue s'ouvre dans le panneau.
+Cliquer sur le bouton « Bureau » en bas de la barre latérale : la vue s'ouvre dans un onglet du panneau, sans agent et sans jeton. Sur un téléphone, taper `/bureau` dans une conversation : l'agent lance `boite bureau`, puis `boite browse` sur l'adresse affichée.
 
 Chaque conversation racine de Boite, avec les fils placés sous elle, forme une équipe ; chaque fil devient un personnage. Voir [La vue du Bureau](La-vue-du-Bureau).
 

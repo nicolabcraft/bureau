@@ -6,6 +6,10 @@
 
 La commande `boite bureau` ne trouve pas le service. Réglages > Plugins > Bureau > Démarrer, puis relancer `boite bureau`.
 
+### L'onglet Bureau dit « Bureau ne répond pas »
+
+L'onglet a chargé les ports 47317 à 47326 sans trouver le service, ou le service a pris un port au-delà. Vérifie que le plugin est démarré (Réglages > Plugins > Bureau > Démarrer), puis clique sur « Réessayer ». Sinon, ouvre la vue avec `/bureau` ou `boite bureau`. Le bouton ne joint le service que dans l'application Boite de l'ordinateur, pas sur un téléphone.
+
 ### La vue affiche « Bureau a perdu la connexion avec Boite »
 
 Le service n'arrive plus à joindre le core de Boite. Ce qui est affiché peut être ancien. Le service retente seul (1, 2, 5 puis 10 secondes). Si ça dure : Réglages > Plugins > Bureau > Redémarrer.
@@ -52,7 +56,7 @@ Bureau le compte « Fini » seulement après son rapport (`boite bureau-rapport`
 
 ### `bureau-archive` sort avec le code 1
 
-Normal aujourd'hui : Boite n'ouvre pas `threads.archive` aux plugins. Voir [Archivage automatique](Archivage-automatique). `--dry-run` donne la liste sans erreur.
+Boite a refusé au moins un fil : il était peut-être épinglé, en train de travailler, ou attendait une réponse. La ligne « Refusé par Boite : <id> | <raison> » dit lequel et pourquoi. Voir [Archivage automatique](Archivage-automatique). `--dry-run` donne la liste sans rien changer.
 
 ### « BOITE_PLUGIN_DATA est absent » ou « Boite est injoignable »
 
@@ -66,7 +70,7 @@ Le service écrit ses messages sur sa sortie d'erreur, préfixés par `[bureau]`
 
 ### Bureau change-t-il mes conversations ?
 
-Il lit les conversations, et il agit seulement quand on le lui demande dans la vue : prévenir le chef après « Valider le plan », arrêter un tour après confirmation, ouvrir une conversation. Il n'envoie rien d'autre et ne supprime rien.
+Il lit les conversations, et il agit seulement quand on le lui demande dans la vue : prévenir le chef après « Valider le plan », arrêter un tour après confirmation, ouvrir une conversation. Il archive aussi les fils au repos selon les règles, avec les gardes de Boite : jamais un fil épinglé, un fil qui travaille ou un fil qui attend une réponse. Tu peux restaurer ce qu'il a archivé. Il n'envoie rien d'autre et ne supprime rien.
 
 ### Puis-je répondre à une permission depuis la vue ?
 

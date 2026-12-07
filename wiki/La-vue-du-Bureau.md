@@ -1,6 +1,6 @@
 # La vue du Bureau
 
-La vue est une page locale servie par le service sur `127.0.0.1`, ouverte dans l'onglet navigateur du panneau de Boite (`/bureau`). Elle ne fait que dessiner l'état que le service lui envoie, en direct. Aucune ressource distante n'est chargée.
+La vue est une page locale servie par le service sur `127.0.0.1`. Le bouton « Bureau », en bas de la barre latérale, l'ouvre dans un onglet du panneau, sans agent ; sur un téléphone, `/bureau` la rouvre par un agent. Elle ne fait que dessiner l'état que le service lui envoie, en direct. Aucune ressource distante n'est chargée.
 
 La vue est en pixel art, vue de dessus : les étages sont empilés, chacun est un plan. La vue isométrique précédente n'est plus servie.
 

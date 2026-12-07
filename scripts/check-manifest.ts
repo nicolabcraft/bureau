@@ -2,16 +2,26 @@
  * Checks `boite-plugin.json` against the schema 2 rules of Boite's plugin
  * reader (docs/plugins.md: Schema 2, Permissions, Limits): names, lengths,
  * at most 20 entries, known permissions, no unknown field at any depth.
- * Also refuses the em and en dashes the project bans in visible texts.
+ * Also refuses the em and en dashes the project bans in visible texts, and
+ * a `provides.ui` file missing from the folder (Boite reads it from git at the
+ * manifest's commit).
  *
  * `bun scripts/check-manifest.ts [path]`, `bun run check:manifest`.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 export const ZERO = '0'.repeat(64);
 const TOP = ['schema', 'id', 'name', 'version', 'description', 'homepage', 'runtime', 'executable', 'artifacts', 'permissions', 'provides'];
-const PROVIDES = ['accountPools', 'desktopApp', 'gateway', 'service', 'commands', 'skills', 'prompt', 'slashCommands'];
-const PERMISSIONS = ['threads.read', 'threads.write', 'todos', 'ui.reveal'];
+const PROVIDES = ['accountPools', 'desktopApp', 'gateway', 'service', 'commands', 'skills', 'prompt', 'slashCommands', 'ui'];
+// PLUGIN_PERMISSION_NAMES of Boite (packages/contracts/src/plugins.ts), plus `todos`, still read as both todos domains.
+const PERMISSIONS = [
+  'threads.read', 'threads.write', 'projects.read', 'projects.write', 'todos', 'todos.read', 'todos.write',
+  'agents.read', 'agents.write', 'files.read', 'questions.write', 'screens.read', 'screens.write',
+  'status.read', 'ui.reveal', 'ui',
+];
+// PLUGIN_UI_PATH_PATTERN of Boite: inside the repository, no `.` or `..` segment, no leading slash.
+const UI_PATH = /^(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9_][A-Za-z0-9._/-]{0,199}$/;
 const ID = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
 const VERSION = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
 const EXECUTABLE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
@@ -34,8 +44,11 @@ function httpsProblem(value: unknown): string | null {
   return null;
 }
 
-/** The problems with the manifest text, none when it is sound. */
-export function manifestProblems(text: string, file = 'boite-plugin.json'): string[] {
+/**
+ * The problems with the manifest text, none when it is sound. `root` is the folder the `provides.ui`
+ * paths are read from; without it their files are not looked for.
+ */
+export function manifestProblems(text: string, file = 'boite-plugin.json', root?: string): string[] {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -141,6 +154,25 @@ export function manifestProblems(text: string, file = 'boite-plugin.json'): stri
   });
   if (provides.prompt !== undefined && string(provides.prompt, 'provides.prompt', 1, 1000)) noDash(provides.prompt, 'provides.prompt');
 
+  if (provides.ui !== undefined) {
+    const ui = provides.ui;
+    if (!isObject(ui) || (ui.script === undefined && ui.style === undefined)) refuse('provides.ui', 'an object with script, style or both');
+    else {
+      unknownKeys(ui, ['script', 'style'], 'provides.ui');
+      const path = (key: 'script' | 'style', extension: RegExp, words: string) => {
+        const value = ui[key];
+        if (value === undefined) return;
+        if (typeof value !== 'string' || !UI_PATH.test(value) || value.includes('//') || !extension.test(value)) {
+          refuse(`provides.ui.${key}`, `a path inside the repository ending in ${words}`);
+        } else if (root !== undefined && !existsSync(join(root, value))) refuse(`provides.ui.${key}`, `an existing file (${value} is missing)`);
+      };
+      path('script', /\.m?js$/, '.js or .mjs');
+      path('style', /\.css$/, '.css');
+    }
+    const permissions = Array.isArray(raw.permissions) ? raw.permissions : [];
+    if (!permissions.includes('ui')) refuse('permissions', 'a list holding ui (provides.ui loads code into the window of Boite)');
+  }
+
   return problems;
 }
 
@@ -153,7 +185,7 @@ export function unpacked(text: string): boolean {
 if (import.meta.main) {
   const path = process.argv[2] ?? 'boite-plugin.json';
   const text = readFileSync(path, 'utf8');
-  const problems = manifestProblems(text, path);
+  const problems = manifestProblems(text, path, dirname(path));
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) process.exit(1);
   console.log(`${path}: accepted${unpacked(text) ? ' (sha256 is still the placeholder: run bun run pack)' : ''}`);
