@@ -2,7 +2,7 @@
 
 Chaque version publiée sur GitHub reprend sa section de ce fichier, suivie du tuto d'installation complet.
 
-## Non publié
+## 0.4.1
 
 ### Le directeur, épinglé et jamais archivé
 - Le directeur d'une équipe Bureau (le chef en haut de l'équipe, ou le chef d'une mission) n'est plus jamais archivé, même une fois sa mission finie et même désépinglé. Avant, l'archivage automatique rangeait un chef au repos depuis 6 h.
