@@ -103,6 +103,8 @@ if (gros) {
   add('mobile', { title: 'Application mobile', projectId: 'mo', status: 'running', model: 'claude-opus-5-5' });
   add('a-ecrans', { title: 'Écrans de connexion', projectId: 'mo', parentThreadId: 'mobile', status: 'running', model: 'claude-sonnet-5-5' });
   add('a-push', { title: 'Notifications', projectId: 'mo', parentThreadId: 'mobile', status: 'idle', model: 'claude-haiku-5-5' });
+  // Migration des serveurs: only an archived conversation from two days ago, so the project is active and its floor stays empty.
+  add('sv-plan', { title: 'Plan de migration', projectId: 'sv', status: 'idle', archived: true, model: 'claude-sonnet-5-5', updatedAt: now - 48 * 60 * min });
   // Loose conversations, in no project.
   add('conv-notes', { title: 'Notes de réunion', status: 'idle', updatedAt: now - 20 * min });
   add('conv-cache', { title: 'Question sur le cache', status: 'running', runningSince: now - min });

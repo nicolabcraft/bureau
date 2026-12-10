@@ -72,7 +72,7 @@ Défini dans `src/model.ts`. Le service construit un `OfficeState` ; la vue le d
 
 ```
 OfficeState
-  projects[]         projets de Boite { id, name }, ordre de projects.list, sans leur chemin
+  projects[]         projets de Boite actifs depuis 7 jours { id, name }, ordre de projects.list, sans leur chemin
   teams[]            équipes, activité la plus récente d'abord ; fils archivés exclus
     id, title, projectId, projectName, lastActivity
     agents[]         la racine d'abord, puis en largeur
