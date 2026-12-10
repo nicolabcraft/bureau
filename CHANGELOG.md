@@ -2,6 +2,11 @@
 
 Chaque version publiée sur GitHub reprend sa section de ce fichier, suivie du tuto d'installation complet.
 
+## Non publié
+
+### Barre d'étages
+- Le nom du projet revient sous le numéro de chaque étage, même avec une vingtaine d'étages : il disparaissait dès que la barre devenait serrée. Les chiffres de l'étage (t'attend, bloqué, au travail) passent à droite du numéro.
+
 ## 0.4.1
 
 ### Le directeur, épinglé et jamais archivé
