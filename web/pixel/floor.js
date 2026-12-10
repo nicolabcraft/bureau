@@ -949,6 +949,7 @@ function flrDrawFloor(g, fl, cam, T, kind, plateSeen) {
     flrSortPieces(list);
     for (const o of list) o.draw(g, T);
     drawParticles(g, fl.index, T);
+    if (typeof drawIncidents === 'function') drawIncidents(g, fl, T);   // small events of office life (incidents.js)
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
   if (fl.p >= 1 && plateSeen) {

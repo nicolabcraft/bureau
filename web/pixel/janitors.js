@@ -58,7 +58,7 @@ function janNearest(items, x, y) {
 /* ------------------------------ mess ------------------------------ */
 
 function janOf(fl) {
-  return fl.jan || (fl.jan = { mess: [], jobs: [], cleaner: null, cool: 0, drop: 0 });
+  return fl.jan || (fl.jan = { mess: [], jobs: [], cleaner: null, crew: null, cool: 0, drop: 0 });
 }
 
 function janFree(plan, cx, cy) {
@@ -232,6 +232,15 @@ function janDust(j, x, y) {
   if (typeof emitParticle === 'function' && typeof PART !== 'undefined') emitParticle(j.fl.index, PART.dust, x + rnd(-3, 3), y - 1, rnd(-8, 8), -rnd(3, 9), 0.5);
 }
 
+/** The way out: to the nearest doorway of the plate and through it. */
+function janGoOut(j) {
+  const plan = j.fl.plan, left = j.x < plan.width / 2, e = janEntry(plan, left);
+  j.path = janRoute(plan, j.x >> 3, j.y >> 3, e.cx, e.cy).concat([[e.ox, e.cy * 8 + 7]]);
+  j.seg = 0;
+  j.state = 'out';
+  j.pose = 'walk';
+}
+
 /** Next task: the archive jobs first, then the mess, the nearest each time; none left: the way out. */
 function janNext(j, fresh) {
   const J = j.J, plan = j.fl.plan;
@@ -243,13 +252,7 @@ function janNext(j, fresh) {
     j.job = false;
   }
   j.seg = 0;
-  if (!j.task) {
-    const left = j.x < plan.width / 2, e = janEntry(plan, left);
-    j.path = janRoute(plan, j.x >> 3, j.y >> 3, e.cx, e.cy).concat([[e.ox, e.cy * 8 + 7]]);
-    j.state = 'out';
-    j.pose = 'walk';
-    return;
-  }
+  if (!j.task) { janGoOut(j); return; }
   const t = j.task;
   j.path = fresh ? [[j.entry.cx * 8 + 4, j.entry.cy * 8 + 7]].concat(janRoute(plan, j.entry.cx, j.entry.cy, t.cx, t.cy)) : janRoute(plan, j.x >> 3, j.y >> 3, t.cx, t.cy);
   j.state = 'walk';
@@ -310,6 +313,7 @@ function janStep(j, dt) {
     j.t += dt;
     if (janMove(j, dt)) {
       if (j.state === 'out') { j.gone = true; return; }
+      if (j.errand) { janErrandArrive(j); return; }
       janArrive(j);
       return;
     }
@@ -317,6 +321,7 @@ function janStep(j, dt) {
     if (j.stepAcc >= 0.3) { j.stepAcc = 0; janSound(j, 0.4); }
     return;
   }
+  if (j.state === 'errand') { janErrandStep(j, dt); return; }
   if (j.state === 'sweep') {
     j.work += dt; j.dust += dt;
     if (j.dust >= 0.12) { j.dust = 0; janDust(j, j.task.x, j.task.y); }
@@ -345,6 +350,75 @@ function janStep(j, dt) {
   }
 }
 
+/* ------------------------------ errands (incidents.js) ------------------------------ */
+
+/** The cleaner reached the current stop of its errand: it starts to work there. */
+function janErrandArrive(j) {
+  const E = j.errand, st = E.stops[E.i];
+  j.x = st.cx * 8 + 4; j.y = st.cy * 8 + 7;
+  j.state = 'errand'; j.pose = 'work'; j.work = 0; j.dur = st.seconds; j.face = st.face; j.dir = st.face > 0 ? 'right' : 'left';
+  j.carry = st.kind;
+  if (E.hooks.onStart) E.hooks.onStart(st, j);
+}
+
+function janErrandStep(j, dt) {
+  const E = j.errand, st = E.stops[E.i];
+  j.work += dt;
+  const k = Math.min(1, j.work / j.dur);
+  if (E.hooks.onWork) E.hooks.onWork(st, k, dt, j);
+  if (j.work < j.dur) return;
+  if (E.hooks.onDone) E.hooks.onDone(st, j);
+  E.i++;
+  if (E.i < E.stops.length) {
+    const n = E.stops[E.i];
+    j.path = janRoute(j.fl.plan, j.x >> 3, j.y >> 3, n.cx, n.cy);
+    j.seg = 0; j.state = 'walk'; j.pose = 'walk';
+  } else {
+    j.errand = null;
+    janGoOut(j);
+  }
+}
+
+/**
+ * Sends a cleaner on an errand to floor fl (incidents.js): it comes in by the lift doorway without its cart, goes to each stop in turn
+ * ({ cx, cy, kind: 'mop' | 'ext', seconds, face: 1 | -1 }), works there (hooks.onStart(stop, j), hooks.onWork(stop, progress 0..1, dt, j),
+ * hooks.onDone(stop, j)) and leaves. At most one errand per floor, it works under REDUCED too. Returns the cleaner (fields `state`, `gone`)
+ * or null when the floor cannot take one.
+ */
+function janitorsErrand(fl, stops, hooks) {
+  if (!fl || !fl.plan || fl.p < 1 || fl.build || fl.ghost || !stops || !stops.length) return null;
+  const J = janOf(fl);
+  if (J.crew) return null;
+  const plan = fl.plan, e = janEntry(plan, false);
+  const j = {
+    fl, J, state: 'walk', x: e.ox, y: e.cy * 8 + 7, dir: 'left', face: -1, pose: 'walk', path: [], seg: 0,
+    t: 0, task: null, job: false, entry: e, look: janSeq++ % 3, stepAcc: 0, work: 0, dur: 1, dust: 0, wait: 0, cargo: false, tag: 0, gone: false, dr: null,
+    crew: true, carry: stops[0].kind, errand: { stops, i: 0, hooks: hooks || {} },
+  };
+  j.dr = { sy: j.y, draw: (g, T) => janDraw(g, j, T) };
+  j.path = [[e.cx * 8 + 4, e.cy * 8 + 7]].concat(janRoute(plan, e.cx, e.cy, stops[0].cx, stops[0].cy));
+  J.crew = j;
+  return j;
+}
+
+/** Ends an errand early: the cleaner walks out without finishing (nothing more is called). */
+function janitorsErrandAbort(j) {
+  if (!j || j.gone) return;
+  j.errand = null;
+  if (j.state !== 'out') janGoOut(j);
+}
+
+/** Steps the errand cleaners of every floor, before anything else: they work whatever the reduced motion setting says. */
+function janCrews(dt) {
+  for (let i = 0; i < FLOORS.length; i++) {
+    const fl = FLOORS[i], J = fl.jan, c = J && J.crew;
+    if (!c) continue;
+    if (fl.build || fl.ghost || fl.p < 1) { J.crew = null; continue; }
+    janStep(c, dt);
+    if (c.gone) J.crew = null;
+  }
+}
+
 function janClear(fl) {
   const J = fl.jan;
   if (!J) return;
@@ -357,6 +431,7 @@ function janClear(fl) {
  */
 function janitorsTick(dt) {
   janWatchOffice();
+  janCrews(dt);
   if (!janReady) return;
   if (REDUCED) {
     for (let i = 0; i < FLOORS.length; i++) if (FLOORS[i].jan) janClear(FLOORS[i]);
@@ -434,6 +509,25 @@ function janDrawBroom(g, j, x, y) {
   rect(g, bx, y - 2, 3, 2, 'lamp'); rect(g, bx, y - 3, 3, 1, 'woodL');
 }
 
+/** The tool of an errand cleaner: a red extinguisher in the hand (and its hose), or a mop that swings over the floor while it works. */
+function janDrawTool(g, j, x, y, T) {
+  const f = j.face, working = j.state === 'errand';
+  if (j.carry === 'ext') {
+    const bx = f > 0 ? x + 4 : x - 7;
+    rect(g, bx, y - 13, 4, 8, 'ink'); rect(g, bx + 1, y - 12, 2, 6, 'red'); rect(g, bx + (f > 0 ? 0 : 3), y - 12, 1, 6, 'steelL');
+    rect(g, bx + 1, y - 15, 2, 2, 'steelD');
+    const nx = f > 0 ? bx + 4 : bx - 2;
+    rect(g, nx, y - 14, 2, 1, 'steelD');
+    if (working) rect(g, f > 0 ? nx + 2 : nx - 1, y - 15, 1, 1, 'steelL');
+    return;
+  }
+  const sw = working ? Math.round(Math.sin((j.work || 0) * 7) * 4) : 0;
+  const hx = f > 0 ? x + 8 + sw : x - 9 + sw;
+  for (let k = 0; k < 5; k++) rect(g, f > 0 ? x + 4 + (hx - x - 4) * k / 4 : x - 4 - (x - 4 - hx) * k / 4, y - 10 + 8 * k / 4, 1, 1, 'wood');
+  rect(g, hx - 1, y - 2, 5, 2, 'white'); rect(g, hx - 1, y - 1, 5, 1, 'steelL');
+  if (!working) rect(g, hx - 1, y - 2, 5, 2, 'white');
+}
+
 function janDrawTag(g, x, y) {
   if (typeof drawText !== 'function' || typeof textWidth !== 'function') return;
   const tw = textWidth('Archives');
@@ -446,7 +540,7 @@ function janDraw(g, j, T) {
   const x = Math.round(j.x), y = Math.round(j.y), sheet = janSheet(j.look);
   const boxed = j.cargo || (j.state === 'box' && j.work >= janBoxSeconds * 0.5);
   const cx = x - j.face * 13;
-  janCart(g, cx, y, boxed);
+  if (!j.crew) janCart(g, cx, y, boxed);
   rect(g, x - 4, y - 1, 9, 2, 'ink'); rect(g, x - 2, y + 1, 5, 1, 'ink');
   let frame, flip = false;
   if (j.pose === 'walk') {
@@ -456,6 +550,7 @@ function janDraw(g, j, T) {
   } else if (j.job) { frame = FRAME.up; } else { frame = FRAME.side; flip = j.face < 0; }
   drawSprite(g, sheet, frame, x, y, flip);
   if (j.state === 'sweep') janDrawBroom(g, j, x, y);
+  if (j.crew) janDrawTool(g, j, x, y, T);
   if (j.state === 'box' && j.work < janBoxSeconds * 0.5 && j.pose === 'work') {   // the carton stands open on the floor while it is filled
     rect(g, x + 5, y - 8, 13, 9, 'ink'); rect(g, x + 6, y - 7, 11, 7, 'woodL'); rect(g, x + 7, y - 7, 9, 2, 'white'); rect(g, x + 6, y - 2, 11, 1, 'wood');
   }
@@ -468,10 +563,13 @@ const janList = [];
 function janitorsDrawables(fl) {
   const list = janList;
   list.length = 0;
+  if (typeof incidentsDrawables === 'function') { const ev = incidentsDrawables(fl); for (let i = 0; i < ev.length; i++) list.push(ev[i]); }   // the small events (incidents.js)
   const J = fl.jan;
   if (!J) return list;
   for (let i = 0; i < J.mess.length; i++) list.push(J.mess[i].dr);
   const c = J.cleaner;
   if (c && !c.gone) { c.dr.sy = c.y; list.push(c.dr); }
+  const k = J.crew;
+  if (k && !k.gone) { k.dr.sy = k.y; list.push(k.dr); }
   return list;
 }
