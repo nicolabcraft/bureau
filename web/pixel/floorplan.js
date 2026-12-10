@@ -14,7 +14,12 @@
      kind: 'plant' | 'printer' | 'board' | 'clock' | 'sign' (chef panel) | 'fridge' | 'micro' | 'coffee' | 'cooler' | 'vend' | 'toilet'
      | 'table' (with its two chairs) | 'sofa' (the back sorts at z, the seat 12 px later) | 'bench' | 'meet' | 'lounge' | 'recep'.
      The rect is the blocking footprint, or the anchor of a wall piece; the sprite may reach out of it (a plant grows upwards).
-   Desk positions: 3 rows at y 118, 164, 210 in a room (manager first, then agents row by row), the seat is the cell above the desk.
+   Desk positions: 3 rows at y 118, 164, 210 in a room (manager first, then agents row by row). Every desk is seen three quarters from the front
+   (lot V): the screen shows towards the viewer and the person sits SOUTH of the desk, back to the viewer, facing the back wall. Desk.facing is
+   'up' (the direction the person looks at), Desk.sit = {x, y} the feet in px of the seated person (desk.x + 20, desk.y + 18), Desk.seat the cell
+   of those feet (south of the desk), Desk.approach the cell left of the person, on the same row, where a visitor stands.
+   Sitting facing: a Spot of the sofa and of the bench carries `f` = the direction the person looks at once seated ('up' for both: their back
+   is against the entrance wall, the people are seen from behind).
 
    Council room (additive). Boite's `council` members (OfficeAgent.council) have no desk: they sit in the closed council room that every
    plate has in its head zone, right of the printer (112 x 40 px, rows 2 to 6, glass door in the bottom wall, left end).
@@ -46,6 +51,8 @@ const fplBack = 16, fplRoomsY = 64, fplRoomH = 200, fplCafeY = 272, fplEntY = 33
 const fplLandRow = 41;                         // the last walkable row: landings, smoking corner, entry
 const fplLandY = fplLandRow * CELL + 7;      // feet line of a person on a landing (335)
 const fplDeskW = 40, fplDeskH = 12, fplColW = 68;
+const fplSitDy = 18;                           // feet of a seated person below the desk top: the person sits south of the desk, back to the viewer
+const fplOfficeDeskY = 20;                     // the desk of a chef office: it leaves the seat row 4 between the desk and the front wall
 const fplDeskRows = [118, 164, 210];           // desk tops: the manager row and two rows of agents (46 px apart at least: the name fits under the desk)
 const fplMaxPerRoom = 8, fplMaxOffices = 3, fplOfficePitch = 232;
 const fplStairFlights = 10, fplStairXl = -42, fplStairXr = -12;
@@ -271,11 +278,12 @@ function fplFurniture(plan, kind, x, y, w, h, z) {
 }
 
 function fplDesk(plan, where, k, x, y, ownerId) {
+  const sit = { x: x + fplDeskW / 2, y: y + fplSitDy };
+  const seat = { x: sit.x >> 3, y: sit.y >> 3 };
   const d = {
     id: where + '#' + k, where, x, y, w: fplDeskW,
-    seat: { x: (x + fplDeskW / 2) >> 3, y: (y >> 3) - 1 },
-    approach: { x: (x >> 3) - 1, y: y >> 3 },
-    ownerId: ownerId || null, facing: 'down',
+    seat, approach: { x: (x >> 3) - 1, y: seat.y }, sit,
+    ownerId: ownerId || null, facing: 'up',
   };
   fplBlock(plan, x, y, fplDeskW, fplDeskH);
   plan.desks.push(d);
@@ -309,7 +317,7 @@ function layoutFloor(spec, cols) {
   sz.offices.forEach((o, k) => {
     const x0 = 16 + fplOfficePitch * k, bx = x0 >> 3;
     fplBlock(plan, x0, 16, 8, 40); fplBlock(plan, x0 + 112, 16, 8, 16); fplBlock(plan, x0, 48, 120, 8);
-    const desk = fplDesk(plan, 'office:' + o.teamId, 0, x0 + 40, 36, o.chefId);
+    const desk = fplDesk(plan, 'office:' + o.teamId, 0, x0 + 40, fplOfficeDeskY, o.chefId);
     fplBlock(plan, x0 + 128, 32, 88, 24);
     fplFurniture(plan, 'sign', x0 + 128, 32, 88, 24, 56);
     plan.offices.push({ teamId: o.teamId, chefId: o.chefId, rect: { x: bx, y: 2, w: 15, h: 5 }, door: { x: bx + 14, y: 4 }, desk, sign: o.title });
@@ -416,9 +424,9 @@ function layoutFloor(spec, cols) {
     fplBlock(plan, tx - 8, 304, 40, 18); fplFurniture(plan, 'table', tx - 8, 304, 40, 18, 320);
   }
   fplBlock(plan, 24, 320, 80, 16); fplFurniture(plan, 'sofa', 24, 320, 80, 16, 326);
-  for (let k = 0; k < 4; k++) { const px = 36 + k * 18; sp.sofa.push({ x: px >> 3, y: 39, f: 'down', px, py: 333 }); }
+  for (let k = 0; k < 4; k++) { const px = 36 + k * 18; sp.sofa.push({ x: px >> 3, y: 39, f: 'up', px, py: 333 }); }   // its back is against the entrance wall: seen from behind, facing the room
   fplBlock(plan, W - 112, 322, 32, 10); fplFurniture(plan, 'bench', W - 112, 322, 32, 10, 332);
-  for (let k = 0; k < 2; k++) { const px = W - 104 + k * 16; sp.bench.push({ x: px >> 3, y: 39, f: 'down', px: px + 4, py: 332 }); }
+  for (let k = 0; k < 2; k++) { const px = W - 104 + k * 16; sp.bench.push({ x: px >> 3, y: 39, f: 'up', px: px + 4, py: 332 }); }
   plan.lights.push({ x: 153, y: 287, r: 26, desk: null }, { x: 56, y: 336, r: 30, desk: null }, { x: 34, y: 284, r: 14, desk: null },
     { x: 228, y: 288, r: 18, desk: null }, { x: W - 80, y: 286, r: 26, desk: null });
 

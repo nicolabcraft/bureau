@@ -249,6 +249,74 @@ function uiBindDemo() {
   sync();
 }
 
+/* ------------------------------ settings panel ------------------------------ */
+
+const uiTestEvents = typeof location !== 'undefined' && /[?&]evenements=test(&|$)/.test(location.search);
+
+/**
+ * « Réglages »: a small panel with the switch of the small events of incidents.js (localStorage bureau.evenements), and, in the demo
+ * or with ?evenements=test, the list « Provoquer un événement ». Escape and a click elsewhere close it and give the focus back to the button.
+ */
+function uiBindSettings() {
+  const btn = uiEl('bReglages'), panel = uiEl('reglages'), sw = uiEl('regEv'), list = uiEl('regListe');
+  if (!btn || !panel || !sw) return;
+  const demo = uiDemo || uiTestEvents;
+  const buttons = [];
+  const sync = () => {
+    sw.checked = incidentsOn();
+    for (const b of buttons) b.disabled = !sw.checked;
+  };
+  if (demo && list) {
+    uiEl('regDemo').hidden = false;
+    for (const kind of Object.keys(INCIDENT_NAMES)) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn';
+      b.textContent = INCIDENT_NAMES[kind];
+      b.addEventListener('click', () => {
+        const r = incidentsTrigger(kind);
+        toast(r.ok ? 'Événement : ' + INCIDENT_NAMES[kind].toLowerCase() : r.text, 3000);
+        if (r.ok) close(true);
+      });
+      list.appendChild(b);
+      buttons.push(b);
+    }
+  }
+  const open = () => {
+    sync();
+    panel.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    btn.setAttribute('aria-pressed', 'true');
+    sw.focus({ preventScroll: true });
+  };
+  const close = (focus) => {
+    if (panel.hidden) return;
+    panel.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-pressed', 'false');
+    if (focus) btn.focus({ preventScroll: true });
+  };
+  btn.addEventListener('click', () => { if (panel.hidden) open(); else close(true); });
+  const x = uiEl('regFermer');
+  if (x) x.addEventListener('click', () => close(true));
+  sw.addEventListener('change', () => {
+    incidentsSetOn(sw.checked);
+    sync();
+    toast(sw.checked ? 'Petits événements activés' : 'Petits événements coupés', 2200);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || panel.hidden) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    close(true);
+  }, true);
+  document.addEventListener('pointerdown', (e) => {
+    if (panel.hidden || panel.contains(e.target) || btn.contains(e.target)) return;
+    close(true);
+  }, true);
+  sync();
+}
+
 /** Wires the page (demo clock, card measure). */
 function uiInit() {
   uiPhoneQuery = typeof matchMedia === 'function' ? matchMedia('(max-width: 720px)') : null;
@@ -256,6 +324,7 @@ function uiInit() {
   if (f && typeof ResizeObserver === 'function') new ResizeObserver(uiMeasureSheet).observe(f);
   if (uiPhoneQuery && uiPhoneQuery.addEventListener) uiPhoneQuery.addEventListener('change', uiMeasureSheet);
   uiBindDemo();
+  uiBindSettings();
   uiViewState();
 }
 

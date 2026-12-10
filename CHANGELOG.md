@@ -4,6 +4,11 @@ Chaque version publiée sur GitHub reprend sa section de ce fichier, suivie du t
 
 ## Non publié
 
+### Une vue logique, avec du volume
+- Les agents sont assis face au mur du fond, vus de dos, devant leur écran allumé : l'écran montre l'état (code qui défile, « ? » qui clignote, trois points, coche, « ! »). Avant, l'écran tournait le dos à la personne.
+- Le canapé de la cafétéria et le banc du hall ont le dossier contre le mur ; dans le salon, une banquette de face et une de dos. Les chaises sont du côté de la personne, glissées sous le bureau quand le poste est libre.
+- Les meubles ont un dessus et une face avant, les ombres tombent toutes vers le bas à droite, le mur du fond a son arête et ses rebords de fenêtre.
+
 ### Plus de vie, moins d'étages vides
 - Un agent fini reste une heure dans l'immeuble, en pause à la cafétéria ou sur le canapé, au lieu de partir au bout de 2 minutes. Les bureaux ne se démontent plus pour un petit fil qui vient de finir.
 - Seuls les projets actifs ont leur étage : une conversation qui a bougé dans les 7 derniers jours, ou une équipe dans l'immeuble.

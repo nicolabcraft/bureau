@@ -6,12 +6,18 @@
  * personById, peopleOnFloor, peopleInTowers, personAt, towerPersonAt, peopleDrawables, setWaitFilter,
  * setSelected, personAssign, personCancel, personWalkTo, personStepTo, personFaceTo, personVisitCell,
  * personTravel, personRideLift, personRideStairs) plus `personArrive` (talk.js, see its comment), `pplDraw` and `pplWaitFilter`, agreed with floor.js,
- * which draws the people of the towers and the waiting ones again under the dark veil of the wait filter.
+ * which draws the people of the towers and the waiting ones again under the dark veil of the wait filter, and, for moves.js
+ * (docs/vue-pixel.md 2.19, a person taken in hand), `personDrawHeld` and `personRelocate`.
  * Everything else here is prefixed `ppl`. Declares only, nothing runs at load.
  *
  * Units. x, y: feet in plan px of person.floor; cx, cy: the cell of the last waypoint. In a tower (tz set,
  * visible false) wx is the plan x and wy the world y of the feet. A person at a desk has its feet at
- * (desk.x + 20, desk.y + 4); on a sofa or a bench at (spot.px, spot.py).
+ * desk.sit = (desk.x + 20, desk.y + 18), SOUTH of the desk and seen from behind (desk.facing 'up'); on a sofa or a bench at (spot.px, spot.py),
+ * seen from behind too (their back is against the wall of the entrance).
+ *
+ * In hand. `p.hand` is null, or the state of a person taken by the hand (moves.js owns it): phase 'held' (hung under the
+ * pointer, drawn by moves.js, not by pplDraw), then 'fall', 'land', 'flat', 'kneel', 'shake' (drawn here, at the feet of
+ * the person, `hand.h` px above the floor). The person is busy for the whole time (p.trip), so nothing else takes them.
  *
  * Time. A behaviour is a generator; the driver passes the seconds that passed to next(), which `yield`
  * returns inside (tier 2 floors are stepped four times a second with the time they missed). A person on a
@@ -54,8 +60,9 @@ function pplMake(info, targetId) {
     look: lookFor(info.id, info.role),
     co: null, res: [], t: rnd(0, 5), acc: 0, nod: 0, trip: 0, dirty: false,
     arrival: false, arriving: false, deliverPending: false, gone: false, faults: 0,
-    sheet: null, sheetV: undefined, dr: null, inCab: false, held: false,
+    sheet: null, sheetV: undefined, dr: null, inCab: false, held: false, hand: null,
     inCouncil: false, cs: -1, csFloor: null, seatFace: 'down',   // council room (ppl council section): in the room, claimed slot and its floor, facing of the seat
+    sitFace: 'down',                                             // facing on a sofa or a bench (actions.js actSitAt sets it from the Spot)
   };
   p.dr = { sy: 0, draw: (g, T) => pplDraw(g, p, p.x, p.y, T) };
   return p;
@@ -111,7 +118,7 @@ function pplPlace(p, fl) {
   pplBindDesk(p);
   const d = p.desk;
   if (d) {
-    p.x = d.x + 20; p.y = d.y + 4; p.cx = d.seat.x; p.cy = d.seat.y;
+    p.x = d.sit.x; p.y = d.sit.y; p.cx = d.seat.x; p.cy = d.seat.y;
     p.dir = d.facing || 'down'; p.seated = true; p.seatId = d.id; p.pose = 'sit';
   } else if (pplInSession(p, fl)) {
     pplCouncilPlace(p, fl);
@@ -297,6 +304,8 @@ function setSelected(id) {
 
 /* ------------------------------------------ drawing ------------------------------------------ */
 
+const pplWiggle = [0, 1, 2, 1];   // the frames of a person kicking: dang0, dang1, dang2, dang1
+
 function pplSheet(p) {
   const s = p.info.state;
   const v = s === 'waiting' ? 'amber' : s === 'error' ? 'red' : s === 'done' ? 'done' : null;
@@ -306,6 +315,17 @@ function pplSheet(p) {
 
 /** Frame of the sheet for the pose and direction; sets pplFlip. Seated frames: the view follows `dir` ('up' is from behind). */
 function pplFrame(p) {
+  const hd = p.hand;
+  if (hd) {   // taken in hand (moves.js): kicking while hung or falling, then the impact, the floor, the knees, upright
+    pplFlip = false;
+    switch (hd.phase) {
+      case 'held': case 'fall': return FRAME.dang0 + pplWiggle[(hd.ph | 0) & 3];
+      case 'land': return FRAME.squash;
+      case 'flat': return FRAME.dang1;
+      case 'kneel': return FRAME.kneel;
+      default: return FRAME.down;
+    }
+  }
   const dir = p.dir;
   const back = dir === 'up';
   const base = back ? FRAME.up : dir === 'down' ? FRAME.down : FRAME.side;
@@ -372,6 +392,7 @@ function pplProp(g, p, x, y, T) {
  * floor, tower coordinates for the people of a tower. Shadow, selection ring, frame, prop; no icon or bubble.
  */
 function pplDraw(g, p, x, y, T) {
+  if (p.hand) { pplDrawHand(g, p, p.hand, x, y, T); return; }
   const sheet = pplSheet(p);
   const frame = pplFrame(p);
   const flip = pplFlip;
@@ -387,6 +408,68 @@ function pplDraw(g, p, x, y, T) {
   drawSprite(g, sheet, frame, sx, sy, flip);
   pplProp(g, p, sx, sy, T);
   if (fade) g.globalAlpha = 1;
+}
+
+/** Three little stars turning around a point (a head that rings): plain crosses of lamp light. */
+function pplStars(g, cx, cy, T) {
+  for (let i = 0; i < 3; i++) {
+    const a = T * 5 + i * 2.094;
+    const x = Math.round(cx + Math.cos(a) * 7), y = Math.round(cy + Math.sin(a) * 2.5);
+    rect(g, x - 1, y, 3, 1, 'lampHi');
+    rect(g, x, y - 1, 1, 3, 'lampHi');
+    rect(g, x, y, 1, 1, 'lamp');
+  }
+}
+
+/**
+ * A person that fell, lies, kneels or shakes themselves (the phases of p.hand after the let go): feet on the floor at (x, y),
+ * raised by hand.h while they are in the air; the shadow stays on the floor and shrinks with the height. The phase 'held' is
+ * moves.js's (under the pointer): nothing here.
+ */
+function pplDrawHand(g, p, hd, x, y, T) {
+  if (hd.phase === 'held') return;
+  const sheet = pplSheet(p);
+  const sx = Math.round(x), sy = Math.round(y), up = Math.round(hd.h);
+  const fade = p.alpha < 1;
+  if (fade) g.globalAlpha = p.alpha > 0 ? p.alpha : 0;
+  if (pplSelected === p.id) pplRing(g, sx, sy);
+  if (hd.phase === 'flat') {
+    rect(g, sx - 8, sy - 1, 17, 2, 'ink');
+    rect(g, sx - 6, sy + 1, 13, 1, 'ink');
+    drawSpriteFlat(g, sheet, sx, sy - up, false);
+    if (!REDUCED) pplStars(g, sx - 8, sy - 9, T);
+  } else {
+    if (up >= 5) rect(g, sx - 3, sy - 1, 7, 1, 'ink');
+    else { rect(g, sx - 4, sy - 1, 9, 2, 'ink'); rect(g, sx - 2, sy + 1, 5, 1, 'ink'); }
+    const frame = pplFrame(p);
+    if (hd.phase === 'fall' && Math.abs(hd.th) > 0.03) drawSpriteSwing(g, sheet, frame, sx, sy - up, hd.th);
+    else drawSprite(g, sheet, frame, sx + (hd.phase === 'shake' ? (((hd.t * 26) | 0) & 1 ? 1 : -1) : 0), sy - up, false);
+    if (hd.phase === 'kneel' && !REDUCED) pplStars(g, sx, sy - 15, T);
+  }
+  if (fade) g.globalAlpha = 1;
+}
+
+/** A person hung by the head under the pointer (moves.js), feet at (x, y), leaning by p.hand.th and kicking. */
+function personDrawHeld(g, p, x, y, T) {
+  if (!p.hand) return;
+  drawSpriteSwing(g, pplSheet(p), pplFrame(p), x, y, p.hand.th);
+}
+
+/**
+ * Puts a person on floor fl at cell (cx, cy) at once, without any walking: out of the seat and of the council room, on the
+ * plan of that floor, the desk looked up again (the one of their floor, else none). What they do next is up to their life.
+ */
+function personRelocate(p, fl, cx, cy) {
+  if (p.csFloor !== fl) pplCouncilFree(p);
+  p.inCouncil = false;
+  p.floor = fl;
+  p.plan = fl.plan;
+  p.seated = false;
+  p.seatId = null;
+  p.cx = cx; p.cy = cy; p.x = cx * CELL + 4; p.y = cy * CELL + 7;
+  p.dir = 'down';
+  p.pose = 'stand';
+  pplBindDesk(p);
 }
 
 /** The people of a floor as sortable drawables (sy = feet), in a reused array. Nobody in a tower, nobody not yet in. */
@@ -448,9 +531,9 @@ function* personWalkTo(p, cx, cy) {
   p.pose = 'stand';
 }
 
-/** Turns p towards another person (a seated person keeps facing their screen). */
+/** Turns p towards another person (a seated person keeps the way their seat faces: their screen, the table, the room). */
 function personFaceTo(p, other) {
-  if (p.seated) { p.dir = p.inCouncil ? p.seatFace : p.desk && p.seatId ? p.desk.facing || 'down' : 'down'; return; }
+  if (p.seated) { p.dir = p.inCouncil ? p.seatFace : p.desk && p.seatId ? p.desk.facing || 'down' : p.sitFace; return; }
   const dx = other.x - p.x;
   const dy = other.y - p.y;
   p.dir = Math.abs(dx) > Math.abs(dy) * 1.3 ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
@@ -503,7 +586,7 @@ function* pplGoSeatBody(p) {
   }
   if (p.seated && p.seatId === d.id) return;
   yield* personWalkTo(p, d.seat.x, d.seat.y);
-  yield* personStepTo(p, d.x + 20, d.y + 4, 24);
+  yield* personStepTo(p, d.sit.x, d.sit.y, 24);
   p.cx = d.seat.x;
   p.cy = d.seat.y;
   p.dir = d.facing || 'down';
@@ -1089,7 +1172,7 @@ function pplRelayout(p) {
   }
   if (p.seated && p.desk && p.desk.id === old) {
     const d = p.desk;
-    p.x = d.x + 20; p.y = d.y + 4; p.cx = d.seat.x; p.cy = d.seat.y;
+    p.x = d.sit.x; p.y = d.sit.y; p.cx = d.seat.x; p.cy = d.seat.y;
   } else {
     const c = freeCellNear(plan, p.cx, p.cy);
     p.cx = c[0]; p.cy = c[1]; p.x = c[0] * CELL + 4; p.y = c[1] * CELL + 7;
