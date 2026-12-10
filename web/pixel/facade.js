@@ -59,7 +59,7 @@ function facChanged() {
   return false;
 }
 
-/** The short name under the number: « Accueil » for the ground floor, else the project name (cut by the CSS). */
+/** The short name under the number (the counts sit beside the number): « Accueil » for the ground floor, else the project name (cut by the CSS). */
 function facShortName(fl) {
   return fl.index === 0 ? 'Accueil' : fl.name;
 }
@@ -97,7 +97,7 @@ function buildFloorBar() {
       b.style.top = Math.round(top * facScale) + 'px';
       const bandH = Math.max(8, Math.round((bottom - top) * facScale));
       b.style.height = bandH + 'px';
-      const lines = clamp(Math.floor((bandH - 34) / 12), 0, 3);   // lines of the name that fit under the number (0: none)
+      const lines = clamp(Math.floor((bandH - 22) / 12), 0, 3);   // lines of the name under the number and its counts (0: none)
       if (lines) b.style.setProperty('--l', String(lines)); else b.classList.add('court');
       b.append(facEl('span', 'no', i === 0 ? 'Rez' : String(i)), facEl('span', 'na', facShortName(fl)), facEl('span', 'dot'));
       b.addEventListener('click', () => { navUnfollow(); navGoto(i); });
