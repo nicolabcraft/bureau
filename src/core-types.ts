@@ -44,6 +44,8 @@ export interface CoreMethods {
   'projects.list': { params: Record<string, never>; result: ProjectRow[] };
   /** Permission threads.write; for a plugin always a Mark done (see archive.ts). */
   'threads.archive': { params: { threadId: string; archived?: boolean; onlyIfIdle?: boolean }; result: unknown };
+  /** Permission threads.write: pins a director once (service.ts). */
+  'threads.pin': { params: { threadId: string; pinned?: boolean }; result: unknown };
   'turns.start': { params: { threadId: string; prompt: string }; result: unknown };
   'turns.stop': { params: { threadId: string }; result: { stopped: boolean } };
   'ui.reveal': { params: { target: { kind: 'thread'; threadId: string } }; result: { delivered: number } };

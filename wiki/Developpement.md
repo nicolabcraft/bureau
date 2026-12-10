@@ -133,7 +133,8 @@ Lieu à l'écran : l'étage du projet de l'équipe ; idle et done vont à la caf
   "roles": { "<threadId>": { "role": "manager", "service": "Développement", "files": [], "at": 0, "chefId": "<facultatif>" } },
   "missions": { "<missionId>": {} },
   "reports": { "<threadId>": { "text": "...", "at": 0 } },
-  "pendingNotices": [ { "threadId": "...", "prompt": "...", "at": 0 } ]
+  "pendingNotices": [ { "threadId": "...", "prompt": "...", "at": 0 } ],
+  "pinnedDirectors": [ "<threadId>" ]
 }
 ```
 

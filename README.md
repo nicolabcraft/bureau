@@ -18,7 +18,7 @@ Bureau est un plugin de [Boite](https://github.com/mtsu-dev/boite). Il fait deux
 - Le filtre « Qui m'attend » réunit les agents qui attendent une réponse de votre part, tous fournisseurs confondus.
 - Un plan de mission visible, avec un bouton « Valider le plan » : rien ne part sans votre accord.
 - Des boutons pour ouvrir la bonne conversation ou arrêter le tour d'un agent.
-- Un archivage automatique des conversations inutilisées, qui range pour de vrai les fils au repos, avec journal et passage à blanc. Boite garde la main : jamais un fil épinglé, un fil qui travaille ou un fil qui attend une réponse. Voir [Archivage automatique](https://github.com/nicolabcraft/bureau/wiki/Archivage-automatique).
+- Un archivage automatique des conversations inutilisées, qui range pour de vrai les fils au repos, avec journal et passage à blanc. Boite garde la main : jamais un fil épinglé, un fil qui travaille ou un fil qui attend une réponse. Le directeur de chaque équipe est épinglé d'office et jamais archivé. Voir [Archivage automatique](https://github.com/nicolabcraft/bureau/wiki/Archivage-automatique).
 - Respect de « réduire les animations » du système.
 
 ## Installation

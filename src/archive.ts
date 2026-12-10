@@ -12,6 +12,9 @@
  * `threads.write`. For a plugin it is always a Mark done: Boite forces
  * `onlyIfIdle`, refuses a pinned thread or one with work or a card waiting,
  * and the owner can restore it. Nothing here deletes a thread.
+ *
+ * The director of a team (`directorIds`) is never archived, and the service
+ * pins it once through `threads.pin`.
  */
 import { appendFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -98,11 +101,11 @@ export function writeSettings(dataDir: string, settings: ArchiveSettings): void 
 
 /** Why a thread is kept. */
 export type KeepReason =
+  | 'directeur'
   | 'en-cours'
   | 'attend-reponse'
   | 'erreur'
   | 'epingle'
-  | 'chef-mission'
   | 'message-en-attente'
   | 'equipe-active'
   | 'recent'
@@ -142,11 +145,11 @@ const formatHours = (hours: number): string => {
 };
 
 const KEEP_TEXT: Record<KeepReason, string> = {
+  directeur: 'directeur de son équipe : jamais archivé',
   'en-cours': 'un tour est en cours ou en file',
   'attend-reponse': 'attend une réponse de l\'utilisateur',
   erreur: 'en erreur : à regarder avant de ranger',
   epingle: 'épinglé',
-  'chef-mission': 'chef d\'une mission pas finie',
   'message-en-attente': 'un message de Bureau l\'attend',
   'equipe-active': 'un fil en dessous travaille encore',
   recent: 'activité récente',
@@ -155,10 +158,12 @@ const KEEP_TEXT: Record<KeepReason, string> = {
 
 /**
  * One decision per office thread (archived threads, team chats, salons and incognito threads are
- * not office threads and never come back). A thread is archived when ALL of these hold:
+ * not office threads and never come back). A director is never archived: the chef at the top of a
+ * Bureau team (declared, or the root of the tree) or the chef of a mission, finished or not.
+ * Any other thread is archived when ALL of these hold:
  *  - it is at rest: `idle` or `done` (never running, queued, waiting for the user, nor in error);
  *  - it is not pinned;
- *  - it is not the chef of a mission that is not `done`, nor the target of a pending Bureau notice;
+ *  - it is not the target of a pending Bureau notice;
  *  - no thread below it in its team is running, queued or waiting;
  *  - its last activity is older than the delay: the latest change or report of the thread itself or
  *    of any thread below it (a chef is not archived right after one of its agents finished).
@@ -169,7 +174,7 @@ export function decideArchive(input: ArchiveInput): Decision[] {
   const { registry, settings, now } = input;
   const rows = officeRows(input.threads);
   const state = buildState({ threads: rows.values(), projects: input.projects ?? [], registry, core: 'connected', now });
-  const openChefs = new Set(Object.values(registry.missions).filter((mission) => mission.status !== 'done').map((mission) => mission.chefId));
+  const missionChefs = new Set(Object.values(registry.missions).map((mission) => mission.chefId));
   const noticed = new Set(registry.pendingNotices.map((notice) => notice.threadId));
   const decisions: Decision[] = [];
 
@@ -216,11 +221,11 @@ export function decideArchive(input: ArchiveInput): Decision[] {
       });
 
       let keep: KeepReason | null = null;
-      if (agent.state === 'running' || agent.state === 'queued') keep = 'en-cours';
+      if ((managed && agent.role === 'chef') || missionChefs.has(row.id)) keep = 'directeur';
+      else if (agent.state === 'running' || agent.state === 'queued') keep = 'en-cours';
       else if (agent.state === 'waiting') keep = 'attend-reponse';
       else if (agent.state === 'error') keep = 'erreur';
       else if (row.pinned === true) keep = 'epingle';
-      else if (openChefs.has(row.id)) keep = 'chef-mission';
       else if (noticed.has(row.id)) keep = 'message-en-attente';
       else if (liveBelow(row.id)) keep = 'equipe-active';
       else if (!managed && !settings.extended) keep = 'hors-bureau';
@@ -229,6 +234,12 @@ export function decideArchive(input: ArchiveInput): Decision[] {
     }
   }
   return decisions;
+}
+
+/** The directors among the office threads: the threads `decideArchive` keeps as `directeur`. */
+export function directorIds(input: Omit<ArchiveInput, 'settings'>): Set<string> {
+  const decisions = decideArchive({ ...input, settings: DEFAULT_SETTINGS });
+  return new Set(decisions.filter((decision) => decision.keep === 'directeur').map((decision) => decision.threadId));
 }
 
 // ---------------------------------------------------------------------------

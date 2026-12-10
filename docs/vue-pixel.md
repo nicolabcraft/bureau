@@ -34,6 +34,7 @@ Une discussion est une scène où deux personnages (parfois trois) se rejoignent
 | `Lot` | `id`, `title`, `service`, `model` prévu (`claude/claude-sonnet-5-5`), `agentId`, `state` (`todo`, `running`, `done`) | `Mission.lots`, sans aucune date |
 | `reports[threadId]` | `text` (64 Ko au plus) et `at` ; un seul rapport par fil, le dernier remplace le précédent | `OfficeAgent.report` |
 | `pendingNotices` | messages en attente pour un chef occupé | interne |
+| `pinnedDirectors` | directeurs déjà épinglés une fois par Bureau | interne |
 
 **Journal d'archivage** : `ArchiveNote { threadId, title, reason, at }` sur le dernier jour, dans `OfficeState.archives`.
 

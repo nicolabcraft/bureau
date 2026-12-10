@@ -55,10 +55,11 @@ Boite n'autorise qu'un étage de délégation : un sous-agent lancé par `boite 
   "roles": { "<threadId>": { "role": "manager", "service": "Développement", "files": [], "at": 0, "chefId": "<threadId du chef, facultatif>" } },
   "missions": { "<missionId>": { "...": "Mission de src/model.ts" } },
   "reports": { "<threadId>": { "text": "...", "at": 0 } },
-  "pendingNotices": [ { "threadId": "...", "prompt": "...", "at": 0 } ]
+  "pendingNotices": [ { "threadId": "...", "prompt": "...", "at": 0 } ],
+  "pinnedDirectors": [ "<threadId>" ]
 }
 ```
-Écriture atomique (fichier temporaire puis renommage) sous verrou `registre.lock` (création exclusive, attente 5 s max, verrou de plus de 30 s considéré abandonné). Le service relit le fichier quand il change.
+`pinnedDirectors` : les directeurs que Bureau a déjà épinglés (ou trouvés épinglés), jamais épinglés une seconde fois. Écriture atomique (fichier temporaire puis renommage) sous verrou `registre.lock` (création exclusive, attente 5 s max, verrou de plus de 30 s considéré abandonné). Le service relit le fichier quand il change.
 
 ## Arbre de l'équipe
 Le fil au-dessus de chaque fil est son `parentThreadId` (s'il est visible), sauf pour un fil avec un lien `chefId` : il se place sous ce chef comme s'il en était l'enfant, et ses propres sous-agents (`parentThreadId` = le responsable) se placent sous lui. Le chef, le responsable et l'agent appartiennent alors à la même équipe, de racine le chef : `bureau-mission` montre la même équipe depuis chacun.
@@ -76,7 +77,9 @@ Racine = chef ; profondeur 1 = manager si elle a des enfants, sinon agent ; prof
 - Fils archivés, équipes (`teamId`), salons (`councilId`) et incognito : ignorés.
 
 ## Archivage (`src/archive.ts`)
-Règles (`decideArchive`, pur) : archivé si au repos (`idle` ou `done`), non épinglé (`pinned`), pas chef d'une mission `proposed` ou `validated`, pas visé par un message de Bureau en attente, aucun fil en dessous en cours, en file ou en attente, et dernière activité (changement du fil, son rapport, ou celle d'un fil en dessous) plus vieille que le délai. Délai `delaiHeures` pour une équipe Bureau (une mission ou un rôle déclaré), `delaiEtenduHeures` pour les autres fils, qui ne comptent que si `etendu` est vrai. Jamais touchés : fils archivés, chats d'équipe, salons, incognito.
+Directeur : le chef en haut d'une équipe Bureau (rôle `chef` déclaré, ou racine de l'arbre d'une équipe qui a une mission ou un rôle déclaré) et le chef de toute mission, finie ou non. Un directeur n'est jamais archivé (motif `directeur`, vérifié en premier). Le service l'épingle une fois par `threads.pin` (à la connexion, à chaque changement du registre et toutes les 10 minutes, même si `auto` est coupé) et le note dans `pinnedDirectors` : un directeur désépinglé par l'utilisateur le reste. Un refus de Boite n'est pas retenté avant le redémarrage du service. `directorIds` donne la liste.
+
+Règles (`decideArchive`, pur) : un fil qui n'est pas directeur est archivé si au repos (`idle` ou `done`), non épinglé (`pinned`), pas visé par un message de Bureau en attente, aucun fil en dessous en cours, en file ou en attente, et dernière activité (changement du fil, son rapport, ou celle d'un fil en dessous) plus vieille que le délai. Délai `delaiHeures` pour une équipe Bureau (une mission ou un rôle déclaré), `delaiEtenduHeures` pour les autres fils, qui ne comptent que si `etendu` est vrai. Jamais touchés : fils archivés, chats d'équipe, salons, incognito.
 
 `reglages.json` : `{ "version": 1, "archivage": { "auto": true, "delaiHeures": 6, "etendu": false, "delaiEtenduHeures": 48 } }`, relu à chaque passage. `archivage.jsonl` : une ligne JSON par tentative `{ at, threadId, title, reason, rule, mode, ok, error? }`. Le service fait un passage toutes les 10 minutes (si `auto`), l'état de la vue porte `archives` (dernières 24 h).
 

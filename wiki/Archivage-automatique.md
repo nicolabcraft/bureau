@@ -23,14 +23,18 @@ L'option étendue est coupée par défaut.
 
 ### Jamais archivés
 
+- le directeur d'une équipe Bureau : le chef en haut de l'équipe (rôle `chef` déclaré, ou premier fil de l'arbre) et le chef de toute mission, finie ou non. Même désépinglé, même au repos depuis des mois ;
 - un fil en cours (`running`, `queued`) ;
 - un fil qui attend une réponse (permission ou question) ;
 - un fil en erreur ;
 - un fil épinglé ;
-- le chef d'une mission pas finie (`proposed` ou `validated`) ;
 - un fil qui attend un message de Bureau ;
 - un fil dont un fil en dessous travaille encore, est en file ou attend ;
 - les fils déjà archivés, les chats d'équipe de Boite, les salons, les conversations incognito.
+
+### Le directeur, épinglé d'office
+
+Bureau épingle le directeur de chaque équipe dès qu'il le voit : à son démarrage, quand un chef déclare son rôle ou dépose un plan, et toutes les 10 minutes. Il le fait une seule fois par directeur : si tu le désépingles, il le reste. L'épinglage ne dépend pas de l'archivage automatique : il a lieu même avec `--auto non`.
 
 ## Réglages
 
@@ -56,7 +60,7 @@ Le service fait un passage toutes les 10 minutes quand `auto` est actif. `boite 
 boite bureau-archive --dry-run
 ```
 
-Liste ce qui serait archivé sans rien toucher : un fil par ligne (id, titre, raison), puis le nombre de fils gardés par motif (en cours, attend une réponse, en erreur, épinglés, chef d'une mission pas finie, message de Bureau en attente, équipe encore active, activité récente, hors équipes Bureau) et les réglages utilisés. `--json` donne les mêmes données.
+Liste ce qui serait archivé sans rien toucher : un fil par ligne (id, titre, raison), puis le nombre de fils gardés par motif (directeurs, en cours, attend une réponse, en erreur, épinglés, message de Bureau en attente, équipe encore active, activité récente, hors équipes Bureau) et les réglages utilisés. `--json` donne les mêmes données.
 
 ## Journal
 

@@ -7,7 +7,7 @@ Plugin Boite (manifeste schema 2) en deux morceaux : la fenêtre qui montre le b
 - Choix (la vue doit être DANS Boite, 2026-11-08) : un `service` en runtime `bun` (un seul .js pour toutes les machines) sert une page locale `http://127.0.0.1:<port>` mise à jour en direct (SSE). Le bouton Bureau de la barre latérale, servi par `ui/index.js` (`provides.ui`), l'ouvre dans un onglet du panneau, sans agent ; `/bureau` la rouvre par un agent, utile sur un téléphone.
 - Permissions demandées :
   - `threads.read` : `threads.list`, `threads.get`, événements `thread.created`, `thread.updated`, `turn.started`, `turn.finished`.
-  - `threads.write` : `threads.create`, `turns.start` pour lancer une mission depuis la fenêtre, `threads.archive` pour l'archivage.
+  - `threads.write` : `threads.create`, `turns.start` pour lancer une mission depuis la fenêtre, `threads.archive` pour l'archivage, `threads.pin` pour épingler le directeur de chaque équipe.
   - `ui.reveal` : « Ouvrir la conversation » amène Boite sur le bon fil.
   - `ui` : `ui/index.js` tourne dans la fenêtre de Boite et ouvre l'onglet Bureau (bouton et palette).
 - Pas de `desktopApp`.
