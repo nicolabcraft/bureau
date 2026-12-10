@@ -1,13 +1,18 @@
 /*
  * Characters of the pixel view: look of a person, baked sprite sheets, portrait and small props.
  * Lot L4, docs/vue-pixel.md 2.5. Shares one scope with the other web/pixel files: the public names are
- * SPRITE_W, SPRITE_H, lookFor, bakeSheet, FRAME, WORKER_LOOK, JANITOR_LOOK, drawSprite, drawPortrait and PROPS,
- * everything else here is prefixed `spr`. Declares only, nothing runs at load: sheets and props are
- * baked on first use.
+ * SPRITE_W, SPRITE_H, lookFor, bakeSheet, FRAME, WORKER_LOOK, JANITOR_LOOK, drawSprite, drawSpriteSwing, spritePivot,
+ * drawSpriteFlat, drawPortrait and PROPS, everything else here is prefixed `spr`. Declares only, nothing runs at
+ * load: sheets and props are baked on first use.
  *
  * A sheet is one canvas of FRAME.count frames of 12 x 20 px, side by side. The feet of a person are at
  * the bottom of the frame: drawSprite(g, sheet, frame, x, y) puts the last row at y. Directions are
  * down, up and side (facing right); left is the side frames mirrored (flip = true).
+ *
+ * Picking someone up (moves.js, people.js): dang0 to dang2 are the frames of a person hung by the head, kicking;
+ * squash is the impact, kneel the get-up. Lying on the floor is not a frame: drawSpriteFlat turns a frame by
+ * a quarter turn (a 20 x 12 picture, exact pixels), and drawSpriteSwing leans a frame like a pendulum by moving
+ * its rows sideways (no rotation filter, so no blur).
  */
 
 const SPRITE_W = 12;
@@ -21,7 +26,8 @@ const SPRITE_H = 20;
  */
 const FRAME = {
   down: 0, up: 5, side: 10, sit: 15, sleep: 16, hand0: 17, hand1: 18, hold: 19, str0: 20, str1: 21, read: 22,
-  type0: 23, type1: 24, sitUp: 25, typeUp0: 26, typeUp1: 27, handUp0: 28, handUp1: 29, count: 30,
+  type0: 23, type1: 24, sitUp: 25, typeUp0: 26, typeUp1: 27, handUp0: 28, handUp1: 29,
+  dang0: 30, dang1: 31, dang2: 32, squash: 33, kneel: 34, count: 35,   // dang*: hung by the head, kicking; squash: the impact; kneel: getting up
 };
 
 /** Construction worker for build.js: hard hat, orange vest. */
@@ -133,13 +139,18 @@ const sprBody = {
 };
 /** The last three rows (hips and legs) of a body, per pose. */
 const sprLegs = {
-  down: { n: ['..pppppp..', '..pp..pp..', '.fff..fff.'], a: ['..pppppp..', '.pp....pp.', 'fff....fff'], b: ['..pppppp..', '.pp....pp.', 'fff....fff'], sit: ['..pppppp..', '.pppppppp.', '.ff....ff.'], back: ['.pppppppp.', '.pppppppp.', '..pppppp..'] },
+  down: {
+    n: ['..pppppp..', '..pp..pp..', '.fff..fff.'], a: ['..pppppp..', '.pp....pp.', 'fff....fff'], b: ['..pppppp..', '.pp....pp.', 'fff....fff'],
+    sit: ['..pppppp..', '.pppppppp.', '.ff....ff.'], back: ['.pppppppp.', '.pppppppp.', '..pppppp..'],
+    kA: ['..pppppp..', '.ppp..pp..', 'fff...ff..'], kB: ['..pppppp..', '..pp..ppp.', '..ff...fff'], kC: ['..pppppp..', '..pp..pp..', '..ff..ff..'],   // hung by the head: kicking left, kicking right, together
+  },
   side: { n: ['...pppp...', '...pppp...', '...fffff..'], a: ['...pppp...', '..pp..pp..', '..ff..fff.'], b: ['...pppp...', '...pp.pp..', '..fff.ff..'] },
 };
 
 /**
- * Frames of a sheet in order: a spec each. dir: 'down' | 'up' | 'side'; legs: 'n' | 'a' | 'b' | 'sit' | 'back';
- * arms: see sprArms; dy shifts the upper body (a step bobs, a sleeper bows); eyes: 'closed'.
+ * Frames of a sheet in order: a spec each. dir: 'down' | 'up' | 'side'; legs: 'n' | 'a' | 'b' | 'sit' | 'back' (and
+ * 'kA' | 'kB' | 'kC' for a person hung up); arms: see sprArms; dy shifts the upper body (a step bobs, a sleeper bows);
+ * eyes: 'closed'; mouth: 'open'; lower: n torso rows taken out (the head sinks towards the hips: impact, kneeling).
  */
 const sprSpecs = (() => {
   const list = [];
@@ -165,6 +176,11 @@ const sprSpecs = (() => {
   list.push({ dir: 'up', legs: 'back', dy: 1, arms: 'tyU1' });               // typeUp1
   list.push({ dir: 'up', legs: 'back', dy: 1, arms: 'up0' });                // handUp0
   list.push({ dir: 'up', legs: 'back', dy: 1, arms: 'up1' });                // handUp1
+  list.push({ dir: 'down', legs: 'kA', arms: 'flA', mouth: 'open' });        // dang0: left arm up, kicking left
+  list.push({ dir: 'down', legs: 'kC', arms: 'flC', mouth: 'open', eyes: 'closed' }); // dang1: both arms out, eyes shut
+  list.push({ dir: 'down', legs: 'kB', arms: 'flB', mouth: 'open' });        // dang2: right arm up, kicking right
+  list.push({ dir: 'down', legs: 'sit', arms: 'flare', eyes: 'closed', lower: 4 }); // squash
+  list.push({ dir: 'down', legs: 'sit', arms: 'push', lower: 2 });           // kneel
   return list;
 })();
 
@@ -263,6 +279,19 @@ function sprArms(rows, set, dir, arms) {
     const a = arms === 'tyU0';
     set(13, 1, 'T'); set(13, 8, 'T');
     set(a ? 12 : 13, 0, 'T'); set(a ? 13 : 12, 9, 'T');
+  } else if (arms === 'flA' || arms === 'flB') {   // hung by the head: one arm up, the other swinging
+    const c = arms === 'flA' ? 0 : 9, near = arms === 'flA' ? 1 : 8;
+    for (let r = 10; r <= 13; r++) set(r, near, '.');
+    for (let r = 5; r <= 9; r++) set(r, c, 'T');
+    set(3, c, 's'); set(4, c, 's');
+  } else if (arms === 'flC') {   // both arms thrown out
+    for (const c of [1, 8]) for (let r = 11; r <= 13; r++) set(r, c, '.');
+    for (const c of [0, 9]) { for (let r = 8; r <= 11; r++) set(r, c, 'T'); set(6, c, 's'); set(7, c, 's'); }
+  } else if (arms === 'flare') {   // the impact: hands knocked out to the sides
+    set(13, 1, 'T'); set(13, 8, 'T'); set(13, 0, 's'); set(13, 9, 's');
+  } else if (arms === 'push') {    // getting up: one hand on the floor
+    for (let r = 9; r <= 15; r++) set(r, 0, 'T');
+    set(16, 0, 's');
   }
 }
 
@@ -319,6 +348,16 @@ function sprOutfit(rows, set, look, dir) {
   }
 }
 
+/** Torso rows taken out, in the order they go: the middle of the torso, so the shading and the sleeves stay in step. */
+const sprLowerRows = [10, 11, 9, 12];
+
+/** Takes n torso rows out of a body (rows are the 18 arrays of sprFrame) and puts n empty rows on top: the feet stay where they are. */
+function sprLower(rows, n) {
+  const out = sprLowerRows.slice(0, Math.min(n, sprLowerRows.length)).sort((a, b) => b - a);
+  for (let i = 0; i < out.length; i++) rows.splice(out[i], 1);
+  for (let i = 0; i < out.length; i++) rows.unshift(new Array(10).fill('.'));
+}
+
 const sprW = SPRITE_W;
 const sprH = SPRITE_H;
 
@@ -334,10 +373,12 @@ function sprFrame(look, spec, variant) {
   const set = (r, c, v) => { if (rows[r] && c >= 0 && c < 10) rows[r][c] = v; };
   sprDress(rows, set, look, dir);
   if (spec.eyes === 'closed' && dir === 'down') rows[4] = rows[4].map((c) => (c === 'e' || c === 'u' ? 'm' : c));
+  if (spec.mouth === 'open' && dir === 'down') { set(6, 4, 'e'); set(6, 5, 'e'); }
   const legs = (dir === 'side' ? sprLegs.side : sprLegs.down)[spec.legs || 'n'];
   legs.forEach((s, i) => { rows[15 + i] = s.split(''); });
   sprArms(rows, set, dir, spec.arms);
   sprOutfit(rows, set, look, dir);
+  if (spec.lower) sprLower(rows, spec.lower);
   const grid = new Array(sprW * sprH).fill(null);
   const dy = spec.dy || 0;
   const outfit = look.outfit;
@@ -438,6 +479,65 @@ function bakeSheet(look, variant) {
   g.putImageData(img, 0, 0);
   byVariant[key] = c;
   return c;
+}
+
+/**
+ * Draws a frame leaning like a pendulum hung by the top of its head: feet at (x, y) as drawSprite, `th` radians (positive:
+ * the feet swing to the right, 0: upright). The rows are moved whole, one drawImage each, so the pixels stay exact. The
+ * pivot is row 1 of the frame (the hair, where the hand holds the person) and every row keeps its distance to it.
+ */
+function drawSpriteSwing(g, sheet, frame, x, y, th) {
+  const s = Math.sin(th), c = Math.cos(th);
+  const xi = Math.round(x), yi = Math.round(y);
+  const px = xi - (sprH - 2) * s, py = yi - (sprH - 2) * c;   // the pivot
+  const sx = frame * sprW;
+  for (let r = 0; r < sprH; r++) {
+    const k = r - 1;
+    g.drawImage(sheet, sx, r, sprW, 1, Math.round(px + k * s) - sprW / 2, Math.round(py + k * c), sprW, 1);
+  }
+}
+
+/** Where the pivot of drawSpriteSwing is (the top of the head), for feet at (x, y) leaning by th: { x, y } in a reused object. */
+const sprPivot = { x: 0, y: 0 };
+function spritePivot(x, y, th) {
+  sprPivot.x = Math.round(x) - (sprH - 2) * Math.sin(th);
+  sprPivot.y = Math.round(y) - (sprH - 2) * Math.cos(th);
+  return sprPivot;
+}
+
+/** A quarter turn of an RGBA picture of w x h (a Uint8ClampedArray): the result is h x w. cw: clockwise, else the other way. Pure. */
+function sprTurn(src, w, h, cw) {
+  const out = new Uint8ClampedArray(src.length);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const nx = cw ? h - 1 - y : y, ny = cw ? x : w - 1 - x;
+      const a = (y * w + x) * 4, b = (ny * h + nx) * 4;
+      out[b] = src[a]; out[b + 1] = src[a + 1]; out[b + 2] = src[a + 2]; out[b + 3] = src[a + 3];
+    }
+  }
+  return out;
+}
+
+const sprFlats = new WeakMap(); // sheet -> { left, right }: the lying picture (20 x 12), head on the left or on the right
+
+/**
+ * A person lying on the floor, on their back: the frame FRAME.dang1 (arms thrown out, eyes shut) turned a quarter turn,
+ * 20 px wide and 12 tall, feet line at (x, y), centred on x. `right`: the head is on the right.
+ */
+function drawSpriteFlat(g, sheet, x, y, right) {
+  let both = sprFlats.get(sheet);
+  if (!both) { both = {}; sprFlats.set(sheet, both); }
+  const key = right ? 'right' : 'left';
+  let img = both[key];
+  if (!img) {
+    const src = sheet.getContext('2d').getImageData(FRAME.dang1 * sprW, 0, sprW, sprH);
+    const { c, g: tg } = makeBuffer(sprH, sprW);
+    const turned = tg.createImageData(sprH, sprW);
+    turned.data.set(sprTurn(src.data, sprW, sprH, right));
+    tg.putImageData(turned, 0, 0);
+    img = both[key] = c;
+  }
+  g.drawImage(img, Math.round(x) - (sprH >> 1), Math.round(y) - (sprW - 1));
 }
 
 /** Mirrored copy of a sheet, made on first flip: drawing a flipped frame is then one plain drawImage. */
