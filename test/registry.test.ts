@@ -19,7 +19,7 @@ afterAll(cleanTempDirs);
 
 describe('read and write', () => {
   test('a missing file is an empty registry', () => {
-    expect(readRegistry(tempDir())).toEqual({ version: 1, roles: {}, missions: {}, reports: {}, pendingNotices: [] });
+    expect(readRegistry(tempDir())).toEqual({ version: 1, roles: {}, missions: {}, reports: {}, pendingNotices: [], pinnedDirectors: [] });
   });
 
   test('an update is written atomically and leaves no temporary file or lock', async () => {

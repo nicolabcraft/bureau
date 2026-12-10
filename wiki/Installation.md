@@ -23,7 +23,7 @@ Ensuite, cliquer sur le bouton « Bureau » en bas de la barre latérale : la vu
 | Permission | Pourquoi |
 |---|---|
 | `threads.read` | lister les conversations et suivre leurs changements pour dessiner l'immeuble |
-| `threads.write` | prévenir le chef quand le plan est validé dans la vue (`turns.start`), arrêter le tour d'un agent (`turns.stop`), archiver les fils au repos (`threads.archive`) |
+| `threads.write` | prévenir le chef quand le plan est validé dans la vue (`turns.start`), arrêter le tour d'un agent (`turns.stop`), archiver les fils au repos (`threads.archive`), épingler le directeur de chaque équipe (`threads.pin`) |
 | `ui.reveal` | le bouton « Ouvrir la conversation » amène Boite sur le bon fil |
 | `ui` | le bouton Bureau et l'entrée de palette ouvrent la vue sans agent ; Boite la demande en rouge à l'installation, car le script tourne dans sa fenêtre |
 

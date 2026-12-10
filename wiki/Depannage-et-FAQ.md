@@ -70,7 +70,7 @@ Le service écrit ses messages sur sa sortie d'erreur, préfixés par `[bureau]`
 
 ### Bureau change-t-il mes conversations ?
 
-Il lit les conversations, et il agit seulement quand on le lui demande dans la vue : prévenir le chef après « Valider le plan », arrêter un tour après confirmation, ouvrir une conversation. Il archive aussi les fils au repos selon les règles, avec les gardes de Boite : jamais un fil épinglé, un fil qui travaille ou un fil qui attend une réponse. Tu peux restaurer ce qu'il a archivé. Il n'envoie rien d'autre et ne supprime rien.
+Il lit les conversations, et il agit seulement quand on le lui demande dans la vue : prévenir le chef après « Valider le plan », arrêter un tour après confirmation, ouvrir une conversation. Il archive aussi les fils au repos selon les règles, avec les gardes de Boite : jamais un fil épinglé, un fil qui travaille ou un fil qui attend une réponse. Tu peux restaurer ce qu'il a archivé. Il épingle une fois le directeur de chaque équipe, qu'il n'archive jamais. Il n'envoie rien d'autre et ne supprime rien.
 
 ### Puis-je répondre à une permission depuis la vue ?
 

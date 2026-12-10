@@ -6,6 +6,7 @@ import {
   coreArchiver,
   DEFAULT_SETTINGS,
   decideArchive,
+  directorIds,
   HOUR_MS,
   journalPath,
   parseSettings,
@@ -23,7 +24,7 @@ import {
 import { runCommand } from '../src/commands';
 import type { ThreadRow } from '../src/core-types';
 import type { Mission } from '../src/model';
-import { emptyRegistry, type Registry } from '../src/registry';
+import { emptyRegistry, readRegistry, type Registry } from '../src/registry';
 import { startService, type Service } from '../src/service';
 import { capture, cleanTempDirs, fakeCore, TOKEN, tempDir, thread, waitFor, type FakeCore } from './helpers';
 
@@ -77,7 +78,8 @@ describe('what is archived (Bureau teams)', () => {
     idleFor('child', hours, { parentThreadId: 'chef', ...extra }),
   ];
 
-  test('a finished child and an idle chef with no mission, at rest for more than 6 h', () => {
+  test('a finished child and an idle thread with no mission, at rest for more than 6 h', () => {
+    // `chef` declared itself agent here: it is no director.
     const decisions = decide(team(7), bureauRegistry('chef'));
     expect(archivedIds(decisions)).toEqual(['chef', 'child']);
     expect(decisions.child).toMatchObject({ archive: true, rule: 'bureau', delayHours: 6 });
@@ -85,10 +87,12 @@ describe('what is archived (Bureau teams)', () => {
     expect(decisions.chef!.reason).toBe('au repos depuis 7 h (délai 6 h)');
   });
 
-  test('the chef of a finished mission', () => {
+  test('the team of a finished mission, but never its chef', () => {
     const registry = bureauRegistry();
     registry.missions.m1 = mission('m1', 'chef', 'done');
-    expect(archivedIds(decide(team(7), registry))).toEqual(['chef', 'child']);
+    const decisions = decide(team(7), registry);
+    expect(archivedIds(decisions)).toEqual(['child']);
+    expect(decisions.chef).toMatchObject({ archive: false, keep: 'directeur' });
   });
 
   test('a manager attached by a chef link, once its report is old enough', () => {
@@ -144,12 +148,32 @@ describe('what is never archived', () => {
     expect(alone({ pinned: false }).archive).toBe(true);
   });
 
-  test('the chef of a mission that is not finished (proposed or validated)', () => {
-    for (const status of ['proposed', 'validated'] as const) {
+  test('a director: the chef of a mission, finished or not', () => {
+    for (const status of ['proposed', 'validated', 'done'] as const) {
       const registry = bureauRegistry();
       registry.missions.m1 = mission('m1', 't', status);
-      expect(alone({}, registry)).toMatchObject({ archive: false, keep: 'chef-mission' });
+      expect(alone({}, registry)).toMatchObject({ archive: false, keep: 'directeur' });
     }
+  });
+
+  test('a director: a declared chef, even unpinned and at rest for months', () => {
+    const registry = emptyRegistry();
+    registry.roles.t = { role: 'chef', service: null, files: [], at: 1 };
+    expect(decide([idleFor('t', 24 * 90, { pinned: false })], registry).t).toMatchObject({ archive: false, keep: 'directeur', reason: 'directeur de son équipe : jamais archivé' });
+  });
+
+  test('a director: the root of a Bureau team, where someone below declared a role', () => {
+    const rows = [idleFor('root', 100), idleFor('mgr', 100, { parentThreadId: 'root' }), idleFor('kid', 100, { parentThreadId: 'mgr' })];
+    const decisions = decide(rows, bureauRegistry('kid'));
+    expect(decisions.root).toMatchObject({ archive: false, keep: 'directeur' });
+    expect(archivedIds(decisions)).toEqual(['kid', 'mgr']);
+    expect([...directorIds({ threads: rows, registry: bureauRegistry('kid'), now: NOW })]).toEqual(['root']);
+  });
+
+  test('no director outside Bureau teams: the extended option archives a plain root', () => {
+    const rows = [idleFor('root', 100), idleFor('kid', 100, { parentThreadId: 'root' })];
+    expect(archivedIds(decide(rows, emptyRegistry(), settings({ extended: true })))).toEqual(['kid', 'root']);
+    expect(directorIds({ threads: rows, registry: emptyRegistry(), now: NOW }).size).toBe(0);
   });
 
   test('a thread a Bureau message waits for', () => {
@@ -437,6 +461,56 @@ describe('service', () => {
   });
 });
 
+describe('directors pinned by default', () => {
+  async function startPins(registry: Record<string, unknown>, rows: ThreadRow[] = liveRows) {
+    const dataDir = tempDir();
+    writeFileSync(join(dataDir, 'registre.json'), JSON.stringify({ version: 1, roles: { chef: { role: 'chef', service: null, files: [], at: 1 } }, ...registry }));
+    const fake = fakeCore({ 'threads.list': () => rows, 'projects.list': () => [], 'threads.pin': (params) => ({ ...rows.find((row) => row.id === (params as { threadId: string }).threadId), pinned: true }) });
+    cores.push(fake);
+    const service = await startService({ dataDir, page: '<p>x</p>', version: '0.0.0', port: 0, debounceMs: 20, pollMs: 50, log: () => {}, coreUrl: fake.url, token: TOKEN, archiver: null, archiveEveryMs: 0 });
+    services.push(service);
+    await waitFor(() => service.snapshot().core === 'connected', 'the core');
+    const pins = () => fake.calls.filter((call) => call.method === 'threads.pin').map((call) => call.params);
+    return { dataDir, fake, pins };
+  }
+  /** A registry change wakes the service, then the pins it would make have had time to go out. */
+  async function nudge(dataDir: string) {
+    const path = join(dataDir, 'registre.json');
+    const raw = JSON.parse(readFileSync(path, 'utf8'));
+    writeFileSync(path, JSON.stringify({ ...raw, reports: { other: { text: 'x', at: 1 } } }));
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+
+  test('the director is pinned once at connection, and noted in the registry', async () => {
+    const { dataDir, pins } = await startPins({});
+    await waitFor(() => readRegistry(dataDir).pinnedDirectors.includes('chef'), 'the note in the registry');
+    expect(pins()).toEqual([{ threadId: 'chef', pinned: true }]);
+    await nudge(dataDir);
+    expect(pins()).toHaveLength(1);
+  });
+
+  test('a director the user unpinned stays unpinned', async () => {
+    const { dataDir, pins } = await startPins({ pinnedDirectors: ['chef'] });
+    await nudge(dataDir);
+    expect(pins()).toEqual([]);
+  });
+
+  test('a director already pinned is only noted', async () => {
+    const rows = liveRows.map((row) => (row.id === 'chef' ? { ...row, pinned: true } : row));
+    const { dataDir, pins } = await startPins({}, rows);
+    await waitFor(() => readRegistry(dataDir).pinnedDirectors.includes('chef'), 'the note in the registry');
+    expect(pins()).toEqual([]);
+  });
+
+  test('only directors: no agent and no thread outside Bureau teams is pinned', async () => {
+    const rows = [...liveRows, thread('plain', { createdAt: 4, updatedAt: hoursAgo(50) })];
+    const { dataDir, pins } = await startPins({}, rows);
+    await waitFor(() => readRegistry(dataDir).pinnedDirectors.length > 0, 'the note in the registry');
+    await nudge(dataDir);
+    expect(pins().map((params) => (params as { threadId: string }).threadId)).toEqual(['chef']);
+  });
+});
+
 describe('boite bureau-archive', () => {
   function setup() {
     const dataDir = tempDir();
@@ -470,7 +544,7 @@ describe('boite bureau-archive', () => {
     const data = JSON.parse(out.join('\n'));
     expect(data.dryRun).toBe(true);
     expect(data.candidates.map((entry: Decision) => entry.threadId)).toEqual(['done1']);
-    expect(data.kept.map((entry: Decision) => entry.keep).sort()).toEqual(['en-cours', 'equipe-active']);
+    expect(data.kept.map((entry: Decision) => entry.keep).sort()).toEqual(['directeur', 'en-cours']);
   });
 
   test('a real run archives through threads.archive, says so and journals it', async () => {

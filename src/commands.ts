@@ -441,11 +441,11 @@ async function bureauRapport(args: string[], ctx: CommandContext): Promise<numbe
 // ---------------------------------------------------------------------------
 
 const KEEP_LABEL: Record<KeepReason, string> = {
+  directeur: 'directeurs (jamais archivés)',
   'en-cours': 'en cours',
   'attend-reponse': 'attend une réponse',
   erreur: 'en erreur',
   epingle: 'épinglés',
-  'chef-mission': 'chef d\'une mission pas finie',
   'message-en-attente': 'message de Bureau en attente',
   'equipe-active': 'équipe encore active',
   recent: 'activité récente',
