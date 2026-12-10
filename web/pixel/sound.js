@@ -18,7 +18,7 @@ const SOUND = { on: true, ready: false };
 const sndKey = 'bureau.son';
 const sndMasterGain = 0.25;
 const sndMaxVoices = 8;
-const sndGap = { step: 90, type: 90 };   // minimal ms between two plays of a name, default below
+const sndGap = { step: 90, type: 90, alarm: 400 };   // minimal ms between two plays of a name, default below
 const sndGapDefault = 150;
 
 let sndCtx = null;
@@ -177,6 +177,13 @@ const sndRecipes = {
     return Math.max(end, sndTone(o, t, 128, 0.28, 'square', 0.18, 105));
   },
   click: (o, t) => sndTone(o, t, 1500, 0.02, 'square', 0.25, 900),
+  // small events of office life (incidents.js)
+  alarm: (o, t) => Math.max(sndTone(o, t, 880, 0.17, 'square', 0.18), sndTone(o, t + 0.2, 660, 0.17, 'square', 0.18)),
+  hiss: (o, t) => sndHiss(o, t, 0.5, 'highpass', 3500, 0.35, 6000),
+  splat: (o, t) => Math.max(sndHiss(o, t, 0.12, 'lowpass', 700, 0.5, 200), sndTone(o, t, 160, 0.1, 'sine', 0.4, 70)),
+  coo: (o, t) => Math.max(sndTone(o, t, 420, 0.12, 'sine', 0.35, 330), sndTone(o, t + 0.14, 390, 0.14, 'sine', 0.35, 300)),
+  flap: (o, t) => sndHiss(o, t, 0.18, 'bandpass', 1800, 0.3, 900, 0.8),
+  party: (o, t) => Math.max(sndTone(o, t, 523, 0.14, 'triangle', 0.4), sndTone(o, t + 0.12, 659, 0.14, 'triangle', 0.4), sndTone(o, t + 0.24, 784, 0.14, 'triangle', 0.4), sndTone(o, t + 0.36, 1047, 0.3, 'triangle', 0.45)),
 };
 
 function soundPlay(name, opts) {

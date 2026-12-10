@@ -1074,6 +1074,46 @@ Rework de l'écran du 2026-12-07 (option A « Signal net », choisie par Nicolas
 - En-tête : icônes Lucide sur « Qui m'attend », « Plan de mission », « Vue avancée », « Plan technique » et le son (volume-2, volume-x : « Son », « Muet ») ; sur téléphone, les icônes seules. Un bouton enfoncé n'est plus vert plein. Les compteurs ont un cadre fin. Les messages passent en bas de la scène.
 - La puce d'étage en haut à droite de la scène (`#puce`, `updateFloorChip`) est retirée : la plaque de l'étage et la barre disent la même chose.
 
+### 2.18 Événements de vie : `incidents.js`
+
+De petits événements pour rire, sans effet sur le travail : alarme incendie, café renversé, crise d'imprimante, anniversaire, livraison de pizzas, pigeon. Un seul à la fois dans l'immeuble, seulement sur l'étage affiché (palier 0), jamais pendant un trajet entre étages (`p.trip > 0`). Chargé juste après `janitors.js`.
+
+```js
+// incidents.js
+function incidentsInit()                         // reads the setting (localStorage bureau.evenements), called by booInit before uiInit
+function incidentsOn() -> boolean                // the switch « Petits événements de la vie du bureau »
+function incidentsSetOn(on) -> boolean           // stores '1' or '0'; turning it off ends the current event cleanly
+function incidentsTrigger(kind) -> { ok, kind } | { ok: false, why, text }   // demo and tests: bypasses the draw timer, the 45 min fire cooldown and the birthday minimum
+function incidentsState() -> { on, kind, timer }
+function incidentsTick(dt)                       // called by booSim after tickTalk: draw timer, director of the current event
+function incidentsDrawables(fl) -> [{ sy, draw(g, T) }]   // bin, puddle, cake, boxes, pigeon, courier (pushed by janitorsDrawables)
+function drawIncidents(g, fl, T)                 // overlay after drawParticles: red wash, beacons, anger marks, own bubbles (one call line in floor.js)
+// pure, tested in test/incidents.test.ts
+function incGap(r) -> seconds                    // 240 to 540
+function incEligible(kind, ctx) -> boolean
+function incChoose(kinds, r) -> kind | null      // weighted, the fire alarm is the rarest
+function incSlot(k, doorX, width) -> { x, y }    // places on the pavement in front of the building
+function incIsOn(saved) -> boolean               // anything but '0'
+// janitors.js
+function janitorsErrand(fl, stops, hooks) -> crew | null   // sends a cleaner with a tool (extinguisher, mop) to stops, hooks onStart, onWork, onDone
+function janitorsErrandAbort(j)
+// boot.js
+window.__pixel.incident(kind), window.__pixel.incidents()
+```
+
+- Constantes en tête de fichier : tirage toutes les `INC_GAP_MIN` à `INC_GAP_MAX` s (4 à 9 min), alarme au plus une fois par `INC_FIRE_COOL` (45 min). Un tirage sans événement possible est repris après `INC_RETRY` s.
+- Alarme : une personne au repos (`idle` ou `done`) s'énerve (« Ras le bol ! »), jette des papiers dans une poubelle métallique posée sur une case libre (contre un mur de préférence, la liaison escalier ascenseur est vérifiée), flammes et fumée par les particules du moteur, plafonniers rouges clignotants, bandeau discret « Alarme incendie : évacuation de l'étage » (`#incBandeau`). Tout l'étage descend par l'escalier (`personTravel` vers le rez-de-chaussée) et attend sur le trottoir devant l'immeuble (`incSlot`). Un agent de nettoyage éteint avec un extincteur (nuage blanc), puis tout le monde remonte à sa place (ascenseur ou escalier). L'étage reste vide pendant l'alerte.
+- Café renversé près de la machine : flaque brune, l'agent de nettoyage vient avec une serpillière, la flaque rétrécit puis disparaît.
+- Imprimante : des feuilles s'envolent, quelqu'un les ramasse en râlant.
+- Anniversaire : un gâteau sur une table de la cafétéria, 3 à 5 personnes au repos se rassemblent, bulles « Joyeux anniversaire ! ».
+- Pizzas : un livreur arrive par l'ascenseur avec des boîtes, les pose à la cafétéria et repart.
+- Pigeon : sur le rebord d'une vitre du mur du fond, quelqu'un s'approche, il s'envole.
+- Aucun effet sur le travail : les vrais états gardent la priorité. Si l'état d'une personne change pendant un événement, `setPersonState` annule son comportement (`personCancel`) et elle retourne à son poste comme d'habitude. La bulle ambre de celui qui attend reste visible. Les événements ne recrutent que des personnes au repos.
+- Coupure : réglage coupé, étage quitté ou bâtiment qui change, `incEnd` termine proprement (bandeau retiré, case de la poubelle libérée, équipe de nettoyage rappelée, participants relâchés), chacun reprend sa vie normale et rien ne reste à l'écran.
+- `prefers-reduced-motion` (`REDUCED`) : plafonniers rouges fixes, moins de particules. Le son (alarme, sifflement, éclaboussure, roucoulement, battement, fête) suit le bouton « Son » : rien s'il est coupé.
+- Réglage : bouton « Réglages » (engrenage Lucide, libellé masqué sur téléphone) dans l'en-tête, panneau avec l'interrupteur « Petits événements de la vie du bureau » (« Alarme incendie, café renversé... pour rire, sans effet sur le travail »), activé par défaut, gardé dans `localStorage` sous `bureau.evenements` (`'1'` ou `'0'`). Échap et un clic ailleurs ferment le panneau et rendent le focus au bouton. En démo (`?demo=1`) ou avec `?evenements=test`, le panneau ajoute « Provoquer un événement » (une ligne par événement).
+- Géométrie : la table de la cafétéria est lue comme `floor.js` la dessine (`x * 8 + 8`, `y * 8 + 4`) ; si `floor.js` change, ajuster `incTable`.
+
 ## 3. Vérification
 
 ### 3.1 Commandes
