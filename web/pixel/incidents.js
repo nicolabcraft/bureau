@@ -123,12 +123,12 @@ function incFacing(fx, fy, tx, ty) {
 
 /**
  * A cell for the metal bin of the fire: free, not a Spot, away from the side doorways, preferably against a wall, and one that leaves
- * the stairs and the lift connected. Returns { cx, cy, stand: { cx, cy } } (stand: where somebody throws the papers, south first), or null.
+ * the stairs and the lift connected. The cafeteria first: that is where people at rest are, so the fire starts soon. Returns { cx, cy, stand: { cx, cy } } (stand: where somebody throws the papers, south first), or null.
  * `occupied(cx, cy)` (optional) says where somebody stands now. Does not change the plan.
  */
 function incBinCell(plan, occupied) {
   const spots = incSpotKeys(plan), anchors = [];
-  for (const name of ['printer', 'coffee', 'window', 'micro']) if (plan.spots[name] && plan.spots[name][0]) anchors.push(plan.spots[name][0]);
+  for (const name of ['coffee', 'micro', 'printer', 'window']) if (plan.spots[name] && plan.spots[name][0]) anchors.push(plan.spots[name][0]);
   anchors.push({ x: plan.cols >> 1, y: 8 });
   const stairs = plan.spots.stairs[0], lift = plan.spots.lift[0];
   for (const a of anchors) {
@@ -233,6 +233,11 @@ function incFree(p, fl) {
 function incAtRest(p, fl) {
   const s = p.info && p.info.state;
   return (s === 'idle' || s === 'done') && !p.inCouncil && incFree(p, fl);
+}
+
+/** People sorted by distance (in px, along the axes) to a point of the plan, nearest first; a new array. */
+function incNearRest(list, x, y) {
+  return list.slice().sort((a, b) => Math.abs(a.x - x) + Math.abs(a.y - y) - Math.abs(b.x - x) - Math.abs(b.y - y));
 }
 
 function incRestList(fl, exclude) {
@@ -478,11 +483,17 @@ function incSendExtinguisher(inc) {
 
 function* incFireDirector(inc) {
   const fl = inc.fl;
-  incAssign(inc, inc.culprit, incArsonist);
-  let t = 0;
+  if (!incAssign(inc, inc.culprit, incArsonist)) inc.culpritGone = true;
+  let t = 0, tries = 0;
   while (!inc.thrown && t < 70) {
     t += (yield) || 0.016;
-    if (inc.culpritGone) return;
+    if (!inc.culpritGone) continue;
+    // The angry one was taken back by its real life (a state change wins): the nearest other person at rest takes over.
+    const next = incNearRest(incRestList(fl, [inc.culprit]), inc.bin.x, inc.bin.y)[0];
+    if (!next || ++tries > 3) return;
+    inc.culprit = next;
+    inc.culpritGone = false;
+    if (!incAssign(inc, next, incArsonist)) inc.culpritGone = true;
   }
   if (!inc.thrown) return;
   INC.lastFire = INC.clock;
@@ -877,7 +888,8 @@ function incSetup(kind, fl, forced) {
     if (!rest.length) return null;
     const cell = incBinCell(plan, incOccupied(fl));
     if (!cell) return null;
-    inc.culprit = pick(rest);
+    // The angry one is a person at rest near the bin (one of the two nearest): the fire starts within seconds.
+    inc.culprit = pick(incNearRest(rest, cell.cx * 8, cell.cy * 8).slice(0, 2));
     inc.bin = { cx: cell.cx, cy: cell.cy, x: cell.cx * 8 + 4, y: cell.cy * 8 + 7, stand: cell.stand };
     inc.binIdx = cell.cy * plan.cols + cell.cx;
     plan.blocked[inc.binIdx] = 1;
