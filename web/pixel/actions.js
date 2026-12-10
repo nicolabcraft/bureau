@@ -46,13 +46,14 @@ function* actToSpot(p, s) {
   p.pose = 'stand';
 }
 
-/** Walks in front of a seat (sofa, bench), then steps onto it: feet at (s.px, s.py), seated facing the viewer. */
+/** Walks in front of a seat (sofa, bench), then steps onto it: feet at (s.px, s.py), seated facing the way the Spot says (the room: seen from behind). */
 function* actSitAt(p, s) {
   yield* personWalkTo(p, s.x, s.y);
   yield* personStepTo(p, s.px, s.py, 20);
   p.cx = s.x;
   p.cy = s.y;
-  p.dir = 'down';
+  p.sitFace = s.f || 'down';
+  p.dir = p.sitFace;
   p.pose = 'sit';
   p.seated = true;
   p.seatId = null;
@@ -103,7 +104,7 @@ function* actType(p) {
   for (;;) {
     p.pose = 'type';
     yield* actWait(rnd(10, 22));
-    if (p.seated && p.info && p.info.role !== 'chef' && rnd(0, 1) < 0.2) {
+    if (p.seated && p.dir !== 'up' && p.info && p.info.role !== 'chef' && rnd(0, 1) < 0.2) {   // no stretch frame seen from behind: at a desk the person keeps typing
       p.pose = 'str';
       p.act = 'stretch';
       yield* actWait(2.4);
@@ -141,6 +142,7 @@ function* actCouncilWork(p) {
 }
 
 function* actRead(p) {
+  if (p.seated && p.dir === 'up') { yield* actWait(rnd(3, 5)); return; }   // seen from behind at a desk: there is no reading frame, the person just stays seated
   p.prop = p.look.glasses ? 'book' : 'paper';
   p.pose = 'read';
   p.dir = 'down';
@@ -263,6 +265,7 @@ function* actPlants(p) {
 }
 
 function* actStretch(p) {
+  if (p.seated && p.dir === 'up') { yield* actWait(rnd(2.2, 3.4)); return; }   // seated at a desk, seen from behind: no stretch frame from that side
   p.dir = 'down';
   p.pose = 'str';
   yield* actWait(rnd(2.2, 3.4));

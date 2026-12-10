@@ -115,7 +115,7 @@ function flrFurn(plan, kind) { return plan.furniture.filter((f) => f.kind === ki
 
 /* ------------------------------ the baked decor ------------------------------ */
 
-function flrPaintFloorLayer(g, plan) {
+function flrPaintFloorLayer(g, plan, kind) {
   const W = plan.width, geo = flrGeo(plan);
   rect(g, 0, 0, W, 352, 'night');
   for (let x = 8; x < W - 8; x += 16) rect(g, x, 16, 1, 248, 'ink');
@@ -153,10 +153,31 @@ function flrPaintFloorLayer(g, plan) {
   for (const x of [0, W - 8]) { flrStone(g, x, 320, 8, 16); rect(g, x, 335, 8, 1, 'concD'); }   // the hall floor goes on through the doorways
   for (const s of flrFurn(plan, 'sofa')) {
     const x = s.x * 8, y = s.y * 8;
-    rect(g, x - 6, y + 8, 92, 26, 'ink'); rect(g, x - 5, y + 9, 90, 24, 'carpA');
-    for (let k = x - 5; k < x + 85; k += 6) rect(g, k, y + 9, 1, 24, 'carpB');
+    rect(g, x - 6, y - 8, 92, 24, 'ink'); rect(g, x - 5, y - 7, 90, 22, 'carpA');   // the rug lies in front of the sofa, on the room side
+    for (let k = x - 5; k < x + 85; k += 6) rect(g, k, y - 7, 1, 22, 'carpB');
   }
   for (const t of flrFurn(plan, 'table')) { const x = t.x * 8 + 8; rect(g, x - 8, 312, 40, 16, 'ink'); rect(g, x - 7, 313, 38, 14, 'woodD'); }
+  flrPaintLight(g, plan, kind);
+}
+
+/**
+ * The one light of the floor comes from the windows of the back wall: a pane of light on the floor under each of them, sliding down and to the
+ * right (the shadows of every piece of furniture fall the same way). Faint at dawn and dusk, none at night.
+ */
+function flrPaintLight(g, plan, kind) {
+  const a0 = kind === 'day' ? 0.16 : kind === 'night' ? 0 : 0.11;
+  if (a0 <= 0) return;
+  const wins = [];
+  for (const o of plan.offices) wins.push([o.rect.x * 8 + 48, 32]);
+  for (const s of plan.spots.window) wins.push([s.x * 8 - 8, 24]);
+  if (!plan.offices.length) wins.push([40, 32], [104, 32]);
+  for (const [wx, ww] of wins) {
+    for (let t = 0; t < 46; t++) {
+      g.globalAlpha = a0 * (1 - t / 46);
+      rect(g, wx + ((t * 0.55) | 0), 16 + t, ww, 1, 'white');
+    }
+  }
+  g.globalAlpha = 1;
 }
 
 function flrPaintWindow(g, sk, kind, x, w) {
@@ -167,12 +188,13 @@ function flrPaintWindow(g, sk, kind, x, w) {
     if (kind === 'night' && (i + x) % 3 === 0) rect(g, x + i + 1, 13 - bh + 1, 1, 1, 'lamp');
   }
   rect(g, x + (w >> 1), 3, 1, 10, 'steelL');
+  rect(g, x - 2, 13, w + 4, 1, 'steelL'); rect(g, x - 2, 14, w + 4, 1, 'steel');   // sill
 }
 
 function flrPaintWallLayer(g, plan, kind) {
   const W = plan.width, geo = flrGeo(plan), sk = flrSky[kind] || flrSky.day, cb = geo.cb;
   // back wall: face, mullions, windows
-  rect(g, 0, 0, W, 16, 'steelD'); rect(g, 0, 0, W, 2, 'steel'); rect(g, 0, 14, W, 2, 'ink');
+  rect(g, 0, 0, W, 16, 'steelD'); rect(g, 0, 0, W, 2, 'steel'); rect(g, 0, 0, W, 1, 'steelL'); rect(g, 0, 14, W, 2, 'ink');   // top face of the wall, its face, the skirting
   for (let x = 32; x < W; x += 32) rect(g, x, 2, 1, 12, 'night');
   for (const o of plan.offices) {
     const x0 = o.rect.x * 8;
@@ -217,7 +239,10 @@ function flrPaintWallLayer(g, plan, kind) {
     flrVWall(g, x, 72, 192, prev === acc || !i ? acc : prev, acc); flrVWall(g, x + w - 8, 72, 192, acc, i < rooms.length - 1 ? next : acc);
     flrHWall(g, x, 256, doorX - x, acc, true); flrHWall(g, doorX + 24, 256, x + w - doorX - 24, acc, true);
     rect(g, doorX, 256, 2, 8, 'ink'); rect(g, doorX + 22, 256, 2, 8, 'ink');
-    rect(g, rm.header.x, rm.header.y, rm.header.w, 22, 'ink'); rect(g, rm.header.x, rm.header.y, rm.header.w, 2, acc);
+    rect(g, rm.header.x, rm.header.y, rm.header.w, 22, 'ink'); rect(g, rm.header.x + 1, rm.header.y + 2, rm.header.w - 2, 19, 'night'); rect(g, rm.header.x, rm.header.y, rm.header.w, 2, acc);   // face of the back wall
+    rect(g, rm.header.x, rm.header.y + 20, rm.header.w, 2, 'ink');
+    flrShadow(g, rm.header.x + 3, rm.header.y + 22, rm.header.w, 3);                    // cast by the wall onto the carpet
+    flrShadow(g, x + 8, 96, 3, 160);                                                      // and by its left partition
   });
   if (plan.open.rect.w > 0) { const o = plan.open.rect, w = Math.min(o.w * 8, 92); rect(g, o.x * 8, 74, w, 13, 'ink'); rect(g, o.x * 8, 74, w, 2, 'steelL'); }
   // cafeteria wall: slate tiles, drawers under the counter, plaque, fixtures (the moving parts are drawn with the furniture)
@@ -229,22 +254,26 @@ function flrPaintWallLayer(g, plan, kind) {
       rect(g, xs, y + 7, xe - xs, 1, 'night'); if (x >= 8) rect(g, x, y, 1, 8, 'night'); rect(g, xs + 1, y, Math.max(0, xe - xs - 2), 1, 'steel');
     }
   }
+  flrShadow(g, 53, cb + 24, 128, 3);
   rect(g, 50, cb + 14, 128, 3, 'woodL'); rect(g, 50, cb + 14, 128, 1, 'parqA'); rect(g, 50, cb + 17, 128, 7, 'woodD'); rect(g, 50, cb + 23, 128, 1, 'ink');
   for (let x = 52; x < 176; x += 21) { rect(g, x, cb + 18, 19, 5, 'wood'); rect(g, x, cb + 18, 19, 1, 'woodL'); rect(g, x, cb + 22, 19, 1, 'night'); rect(g, x + 8, cb + 19, 4, 1, 'lamp'); rect(g, x + 8, cb + 20, 4, 1, 'woodL'); }
   rect(g, 52, cb + 2, 46, 12, 'ink'); rect(g, 52, cb + 2, 3, 12, 'lamp'); rect(g, 55, cb + 2, 43, 1, 'steel');
   rect(g, 164, cb + 12, 12, 2, 'steelL'); rect(g, 164, cb + 13, 12, 1, 'steel'); rect(g, 168, cb + 6, 2, 6, 'steelL'); rect(g, 168, cb + 6, 5, 1, 'steelL'); rect(g, 166, cb + 9, 3, 2, 'glass');
   rect(g, 117, cb + 10, 4, 4, 'white'); rect(g, 121, cb + 11, 1, 2, 'white'); rect(g, 170, cb + 10, 4, 4, 'lampHi');
   const fr = { x: 24, y: 264 };   // fridge: two doors, handles, magnets, feet
+  flrShadow(g, fr.x + 20, fr.y + 8, 3, 25); flrShadow(g, fr.x + 3, fr.y + 32, 20, 3);
   rect(g, fr.x, fr.y, 20, 32, 'ink'); rect(g, fr.x + 1, fr.y + 1, 18, 30, 'steelL'); rect(g, fr.x + 1, fr.y + 1, 18, 2, 'white'); rect(g, fr.x + 15, fr.y + 1, 4, 30, 'steel'); rect(g, fr.x + 1, fr.y + 11, 18, 1, 'steel'); rect(g, fr.x + 1, fr.y + 12, 18, 1, 'white');
-  rect(g, fr.x + 13, fr.y + 4, 2, 5, 'steelD'); rect(g, fr.x + 13, fr.y + 15, 2, 9, 'steelD'); rect(g, fr.x + 4, fr.y + 3, 4, 3, 'lamp'); rect(g, fr.x + 9, fr.y + 5, 3, 3, 'red'); rect(g, fr.x + 5, fr.y + 16, 5, 4, 'glassHi'); rect(g, fr.x, fr.y + 30, 20, 2, 'steelD');
+  rect(g, fr.x, fr.y - 2, 20, 2, 'steelL'); rect(g, fr.x, fr.y - 2, 20, 1, 'white'); rect(g, fr.x + 13, fr.y + 4, 2, 5, 'steelD'); rect(g, fr.x + 13, fr.y + 15, 2, 9, 'steelD'); rect(g, fr.x + 4, fr.y + 3, 4, 3, 'lamp'); rect(g, fr.x + 9, fr.y + 5, 3, 3, 'red'); rect(g, fr.x + 5, fr.y + 16, 5, 4, 'glassHi'); rect(g, fr.x, fr.y + 30, 20, 2, 'steelD');
   for (const vx of [208, 240]) {   // vending machines
     const v = { x: vx, y: 264, w: 28, h: 32 };
+    flrShadow(g, v.x + v.w, v.y + 8, 3, 25); flrShadow(g, v.x + 3, v.y + v.h, v.w, 3);
     rect(g, v.x, v.y, v.w, v.h, 'ink'); rect(g, v.x + 1, v.y + 1, v.w - 2, v.h - 2, 'steelD'); rect(g, v.x + 1, v.y + 1, v.w - 2, 1, 'steel'); rect(g, v.x + 2, v.y + 3, v.w - 12, v.h - 13, 'glassHi'); rect(g, v.x + 3, v.y + 4, v.w - 14, v.h - 15, 'night');
     for (let r = 0; r < 4; r++) {
       rect(g, v.x + 3, v.y + 8 + r * 5, v.w - 14, 1, 'steelD');
       for (let c = 0; c < 3; c++) rect(g, v.x + 4 + c * 4, v.y + 5 + r * 5, 3, 3, ['red', 'lamp', 'leaf', 'glass', 'pot', 'white'][(r * 3 + c + v.x) % 6]);
     }
     rect(g, v.x + v.w - 8, v.y + 4, 5, 10, 'steel'); rect(g, v.x + v.w - 7, v.y + 6, 3, 2, 'screen'); for (let k = 0; k < 3; k++) rect(g, v.x + v.w - 7, v.y + 10 + k * 2, 3, 1, 'steelL');
+    rect(g, v.x, v.y - 2, v.w, 2, 'steelL'); rect(g, v.x, v.y - 2, v.w, 1, 'white');
     rect(g, v.x + 4, v.y + v.h - 7, v.w - 8, 4, 'ink'); rect(g, v.x + 5, v.y + v.h - 6, v.w - 10, 1, 'steelD');
   }
   // hall: wall band and the two toilet doors
@@ -257,19 +286,31 @@ function flrPaintWallLayer(g, plan, kind) {
   });
   for (const m of flrFurn(plan, 'meet')) {
     const mx = m.x * 8 + 8, my = 160;   // table of 96 x 24 px with six chairs, papers and a lamp
+    flrShadow(g, mx + 3, my + 24, 96, 3); flrShadow(g, mx + 96, my + 6, 3, 18);
     for (let k = 0; k < 3; k++) for (const cy of [my - 12, my + 26]) { rect(g, mx + 8 + k * 28, cy, 16, 10, 'steelD'); rect(g, mx + 8 + k * 28, cy + (cy < my ? 0 : 6), 16, 4, 'steel'); }
     rect(g, mx, my, 96, 24, 'ink'); rect(g, mx + 1, my + 1, 94, 19, 'wood'); rect(g, mx + 1, my + 1, 94, 2, 'woodL'); rect(g, mx + 1, my + 20, 94, 3, 'woodD');
     rect(g, mx + 10, my + 6, 12, 7, 'white'); rect(g, mx + 12, my + 8, 8, 1, 'steelL'); rect(g, mx + 44, my + 8, 10, 3, 'lamp'); rect(g, mx + 70, my + 5, 6, 6, 'white'); rect(g, mx + 78, my + 9, 4, 4, 'lampHi');
   }
   for (const o of flrFurn(plan, 'lounge')) {
     const x = o.x * 8, y = o.y * 8, w = o.w * 8, h = o.h * 8, cx = x + (w >> 1);
+    // two banquettes face each other: the upper one is seen from the front (its back against the far side), the lower one from behind
     const sofa = (yy, up) => {
-      rect(g, x + 10, yy, w - 20, 16, 'ink'); rect(g, x + 11, yy + 1, w - 22, 14, 'carpA'); rect(g, x + 11, yy + (up ? 1 : 11), w - 22, 4, 'carpB');
-      for (let xx = x + 11; xx < x + w - 11; xx += 18) rect(g, xx, yy + (up ? 5 : 1), 1, 9, 'ink');
-      rect(g, x + 8, yy + 1, 4, 14, 'ink'); rect(g, x + 9, yy + 2, 2, 12, 'carpB'); rect(g, x + w - 12, yy + 1, 4, 14, 'ink'); rect(g, x + w - 11, yy + 2, 2, 12, 'carpB');
+      const sw = w - 20;
+      flrShadow(g, x + 13, yy + 16, sw, 3); flrShadow(g, x + 10 + sw, yy + 4, 3, 13);
+      rect(g, x + 10, yy, sw, 16, 'ink');
+      if (up) {
+        rect(g, x + 11, yy + 1, sw - 2, 2, 'steel'); rect(g, x + 11, yy + 3, sw - 2, 4, 'carpB');                      // top of the backrest, its face
+        rect(g, x + 11, yy + 7, sw - 2, 5, 'carpA'); rect(g, x + 11, yy + 12, sw - 2, 3, 'night');                      // seat, its front
+        for (let xx = x + 11; xx < x + w - 11; xx += 18) rect(g, xx, yy + 3, 1, 12, 'ink');
+      } else {
+        rect(g, x + 11, yy + 1, sw - 2, 5, 'carpA'); rect(g, x + 11, yy + 6, sw - 2, 2, 'steel'); rect(g, x + 11, yy + 8, sw - 2, 7, 'carpB');   // seat, top of the backrest, its back
+        for (let xx = x + 11; xx < x + w - 11; xx += 18) rect(g, xx, yy + 1, 1, 5, 'ink');
+      }
+      for (const ax of [x + 8, x + w - 12]) { rect(g, ax, yy + 1, 4, 14, 'ink'); rect(g, ax + 1, yy + 2, 2, 12, 'carpB'); rect(g, ax + 1, yy + 2, 2, 1, 'steel'); }
     };
     sofa(y + 10, true); sofa(y + h - 26, false);
     const ty = y + (h >> 1) - 8;
+    flrShadow(g, cx - 15, ty + 16, 36, 3); flrShadow(g, cx + 18, ty + 4, 3, 12);
     rect(g, cx - 18, ty, 36, 16, 'ink'); rect(g, cx - 17, ty + 1, 34, 13, 'woodL'); rect(g, cx - 17, ty + 1, 34, 1, 'parqA'); rect(g, cx - 17, ty + 12, 34, 2, 'woodD'); rect(g, cx - 8, ty + 4, 6, 5, 'white'); rect(g, cx + 4, ty + 5, 5, 4, 'pot'); rect(g, cx + 4, ty + 5, 5, 1, 'lampHi');
     g.drawImage(flrSpr().plant, x + 2, ty); g.drawImage(flrSpr().plant, x + w - 18, ty);
   }
@@ -281,12 +322,11 @@ function flrPaintWallLayer(g, plan, kind) {
   // tables with two chairs, cups and napkins; bench in the hall
   for (const tf of flrFurn(plan, 'table')) {
     const tx = tf.x * 8 + 8, ty = 308;
+    flrShadow(g, tx + 3, ty + 12, 27, 3); flrShadow(g, tx + 24, ty + 3, 3, 9);
     for (const cx of [tx - 8, tx + 26]) { rect(g, cx, ty + 1, 6, 11, 'ink'); rect(g, cx + 1, ty + 2, 4, 9, 'steelD'); rect(g, cx + 1, ty + 2, 4, 2, 'steel'); rect(g, cx + 1, ty + 9, 4, 2, 'night'); }
     rect(g, tx, ty, 24, 12, 'ink'); rect(g, tx + 1, ty + 1, 22, 8, 'wood'); rect(g, tx + 1, ty + 1, 22, 1, 'woodL'); rect(g, tx + 1, ty + 9, 22, 2, 'woodD'); rect(g, tx + 3, ty + 10, 2, 2, 'ink'); rect(g, tx + 19, ty + 10, 2, 2, 'ink');
     rect(g, tx + 5, ty + 3, 4, 4, 'white'); rect(g, tx + 9, ty + 4, 1, 2, 'white'); rect(g, tx + 14, ty + 3, 5, 3, 'lampHi'); rect(g, tx + 13, ty + 6, 4, 2, 'red');
   }
-  const bx = geo.W - 112;
-  rect(g, bx, 322, 32, 3, 'woodL'); rect(g, bx, 325, 32, 5, 'woodD'); rect(g, bx + 1, 330, 3, 2, 'ink'); rect(g, bx + 29, 330, 3, 2, 'ink'); rect(g, bx, 322, 32, 1, 'parqA');
   // entrance strip: slate wall; glass door with a step on the ground floor, a big window above; floor lamp; ashtray
   const ey = geo.ey, dx = geo.dx;
   rect(g, 8, ey, geo.W - 16, 16, 'steelD'); rect(g, 8, ey, geo.W - 16, 3, 'steel'); rect(g, 8, ey + 3, geo.W - 16, 1, 'ink');
@@ -341,7 +381,7 @@ function flrStatic(fl, kind) {
   const b = hit ? hit.buf : makeBuffer(W, BLOCK);
   if (hit && (b.c.width !== W)) { b.c.width = W; b.g.imageSmoothingEnabled = false; }
   b.g.clearRect(0, 0, W, BLOCK);
-  flrPaintFloorLayer(b.g, fl.plan);
+  flrPaintFloorLayer(b.g, fl.plan, kind);
   flrPaintWallLayer(b.g, fl.plan, kind);
   flrPaintSlab(b.g, W, PLATE_H);
   if (fl.hasAbove) flrPaintShadow(b.g, W);
@@ -541,24 +581,97 @@ function flrCouncilTable(g, fl, c) {
 
 /* ------------------------------ furniture pieces ------------------------------ */
 
-function flrChair(g, px, y) {
+function flrCouncilChair(g, px, y) {
   rect(g, px - 8, y - 15, 16, 8, 'ink'); rect(g, px - 7, y - 14, 14, 6, 'steelD'); rect(g, px - 7, y - 14, 14, 1, 'steel'); rect(g, px - 7, y - 9, 14, 1, 'night');
   rect(g, px - 9, y - 10, 2, 6, 'ink'); rect(g, px + 7, y - 10, 2, 6, 'ink'); rect(g, px - 9, y - 10, 1, 1, 'steel'); rect(g, px + 8, y - 10, 1, 1, 'steel');
 }
 
-/** Desk seen from the front: the monitor shows its BACK to the viewer, the screen light falls on the face of the person behind it. */
+/** Soft cast shadow (the one light comes from the windows of the back wall: shadows fall down and to the right). Ink at a low alpha, never a new colour. */
+function flrShadow(g, x, y, w, h) {
+  g.globalAlpha = 0.24; rect(g, x, y, w, h, 'ink'); g.globalAlpha = 1;
+}
+
+/** The person seated at desk d (feet on the desk's seat, seen from behind), or null: the seat is empty, or the person is away or on its way. */
+function flrSitter(d) {
+  const p = d.ownerId ? personById(d.ownerId) : null;
+  return p && p.seated && p.seatId === d.id && p.present && p.visible ? p : null;
+}
+
+/**
+ * Office chair seen from behind (the person faces the wall): pulled out when somebody sits on it, its backrest covers their lower back (the chair
+ * is drawn after the person); slid against the desk when the seat is empty, only the backrest shows over the front panel.
+ */
+function flrChair(g, d, pulled) {
+  const cx = d.x + (d.w >> 1), top = d.y + (pulled ? 12 : 8), h = pulled ? 7 : 8;   // pulled: the backrest only covers the lower back of the person
+  if (!pulled) flrShadow(g, cx - 4, d.y + 16, 12, 3);
+  rect(g, cx - 7, top, 14, h, 'ink'); rect(g, cx - 6, top + 1, 12, h - 2, 'steelD'); rect(g, cx - 6, top + 1, 12, 1, 'steel');
+  rect(g, cx - 6, top + h - 2, 12, 1, 'night'); rect(g, cx - 7, top + 1, 1, 3, 'steel'); rect(g, cx + 6, top + 1, 1, 3, 'steel');   // arm rests
+  if (pulled) {
+    flrShadow(g, cx - 3, d.y + 22, 11, 3);
+    rect(g, cx - 1, d.y + 19, 2, 2, 'night'); rect(g, cx - 5, d.y + 21, 10, 1, 'steelD'); rect(g, cx - 5, d.y + 22, 2, 1, 'ink'); rect(g, cx + 3, d.y + 22, 2, 1, 'ink');
+  } else {
+    rect(g, cx - 4, d.y + 16, 8, 1, 'steelD'); rect(g, cx - 4, d.y + 17, 2, 1, 'ink'); rect(g, cx + 2, d.y + 17, 2, 1, 'ink');
+  }
+}
+
+// What a screen shows: 'work' code, 'wait' an amber question mark, 'queue' three dots, 'done' a green tick, 'error' a red cross mark, 'idle' standby, 'off' nobody.
+const flrScreenOf = { running: 'work', waiting: 'wait', queued: 'queue', done: 'done', error: 'error', idle: 'idle' };
+const flrGlyphQ = [1, 0, 2, 0, 0, 1, 3, 1, 2, 2, 1, 3, 1, 5];                          // '?' on a 4 x 6 grid: x, y pairs
+const flrGlyphTick = [3, 4, 4, 5, 5, 6, 6, 5, 7, 4, 8, 3, 9, 2, 10, 1];                // a tick, drawn two pixels high
+
+/** Monitor seen from the front, centred on cx, its frame bottom row at y. 16 x 10 frame, 14 x 8 screen. */
+function flrScreen(g, d, cx, y, mode, T) {
+  const sx = cx - 7, sy = y - 8;
+  rect(g, cx - 8, y - 9, 16, 10, 'steelD'); rect(g, cx - 8, y - 9, 16, 1, 'steel'); rect(g, cx + 7, y - 8, 1, 9, 'night');
+  rect(g, cx - 1, y + 1, 2, 2, 'steel'); rect(g, cx - 3, y + 3, 6, 1, 'steelL');             // neck and foot
+  const blink = REDUCED || ((T * 2) | 0) % 2 === 0;
+  if (mode === 'off' || mode === 'idle') {
+    rect(g, sx, sy, 14, 8, 'ink'); rect(g, sx + 2, sy + 1, 3, 1, 'night'); rect(g, sx + 1, sy + 2, 2, 1, 'night');
+    if (mode === 'idle') rect(g, cx + 4, y, 2, 1, 'lamp');                                  // standby light of a screen asleep
+    return;
+  }
+  if (mode === 'work') {
+    rect(g, sx, sy, 14, 8, 'screenD');
+    const base = REDUCED ? 3 : Math.floor(T * 3.4), c = d.code;
+    for (let r = 0; r < 3; r++) {
+      const k = ((base + r * 3 + (d.x >> 3)) % 8) * 4, ind = c[k] * 2, len = c[k + 1], ry = sy + 1 + r * 2;
+      rect(g, sx + 1 + ind, ry, len, 1, 'screen');
+      const left = 12 - ind - len - c[k + 2], tail = Math.min(c[k + 3], left);
+      if (tail > 0) rect(g, sx + 1 + ind + len + c[k + 2], ry, tail, 1, r % 2 ? 'lampHi' : 'glassHi');
+    }
+    if (blink) rect(g, sx + 1, sy + 7, 2, 1, 'lampHi');
+  } else if (mode === 'wait') {
+    rect(g, sx, sy, 14, 8, 'ink'); rect(g, sx, sy, 14, 1, 'woodD'); rect(g, sx, sy + 7, 14, 1, 'woodD');
+    const c = blink ? 'lampHi' : 'lamp';
+    for (let k = 0; k < flrGlyphQ.length; k += 2) rect(g, sx + 5 + flrGlyphQ[k], sy + 1 + flrGlyphQ[k + 1], 1, 1, c);
+  } else if (mode === 'queue') {
+    rect(g, sx, sy, 14, 8, 'screenD');
+    const on = REDUCED ? 1 : ((T * 1.5) | 0) % 3;
+    for (let i = 0; i < 3; i++) rect(g, sx + 3 + i * 4, sy + 3, 2, 2, i === on ? 'screen' : 'steel');
+  } else if (mode === 'done') {
+    rect(g, sx, sy, 14, 8, 'screenD');
+    for (let k = 0; k < flrGlyphTick.length; k += 2) rect(g, sx + flrGlyphTick[k] - 1, sy + flrGlyphTick[k + 1], 1, 2, 'leafL');
+  } else {   // error
+    rect(g, sx, sy, 14, 8, 'ink'); rect(g, sx, sy, 14, 1, 'brick'); rect(g, sx, sy + 7, 14, 1, 'brick');
+    const c = blink ? 'red' : 'brick';
+    rect(g, sx + 6, sy + 1, 2, 4, c); rect(g, sx + 6, sy + 6, 2, 1, c);
+  }
+}
+
+/**
+ * Desk seen three quarters from the front: its top, its front panel and the screen towards the viewer; the person sits south of it (back to us), so
+ * the screen says the state of whoever works at it (the agent of the desk, whether or not they are at it right now).
+ */
 function flrDrawDesk(g, fl, d, T, part) {
   // part (works.js, a desk being put up or taken down): bit 1 the shadow and the legs, bit 2 the top and the front panel, bit 4 what stands on it.
   if (part === undefined) part = 7;
   const x = d.x, y = d.y, w = d.w;
-  const occ = d.ownerId ? personById(d.ownerId) : null;
-  const on = !!(occ && occ.seated && occ.present && occ.visible);
-  const st = on && occ.info ? occ.info.state : null;
-  if (part & 1) rect(g, x + 3, y + 12, w, 2, 'ink');                                                // shadow on the floor
+  if (part & 1) { flrShadow(g, x + 3, y + 12, w, 3); flrShadow(g, x + w, y + 6, 3, 6); }          // on the floor, down and to the right
   if (part & 2) {
-    rect(g, x, y, w, 8, 'wood'); rect(g, x, y, w, 1, 'woodL'); rect(g, x, y + 1, w, 1, 'parqA'); rect(g, x + w - 1, y, 1, 8, 'woodD');
+    rect(g, x, y, w, 8, 'woodL'); rect(g, x, y, 1, 8, 'wallMid'); rect(g, x, y, w, 1, 'parqA'); rect(g, x + w - 1, y, 1, 8, 'wood');
     const gr = d.grain;   // wood grain: five strokes (x, y, width) worked out once in flrBuildPieces
-    for (let k = 0; k < 15; k += 3) rect(g, x + gr[k], y + gr[k + 1], gr[k + 2], 1, 'woodL');
+    for (let k = 0; k < 15; k += 3) rect(g, x + gr[k], y + gr[k + 1], gr[k + 2], 1, 'parqA');
+    rect(g, x, y + 7, w, 1, 'wood');                                                              // the edge of the top
     rect(g, x, y + 8, w, 4, 'woodD'); rect(g, x, y + 8, w, 1, 'wood'); rect(g, x + 1, y + 11, w - 2, 1, 'ink');                  // front panel
     rect(g, x + 3, y + 9, 14, 3, 'wood'); rect(g, x + 3, y + 9, 14, 1, 'woodL'); rect(g, x + 9, y + 10, 3, 1, 'lamp');
     rect(g, x + w - 17, y + 9, 14, 3, 'wood'); rect(g, x + w - 17, y + 9, 14, 1, 'woodL'); rect(g, x + w - 11, y + 10, 3, 1, 'lamp');
@@ -567,27 +680,14 @@ function flrDrawDesk(g, fl, d, T, part) {
     rect(g, x + 5, y + 7, w - 10, 2, 'woodD'); rect(g, x + 5, y + 7, w - 10, 1, 'wood');
   }
   if (!(part & 4)) return;
-  const cx = x + w / 2;
-  let sc = null;
-  if (on) { if (st === 'running') sc = 'screen'; else if (st === 'waiting') sc = ((T * 2) | 0) % 2 ? 'lampHi' : 'lamp'; else if (st === 'error') sc = 'red'; }
-  rect(g, x + 3, y + 2, 6, 5, 'white'); rect(g, x + 3, y + 2, 6, 1, 'steelL'); rect(g, x + 4, y + 4, 4, 1, 'steel'); rect(g, x + 5, y + 6, 4, 1, 'steelL');   // papers
-  rect(g, x + w - 12, y + 3, 3, 2, 'ink'); rect(g, x + w - 12, y + 3, 3, 1, 'steel');                                                             // mouse
-  rect(g, x + 11, y + 3, 4, 4, 'white'); rect(g, x + 15, y + 4, 1, 2, 'white'); rect(g, x + 11, y + 3, 4, 1, 'steelL');                           // mug
-  if (on && st === 'running' && ((T * 3) | 0) % 2) rect(g, x + 12, y + 1, 1, 1, 'white');
-  if (d.lamp) { rect(g, x + w - 8, y + 3, 3, 1, 'steelD'); rect(g, x + w - 7, y, 1, 3, 'steelD'); rect(g, x + w - 9, y - 1, 5, 2, fl.lampsOn && on ? 'lampHi' : 'steelL'); }
-  rect(g, cx - 9, y - 3, 18, 9, 'ink'); rect(g, cx - 8, y - 2, 16, 7, 'steel'); rect(g, cx - 8, y - 2, 16, 1, 'steelL'); rect(g, cx + 7, y - 2, 1, 7, 'steelD'); rect(g, cx - 8, y + 4, 16, 1, 'steelD');
-  rect(g, cx - 1, y, 3, 3, 'steelL'); rect(g, cx, y + 1, 1, 1, 'steelD'); rect(g, cx + 3, y - 1, 4, 1, 'steelD');                                  // back of the monitor: vent, foot
-  rect(g, cx - 6, y + 6, 12, 1, 'steelL'); rect(g, cx - 6, y + 7, 12, 1, 'ink');
-  if (sc) {
-    rect(g, cx - 8, y - 4, 16, 1, sc); rect(g, cx + 6, y + 3, 1, 1, 'screen');
-    const fy = y + 4;   // light of the screen on the face of the person behind it
-    rect(g, cx - 3, fy - 11, 1, 1, sc); rect(g, cx - 3, fy - 9, 1, 1, sc); rect(g, cx + 2, fy - 11, 1, 1, sc); rect(g, cx + 2, fy - 9, 1, 1, sc);
-    rect(g, cx - 1, fy - 7, 1, 1, sc); rect(g, cx + 1, fy - 7, 1, 1, sc);
+  const cx = x + (w >> 1), a = d.ownerId ? fl.agents.get(d.ownerId) : null;
+  rect(g, x + 3, y + 2, 5, 4, 'white'); rect(g, x + 3, y + 2, 5, 1, 'steelL'); rect(g, x + 4, y + 4, 3, 1, 'steel');                  // papers
+  rect(g, x + 10, y + 3, 3, 3, 'white'); rect(g, x + 13, y + 4, 1, 1, 'white'); rect(g, x + 10, y + 3, 3, 1, 'steelL');                // mug
+  rect(g, cx - 6, y + 5, 12, 2, 'steelL'); rect(g, cx - 6, y + 6, 12, 1, 'steel'); rect(g, cx + 8, y + 5, 2, 2, 'steelL');             // keyboard, mouse
+  if (d.lamp) {
+    rect(g, x + w - 5, y - 4, 1, 9, 'steelD'); rect(g, x + w - 8, y - 5, 5, 2, fl.lampsOn && a ? 'lampHi' : 'steelL'); rect(g, x + w - 7, y + 4, 3, 1, 'steelD');
   }
-  if (on && occ.pose === 'type' && st === 'running') {
-    const k = ((T * 9) | 0) % 2;
-    rect(g, cx - 12, y - 1 + k, 2, 2, occ.look.skin); rect(g, cx + 10, y - k, 2, 2, occ.look.skin);   // hands over the edge of the monitor
-  }
+  flrScreen(g, d, cx, y, a ? flrScreenOf[a.state] || 'idle' : 'off', T);
 }
 
 function flrBoardDraw(g, x, y, p) {
@@ -599,7 +699,7 @@ function flrBoardDraw(g, x, y, p) {
   if (p > 0.75) rect(g, x + 52, y + 6, Math.round(Math.min(1, (p - 0.75) * 4) * 14), 1, 'steel');
 }
 
-function flrPiece(list, sy, x, y, w, h, draw) { list.push({ x, y, w, h, sy, draw }); }
+function flrPiece(list, sy, x, y, w, h, draw) { const piece = { x, y, w, h, sy, draw }; list.push(piece); return piece; }
 
 function flrBuildPieces(fl) {
   const plan = fl.plan, list = [];
@@ -608,8 +708,10 @@ function flrBuildPieces(fl) {
     d.lamp = d.where.indexOf('office:') === 0 || d.id.endsWith('#0') || hash('lamp' + d.id) % 2 === 0;
     d.grain = new Int16Array(15);   // wood grain of the top: x, y, width of five strokes (the draw loop makes no string)
     for (let k = 0; k < 5; k++) { const hh = hash('gr' + d.x + d.y + k); d.grain[k * 3] = 2 + (hh % (d.w - 12)); d.grain[k * 3 + 1] = 2 + ((hh >>> 8) % 5); d.grain[k * 3 + 2] = 6 + (hh % 5); }
+    d.code = new Uint8Array(32);    // eight lines of code for the screen: indent, length, gap, tail
+    for (let k = 0; k < 8; k++) { const hh = hash('cd' + d.id + k); d.code[k * 4] = hh % 3; d.code[k * 4 + 1] = 2 + ((hh >>> 4) % 6); d.code[k * 4 + 2] = 1 + ((hh >>> 8) % 2); d.code[k * 4 + 3] = (hh >>> 12) % 5; }
     // d.work is set by works.js while workers put the desk up or take it down: it says which parts show (and a fade for a site without workers).
-    flrPiece(list, d.y + 12, d.x, d.y - 6, d.w, 42, (g, T) => {
+    flrPiece(list, d.y + 12, d.x, d.y - 10, d.w + 3, 40, (g, T) => {
       const k = d.work;
       if (!k) { flrDrawDesk(g, fl, d, T); return; }
       if (k.part === 0) return;
@@ -617,23 +719,26 @@ function flrBuildPieces(fl) {
       flrDrawDesk(g, fl, d, T, k.part);
       if (k.alpha < 1) g.globalAlpha = 1;
     });
-    flrPiece(list, d.y + 2, d.x + 12, d.y - 15, 16, 16, (g) => {
+    // the chair is drawn after the person who sits on it (flrChairDepths moves its depth each frame)
+    d.chair = flrPiece(list, d.y + 17, d.x + 12, d.y + 8, 16, 18, (g) => {
       const k = d.work;
-      if (!k) { flrChair(g, Math.round(d.x + d.w / 2), d.y); return; }
+      const pulled = !!flrSitter(d);
+      if (!k) { flrChair(g, d, pulled); return; }
       if (!k.chair) return;
       if (k.alpha < 1) g.globalAlpha = k.alpha > 0 ? k.alpha : 0;
-      flrChair(g, Math.round(d.x + d.w / 2), d.y);
+      flrChair(g, d, pulled);
       if (k.alpha < 1) g.globalAlpha = 1;
     });
   }
   for (const f of flrFurn(plan, 'plant')) {
     const x = f.x * 8, y = f.y * 8;
-    flrPiece(list, y + 8, x, y - 7, 16, 15, (g) => g.drawImage(flrSpr().plant, x, y - 7));
+    flrPiece(list, y + 8, x, y - 7, 19, 18, (g) => { flrShadow(g, x + 5, y + 6, 14, 3); g.drawImage(flrSpr().plant, x, y - 7); });
   }
   for (const f of flrFurn(plan, 'printer')) {
     const px = f.x * 8;
     flrPiece(list, 24, px, 12, 24, 22, (g) => {
       const y = 12;
+      flrShadow(g, px + 3, y + 22, 24, 3); flrShadow(g, px + 24, y + 11, 3, 11);
       rect(g, px, y + 8, 24, 14, 'steelL'); rect(g, px, y + 8, 24, 2, 'white'); rect(g, px + 2, y + 10, 20, 8, 'steel'); rect(g, px + 4, y + 3, 16, 6, 'steelD'); rect(g, px + 17, y + 12, 3, 2, 'screen');
       const p = fl.fx.print;
       if (p > 0) { const o = Math.min(1, p / 2); rect(g, px + 6, y + 14, 12, Math.round(2 + o * 7), 'white'); rect(g, px + 6, y + 14 + Math.round(2 + o * 7), 12, 1, 'steelL'); } else rect(g, px + 5, y + 15, 14, 2, 'white');
@@ -647,7 +752,7 @@ function flrBuildPieces(fl) {
     flrPiece(list, t.y + t.h + 1, t.x, t.y, t.w, t.h + 2, (g) => flrCouncilTable(g, fl, cr));
     for (const s of cr.seats) {
       const front = s.f === 'down';   // behind the table, facing us: the chair is behind the person; seen from behind: in front of it
-      flrPiece(list, front ? s.py - 2 : s.py + 1, s.px - 9, s.py - 19, 18, 22, (g) => flrChair(g, s.px, front ? s.py - 4 : s.py + 3));
+      flrPiece(list, front ? s.py - 2 : s.py + 1, s.px - 9, s.py - 19, 18, 22, (g) => flrCouncilChair(g, s.px, front ? s.py - 4 : s.py + 3));
     }
   }
   for (const f of flrFurn(plan, 'clock')) {
@@ -660,17 +765,29 @@ function flrBuildPieces(fl) {
       rect(g, x + 5 + hx, 8 + hy, 1, 1, 'ink'); rect(g, x + 5 + mx, 8 + my, 1, 1, 'steelD'); rect(g, x + 5 + (mx >> 1), 8 + (my >> 1), 1, 1, 'steelD');
     });
   }
-  for (const s of flrFurn(plan, 'sofa')) {   // sofa: the back first, seat and arms after the people sitting on it
-    const x = s.x * 8, y = s.y * 8;
-    flrPiece(list, y + 6, x - 2, y, 84, 10, (g) => {
-      rect(g, x - 2, y, 84, 10, 'ink'); rect(g, x, y + 1, 80, 8, 'carpA'); rect(g, x, y + 1, 80, 1, 'steel');
-      for (let k = 0; k < 4; k++) { rect(g, x + 1 + k * 19, y + 2, 18, 7, 'carpB'); rect(g, x + 1 + k * 19, y + 2, 18, 1, 'carpA'); }
+  // The sofa of the cafeteria stands with its back to the entrance wall: seen from behind, the people sit facing the room (their backs are to us).
+  // The seat first (behind the people), then the backrest and the arms after them, so that the backrest covers their lower back.
+  for (const sf of flrFurn(plan, 'sofa')) {
+    const x = sf.x * 8, y = sf.y * 8;
+    flrPiece(list, y + 10, x - 4, y + 2, 88, 14, (g) => {
+      rect(g, x - 2, y + 2, 84, 14, 'ink'); rect(g, x, y + 3, 80, 9, 'carpB'); rect(g, x, y + 3, 80, 1, 'carpA');
+      for (let k = 1; k < 4; k++) rect(g, x + k * 20 - 1, y + 3, 1, 9, 'ink');
     });
-    flrPiece(list, y + 18, x - 3, y + 5, 86, 15, (g) => {
-      rect(g, x - 3, y + 8, 86, 10, 'ink'); rect(g, x - 2, y + 9, 84, 8, 'carpA'); rect(g, x - 2, y + 9, 84, 1, 'steel');
-      for (let k = 1; k < 4; k++) rect(g, x + k * 19, y + 10, 1, 6, 'ink');
-      rect(g, x - 3, y + 5, 5, 13, 'ink'); rect(g, x - 2, y + 6, 3, 11, 'carpB'); rect(g, x + 78, y + 5, 5, 13, 'ink'); rect(g, x + 79, y + 6, 3, 11, 'carpB');
-      rect(g, x + 2, y + 18, 3, 2, 'ink'); rect(g, x + 75, y + 18, 3, 2, 'ink');
+    flrPiece(list, y + 14, x - 5, y + 4, 92, 12, (g) => {
+      rect(g, x - 3, y + 9, 86, 7, 'ink'); rect(g, x - 2, y + 10, 84, 5, 'carpA'); rect(g, x - 2, y + 10, 84, 1, 'steel'); rect(g, x - 2, y + 14, 84, 1, 'night');
+      for (let k = 1; k < 4; k++) rect(g, x + k * 20 - 1, y + 11, 1, 3, 'ink');
+      for (const ax of [x - 5, x + 77]) { rect(g, ax, y + 5, 8, 11, 'ink'); rect(g, ax + 1, y + 6, 6, 9, 'carpB'); rect(g, ax + 1, y + 6, 6, 1, 'steel'); }
+    }).sy = y + 14;
+  }
+  // The bench of the hall is against the same wall: a plank, then its front panel and legs after the people.
+  for (const bn of flrFurn(plan, 'bench')) {
+    const x = bn.x * 8;
+    flrPiece(list, 326, x - 1, 320, 34, 10, (g) => {
+      rect(g, x, 321, 32, 9, 'ink'); rect(g, x + 1, 322, 30, 7, 'woodL'); rect(g, x + 1, 322, 30, 1, 'wallMid'); rect(g, x + 1, 328, 30, 1, 'wood');
+    });
+    flrPiece(list, 334, x - 1, 329, 36, 8, (g) => {
+      flrShadow(g, x + 3, 334, 31, 2);
+      rect(g, x, 329, 32, 5, 'woodD'); rect(g, x, 329, 32, 1, 'wood'); rect(g, x, 333, 32, 1, 'ink'); rect(g, x + 1, 334, 3, 2, 'ink'); rect(g, x + 28, 334, 3, 2, 'ink');
     });
   }
   // wall equipment with a moving part: microwave light, coffee drip, cooler bubbles
@@ -918,6 +1035,16 @@ function floorToScreen(fl, cam, x, y) {
 
 /* ------------------------------ rendering ------------------------------ */
 
+/** Depth of the chair of each desk: after the person who sits on it (it covers their lower back), before one who stands up in front of it. */
+function flrChairDepths(plan) {
+  for (let i = 0; i < plan.desks.length; i++) {
+    const d = plan.desks[i];
+    if (!d.chair) continue;
+    const p = flrSitter(d);
+    d.chair.sy = p && (p.pose === 'str' || p.pose === 'read') ? d.sit.y - 1 : p ? d.sit.y + 1 : d.y + 17;
+  }
+}
+
 const flrSort = [];
 function flrSortPieces(list) {
   for (let i = 1; i < list.length; i++) {   // insertion sort: the list is nearly sorted from one frame to the next, and it is stable
@@ -941,6 +1068,7 @@ function flrDrawFloor(g, fl, cam, T, kind, plateSeen) {
     flrDrawDoors(g, fl);
     const list = flrSort;
     list.length = 0;
+    flrChairDepths(fl.plan);
     for (const o of floorDrawables(fl)) list.push(o);
     for (const o of peopleDrawables(fl)) list.push(o);
     if (fl.works && fl.works.length) for (const o of worksDrawables(fl)) list.push(o);   // workers and cartons (works.js): not people
@@ -1224,15 +1352,15 @@ function drawFloorLabels(tg, fl, cam, T) {
     flrSetBox(flrX(o.x * 8), flrY(74), w * z, 13 * z);
     flrPut(tg, ctx, flrFit('Postes libres', Math.floor(((w - 6) * z) / tf)), 'wallHi', tf, flrX(o.x * 8 + 3), flrY(74) + Math.round((13 * z - lineH) / 2), 'l', bubbles);
   }
-  // names under the desks, in the colour of the state (dimmed while the person is away), in a column of 64 px
+  // names under the chair of each desk (the person sits south of the desk), in the colour of the state (dimmed while the person is away), in a column of 64 px
   const maxW = Math.floor((64 * z) / tf) - 4;   // the plate adds two pixels on each side
   for (const d of plan.desks) {
     if (!d.ownerId || d.work || d.where.indexOf('office:') === 0) continue;   // the panel of the chef carries its name; no name on a desk still in works
     const a = fl.agents.get(d.ownerId), p = personById(d.ownerId), seated = !!(p && p.seated && p.present);
     if (!a) continue;
     const colour = flrStateColour(a, seated), cx = flrX(d.x + d.w / 2);
-    flrSetBox(cx - 32 * z, flrY(d.y + 14) - tf, 64 * z, 32 * z);
-    flrPutBlock(tg, ctx, flrLines(a.title, maxW, 2), colour, flrNamePlate(a), tf, cx, flrY(d.y + 14), bubbles);
+    flrSetBox(cx - 32 * z, flrY(d.y + 25) - tf, 64 * z, 21 * z);   // under the chair, above the screen of the next row
+    flrPutBlock(tg, ctx, flrLines(a.title, maxW, 2), colour, flrNamePlate(a), tf, cx, flrY(d.y + 25), bubbles);
   }
   // panels of the chefs
   for (const o of plan.offices) {

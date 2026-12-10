@@ -11,7 +11,8 @@
  *
  * Units. x, y: feet in plan px of person.floor; cx, cy: the cell of the last waypoint. In a tower (tz set,
  * visible false) wx is the plan x and wy the world y of the feet. A person at a desk has its feet at
- * (desk.x + 20, desk.y + 4); on a sofa or a bench at (spot.px, spot.py).
+ * desk.sit = (desk.x + 20, desk.y + 18), SOUTH of the desk and seen from behind (desk.facing 'up'); on a sofa or a bench at (spot.px, spot.py),
+ * seen from behind too (their back is against the wall of the entrance).
  *
  * Time. A behaviour is a generator; the driver passes the seconds that passed to next(), which `yield`
  * returns inside (tier 2 floors are stepped four times a second with the time they missed). A person on a
@@ -56,6 +57,7 @@ function pplMake(info, targetId) {
     arrival: false, arriving: false, deliverPending: false, gone: false, faults: 0,
     sheet: null, sheetV: undefined, dr: null, inCab: false, held: false,
     inCouncil: false, cs: -1, csFloor: null, seatFace: 'down',   // council room (ppl council section): in the room, claimed slot and its floor, facing of the seat
+    sitFace: 'down',                                             // facing on a sofa or a bench (actions.js actSitAt sets it from the Spot)
   };
   p.dr = { sy: 0, draw: (g, T) => pplDraw(g, p, p.x, p.y, T) };
   return p;
@@ -111,7 +113,7 @@ function pplPlace(p, fl) {
   pplBindDesk(p);
   const d = p.desk;
   if (d) {
-    p.x = d.x + 20; p.y = d.y + 4; p.cx = d.seat.x; p.cy = d.seat.y;
+    p.x = d.sit.x; p.y = d.sit.y; p.cx = d.seat.x; p.cy = d.seat.y;
     p.dir = d.facing || 'down'; p.seated = true; p.seatId = d.id; p.pose = 'sit';
   } else if (pplInSession(p, fl)) {
     pplCouncilPlace(p, fl);
@@ -448,9 +450,9 @@ function* personWalkTo(p, cx, cy) {
   p.pose = 'stand';
 }
 
-/** Turns p towards another person (a seated person keeps facing their screen). */
+/** Turns p towards another person (a seated person keeps the way their seat faces: their screen, the table, the room). */
 function personFaceTo(p, other) {
-  if (p.seated) { p.dir = p.inCouncil ? p.seatFace : p.desk && p.seatId ? p.desk.facing || 'down' : 'down'; return; }
+  if (p.seated) { p.dir = p.inCouncil ? p.seatFace : p.desk && p.seatId ? p.desk.facing || 'down' : p.sitFace; return; }
   const dx = other.x - p.x;
   const dy = other.y - p.y;
   p.dir = Math.abs(dx) > Math.abs(dy) * 1.3 ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
@@ -503,7 +505,7 @@ function* pplGoSeatBody(p) {
   }
   if (p.seated && p.seatId === d.id) return;
   yield* personWalkTo(p, d.seat.x, d.seat.y);
-  yield* personStepTo(p, d.x + 20, d.y + 4, 24);
+  yield* personStepTo(p, d.sit.x, d.sit.y, 24);
   p.cx = d.seat.x;
   p.cy = d.seat.y;
   p.dir = d.facing || 'down';
@@ -1089,7 +1091,7 @@ function pplRelayout(p) {
   }
   if (p.seated && p.desk && p.desk.id === old) {
     const d = p.desk;
-    p.x = d.x + 20; p.y = d.y + 4; p.cx = d.seat.x; p.cy = d.seat.y;
+    p.x = d.sit.x; p.y = d.sit.y; p.cx = d.seat.x; p.cy = d.seat.y;
   } else {
     const c = freeCellNear(plan, p.cx, p.cy);
     p.cx = c[0]; p.cy = c[1]; p.x = c[0] * CELL + 4; p.y = c[1] * CELL + 7;

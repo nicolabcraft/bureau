@@ -276,7 +276,7 @@ function advBuildStations(lay, lf) {
   for (const d of plan.desks) {
     const dl = lf.desks.get(d.id);
     if (!dl) continue;
-    add(d.x + 20, d.y + 4, dl.x, 'back', dl, true);
+    add(d.sit.x, d.sit.y, dl.x, 'back', dl, true);   // the feet of the seated person on the plan: the station matches the plan position
     add(d.approach.x * CELL + 4, d.approach.y * CELL + 7, dl.x, 'front', dl, false);
   }
   const names = Object.keys(plan.spots);

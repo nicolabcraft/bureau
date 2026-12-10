@@ -12,7 +12,7 @@ const PUBLIC = [
 
 type Rect = { x: number; y: number; w: number; h: number };
 type Spot = { x: number; y: number; f: string; px?: number; py?: number };
-type Desk = { id: string; where: string; x: number; y: number; w: number; seat: { x: number; y: number }; approach: { x: number; y: number }; ownerId: string | null; facing: string };
+type Desk = { id: string; where: string; x: number; y: number; w: number; seat: { x: number; y: number }; approach: { x: number; y: number }; ownerId: string | null; facing: string; sit: { x: number; y: number } };
 type SpotName = 'coffee' | 'micro' | 'fountain' | 'printer' | 'window' | 'smoke' | 'rail' | 'sofa' | 'bench' | 'board' | 'plant' | 'stairs' | 'lift' | 'entry';
 type Room = { key: string; managerId: string; colorKey: string; title: string; rect: Rect; door: { x: number; y: number }; header: { x: number; y: number; w: number }; cols: number; desks: Desk[] };
 type Plan = {
@@ -136,7 +136,13 @@ function checkPlan(plan: Plan): void {
     expect(ids.has(d.id)).toBe(false);
     ids.add(d.id);
     expect(d.id).toBe(`${d.where}#${d.id.split('#')[1]}`);
-    expect(d.facing).toBe('down');
+    // lot V: three quarters, the person sits south of the desk, back to the viewer, facing the back wall; the feet are in the seat cell
+    expect(d.facing).toBe('up');
+    expect(d.sit).toEqual({ x: d.x + d.w / 2, y: d.y + 18 });
+    expect(Math.floor(d.sit.x / CELL)).toBe(d.seat.x);
+    expect(Math.floor(d.sit.y / CELL)).toBe(d.seat.y);
+    expect(d.seat.y * CELL).toBeGreaterThanOrEqual(d.y + 12);                     // below the desk, never inside it
+    expect(d.approach.y).toBe(d.seat.y);                                          // a visitor stands level with the person
     const r = deskCells(d);
     for (const [name, q] of rects) if (!name.startsWith('office') && !name.startsWith('room') && name !== 'open' && hit(r, q)) throw new Error(`desk ${d.id} overlaps ${name}`);
     for (let j = i + 1; j < plan.desks.length; j++) if (hit(r, deskCells(plan.desks[j]!))) throw new Error(`desks ${d.id} and ${plan.desks[j]!.id} overlap`);
@@ -668,12 +674,46 @@ describe('layoutFloor', () => {
     expect(layoutFloor(boutiqueSpec(), COLS_MIN).spots.entry).toEqual([]);
   });
 
-  test('a seated person is visited from the approach cell, which is the cell left of the desk', () => {
+  test('a seated person sits south of the desk and is visited from the cell on their left', () => {
     const plan = layoutFloor(boutiqueSpec(), COLS_MIN);
     for (const d of plan.desks) {
+      expect(d.facing).toBe('up');
       expect(d.approach.x).toBe(Math.floor(d.x / CELL) - 1);
-      expect(d.seat.y).toBe(Math.floor(d.y / CELL) - 1);
+      expect(d.approach.y).toBe(d.seat.y);
+      expect(d.seat.y).toBe(Math.floor((d.y + 18) / CELL));
       expect(d.seat.x).toBe(Math.floor((d.x + d.w / 2) / CELL));
+    }
+  });
+
+  test('desks: the seats are distinct, and a person seated at a desk does not reach the screen of the desk behind them', () => {
+    const plans = [layoutFloor(boutiqueSpec(), COLS_MIN), layoutFloor(spec([3, 2], 12, 0, 'big'), COLS_MAX)];
+    for (const plan of plans) {
+      expect(new Set(plan.desks.map((d) => `${d.seat.x},${d.seat.y}`)).size).toBe(plan.desks.length);
+      for (const a of plan.desks) for (const b of plan.desks) {
+        if (a === b || Math.abs(a.x - b.x) >= 30 || b.y <= a.y) continue;
+        // the head of the person at b (feet b.sit.y, 19 px tall) and the chair of a (to a.y + 23) never meet the screen of the other desk (frame from y - 9)
+        expect(b.y - 9).toBeGreaterThan(a.y + 23 + 8);
+      }
+    }
+  });
+
+  test('the sofa and the bench have their back to the entrance wall: their people sit facing the room (up), seen from behind', () => {
+    const plan = layoutFloor(boutiqueSpec(), COLS_MIN);
+    for (const s of [...plan.spots.sofa, ...plan.spots.bench]) {
+      expect(s.f).toBe('up');
+      expect(s.py).toBeGreaterThan(s.y * CELL + 8);                               // the seat is south of the cell where one steps up to it
+      expect(Math.floor(s.py! / CELL)).toBeGreaterThan(s.y);
+    }
+    expect(plan.furniture.find((f) => f.kind === 'sofa')!.y * CELL + 16).toBe(336);   // against the entrance wall
+  });
+
+  test('a chef office keeps a free seat row between its desk and its front wall', () => {
+    const plan = layoutFloor(boutiqueSpec(), COLS_MIN);
+    for (const o of plan.offices) {
+      expect(o.desk.facing).toBe('up');
+      expect(o.desk.seat.y).toBeLessThan(o.rect.y + o.rect.h - 1);                 // inside the glass box, above its bottom wall
+      expect(walkable(plan, o.desk.seat)).toBe(true);
+      expect(findPath(plan, o.door.x, o.door.y, o.desk.seat.x, o.desk.seat.y)).not.toBeNull();
     }
   });
 

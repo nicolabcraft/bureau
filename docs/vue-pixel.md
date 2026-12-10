@@ -587,9 +587,9 @@ FloorPlan = {
   furniture: [{ kind, x, y, w, h, z }],   // static decor, rect in cells (blocking footprint or anchor of a wall piece, the sprite may reach out of it); z = sort depth in px
   // kind: plant printer board clock sign fridge micro coffee cooler vend toilet table sofa bench meet lounge recep
 }
-Desk = { id, where, x, y, w, seat: {x, y}, approach: {x, y}, ownerId, facing }   // facing: 'down' for every desk made by layoutFloor (seated facing the viewer, monitor seen from behind, as option-b.html); 'up' is supported by sprites.js but not produced   // id = where + '#' + k; where = 'office:<teamId>' | room key | 'open'; seat and approach are walkable cells
-Spot = { x, y, f }             // walkable cell and facing: 'up' | 'down' | 'left' | 'right'; sofa and bench Spots also carry px, py (feet position in px of someone sitting)
-// Units, as built in floorplan.js (its header has the details): rects of offices, rooms, open, furniture, cafeteria, hall, entrance in cells; Desk.x, y, w, header, door, landY, lights in px; seat, approach, doors of offices and rooms, every Spot in cells.
+Desk = { id, where, x, y, w, seat: {x, y}, approach: {x, y}, sit: {x, y}, ownerId, facing }   // facing: 'up' for every desk made by layoutFloor (vue trois-quarts, 2.4.1): the person sits south of the desk, back to the viewer, looking at the back wall, and the screen on the desk shows towards the viewer   // id = where + '#' + k; where = 'office:<teamId>' | room key | 'open'; seat and approach are walkable cells; sit = feet of the seated person in px (x + 20, y + 18), inside the seat cell
+Spot = { x, y, f }             // walkable cell and facing: 'up' | 'down' | 'left' | 'right'; sofa and bench Spots also carry px, py (feet position in px of someone sitting), and their f is the direction the person looks at once seated ('up' for both)
+// Units, as built in floorplan.js (its header has the details): rects of offices, rooms, open, furniture, cafeteria, hall, entrance in cells; Desk.x, y, w, sit, header, door, landY, lights in px; seat, approach, doors of offices and rooms, every Spot in cells.
 ```
 
 Règles de `layoutFloor` (testées par `test/floorplan.test.ts`, L3) :
@@ -601,6 +601,17 @@ Règles de `layoutFloor` (testées par `test/floorplan.test.ts`, L3) :
 - Aucun chevauchement entre salles, bureaux, meubles ; chaque poste, chaque `Spot`, chaque porte atteignable depuis les deux paliers (`findPath`) ; au moins une cellule libre autour de chaque poste.
 - Un agent garde son poste (`Desk.id`) tant que sa salle ne change pas : les postes sont attribués par ancienneté (`createdAt`), les nouveaux en dernier.
 - Au moins 2 `Spot` pour `coffee`, `window`, `smoke`, `rail`, `sofa`, 6 pour `board` (réunion du plan), 1 pour chaque autre ; `stairs` et `lift` sur la rangée du palier, `entry` au rez-de-chaussée. `smoke` et `rail` sont dans la bande d'entrée (le balcon de la vue isométrique n'existe plus).
+
+**2.4.1 Vue trois-quarts logique (lot V, décision de Nicolas : maquette A, « trois-quarts net », en gardant l'immeuble, la tour d'escalier et la gaine d'ascenseur).** La géométrie ne change pas (`PLATE_ROWS`, `PLATE_H`, `SLAB`, `BLOCK`, `STAIRS_W`, `LIFT_W`, `SKY_H`, `GROUND_H`, `CELL` sont les mêmes) ; ce qui change, c'est le sens des choses et le volume. Six règles :
+
+1. Toute personne assise fait face à ce qu'elle utilise. Un poste a `facing: 'up'` : la personne est assise au sud du bureau, vue de dos, et regarde le mur du fond. Les sièges de la table du conseil gardent leur double orientation (trois de face derrière la table, trois de dos devant).
+2. Un meuble contre un mur tourne le dos à ce mur. Le canapé de la cafétéria est contre le mur d'entrée (en bas) : son dossier est devant, ses occupants sont vus de dos et regardent la salle (`f: 'up'`, comme le banc du hall). Dans le salon (tapis vert), la banquette du haut est vue de face, celle du bas de dos.
+3. Un écran vu de face est allumé et dit l'état de l'agent du poste, présent ou non : code qui défile (`running`), « ? » ambre qui clignote (`waiting`), trois points (`queued`), coche verte (`done`), « ! » rouge (`error`), veille (`idle`, voyant ambre), éteint (poste libre). Les écrans tournés vers l'utilisateur n'existent plus : plus aucun dos de moniteur.
+4. La chaise est du côté de la personne : tirée quand quelqu'un est assis (le dossier cache le bas du dos de la personne, elle est dessinée après elle), glissée contre le bureau quand le poste est libre ou que son agent est parti.
+5. Une seule lumière, celle des fenêtres du mur du fond : toutes les ombres portées tombent vers le bas et la droite (meubles, cloisons des salles, canapés), et chaque fenêtre pose sur le sol un carré de lumière qui glisse vers le bas et la droite (pas la nuit).
+6. Personne ne traverse un mur ni un meuble : on s'assoit par le sud du poste (`seat`), on rend visite par la case à gauche de la personne (`approach`, sur la même rangée que `seat`), on monte sur le canapé par la case devant lui, côté salle.
+
+Volume : un bureau a un dessus, une face avant, une ombre ; le mur du fond a sa face, son arête haute et un rebord sous chaque fenêtre ; les cloisons des salles ont leur face (l'en-tête) et jettent leur ombre ; le frigo, les distributeurs, les tables, la machine et les plantes ont une arête haute ou une ombre. Un chef a son bureau à y = 20 (au lieu de 36) pour que son siège (rangée 4) reste dans le bureau vitré. Le nom d'un poste est sous la chaise (y + 25 du bureau, au-dessus de l'écran de la rangée suivante) : la personne ne le cache jamais. Une personne assise à son poste ne s'étire pas et ne lit pas (pas de vignette de dos pour ces gestes) : elle reste assise.
 
 **`findPath` et les tours.** `findPath` ne connaît que le plateau d'un étage. Un trajet entre étages est : `findPath` jusqu'au `Spot` du palier (`stairs` ou `lift`), puis marche en ligne droite sur `plan.landY` à travers le passage du mur jusqu'à la tour (la personne quitte le plateau : `p.tz` est posé, 2.5), trajet dans la tour (marches de `stairPoints`, ou cabine), sortie sur le palier de l'étage d'arrivée, puis `findPath` sur son plan. Le trajet dans la tour est du ressort de `actions.js` (2.5).
 
@@ -685,7 +696,7 @@ function peopleInTowers() -> [Person]            // reused array, sorted by wy, 
 function personAt(fl, px, py) -> Person | null   // hit test in plan px of floor fl, topmost first
 function towerPersonAt(wx, wy) -> Person | null  // hit test in tower coordinates (plan x, world y)
 function peopleDrawables(fl) -> [{ sy, draw(g, T) }]
-function pplDraw(g, p, x, y, T)                 // draws one person at feet (x, y): sprite, prop, ring, amber or red variant; no hourglass, « ? » or « ! » (talk.js draws those). Seated: feet at (desk.x + 20, desk.y + 4), the desk sorts at desk.y + 12
+function pplDraw(g, p, x, y, T)                 // draws one person at feet (x, y): sprite, prop, ring, amber or red variant; no hourglass, « ? » or « ! » (talk.js draws those). Seated at a desk: feet at `desk.sit` = (desk.x + 20, desk.y + 18), south of the desk, seen from behind (`sitUp`, `typeUp0/1`, `handUp0/1`); the desk sorts at desk.y + 12, the chair just after the person (desk.sit.y + 1)
 let pplWaitFilter                                // the « Qui m'attend » filter, set by setWaitFilter, read by renderBuilding (layer 8)
 function setWaitFilter(on)                       // « Qui m'attend »
 function setSelected(id)                         // ring under the person whose card is open
@@ -705,12 +716,12 @@ function* personRideStairs(p, toIndex)           // walks stairPoints(index, cou
 
 | État (`OfficeAgent.state`) | Sur la scène |
 |---|---|
-| `running` | assis à son poste, écran allumé, tape |
-| `waiting` | assis, main levée, bulle « ? » ambre, contour ambre, nom affiché en permanence |
-| `queued` | banc de l'entrée à l'arrivée, puis à son poste avec un sablier |
-| `idle` | pause : une action de vie de bureau |
-| `done` | apporte son dossier à son manager, puis pause, légèrement grisé |
-| `error` | assis, bulle rouge, appelle son manager, qui vient voir |
+| `running` | assis à son poste (au sud du bureau, de dos), l'écran de face montre du code qui défile, tape |
+| `waiting` | assis, main levée, « ? » ambre qui clignote sur l'écran, bulle « ? » ambre, contour ambre, nom affiché en permanence |
+| `queued` | banc de l'entrée à l'arrivée (assis de dos, il regarde le hall), puis à son poste avec un sablier et trois points sur l'écran |
+| `idle` | pause : une action de vie de bureau ; son écran passe en veille (voyant ambre), la chaise reste tirée si la personne est encore là, glissée sinon |
+| `done` | apporte son dossier à son manager, puis pause, légèrement grisé ; coche verte sur son écran |
+| `error` | assis, bulle rouge, « ! » rouge sur l'écran, appelle son manager, qui vient voir (il se tient à gauche de la personne) |
 | absent de l'état | ascenseur, sortie par la porte d'entrée |
 
 `actions.js` expose `ACTIONS` (clé : générateur `function*(p)`) pour au moins : type, read, coffee, smoke, fountain, printer, board, micro, plants, stretch, window, rail, phone, sofa, sleep (la nuit), stairs, lift, et `pickAction(p, hour)`. Chaque action pose `p.act` au début et le remet à `null` à la fin, libère ses `Spot` et ses accessoires même si elle est annulée.
