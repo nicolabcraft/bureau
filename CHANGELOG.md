@@ -2,7 +2,18 @@
 
 Chaque version publiée sur GitHub reprend sa section de ce fichier, suivie du tuto d'installation complet.
 
-## Non publié
+## 0.5.0
+
+### Prendre quelqu'un en main
+- Attrape une personne de l'étage affiché, à la souris ou au doigt : elle pend sous la main, se balance au rythme de tes gestes et gigote des bras et des jambes, avec parfois une bulle (« Pose-moi ! », « Waouh ! »).
+- Pose-la où tu veux sur l'étage, même dans la pièce où elle était : elle tombe, s'écrase un peu, reste un instant sur le dos avec des étoiles, se relève et se secoue, puis reprend sa vie depuis là. Lâchée sur un autre étage, elle y part comme avant.
+- Rien n'est envoyé à Boite : c'est pour l'oeil.
+
+### Petits événements de la vie du bureau
+- De temps en temps, sur l'étage affiché : alarme incendie (quelqu'un d'énervé brûle des papiers dans une corbeille, tout l'étage évacue sur le trottoir, l'agent de nettoyage éteint avec un extincteur, puis chacun remonte à sa place), café renversé (serpillière), imprimante qui crache ses feuilles, anniversaire à la cafétéria, livraison de pizzas, pigeon sur le rebord d'une fenêtre.
+- Aucun effet sur le travail : seules les personnes au repos y participent, et un vrai changement d'état passe toujours devant.
+- Nouveau bouton « Réglages » dans l'en-tête : l'interrupteur « Petits événements de la vie du bureau » les coupe. Le choix est gardé dans le navigateur.
+- En largeur moyenne, les boutons à icône de l'en-tête n'affichent plus que leur icône : les compteurs restent entiers.
 
 ### Une vue logique, avec du volume
 - Les agents sont assis face au mur du fond, vus de dos, devant leur écran allumé : l'écran montre l'état (code qui défile, « ? » qui clignote, trois points, coche, « ! »). Avant, l'écran tournait le dos à la personne.
