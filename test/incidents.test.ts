@@ -85,7 +85,7 @@ describe('incidents.js: planner', () => {
   test('six kinds, each with a French name and no dash', () => {
     const api = load();
     expect(api.INC_KINDS).toEqual(['fire', 'coffee', 'printer', 'birthday', 'pizza', 'pigeon']);
-    for (const k of api.INC_KINDS) expect(api.INCIDENT_NAMES[k]).toMatch(/^[A-ZÉ][^–—]+$/);
+    for (const k of api.INC_KINDS) expect(api.INCIDENT_NAMES[k]).toMatch(/^[A-ZÉ][^\u2013\u2014]+$/u);
   });
 
   test('eligibility: what each event needs', () => {
