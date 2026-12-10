@@ -18,7 +18,7 @@ La vue est en pixel art, vue de dessus : les étages sont empilés, chacun est u
 
 ## L'immeuble
 
-- **Un étage par projet Boite**, qu'il ait des conversations en cours ou non : tous tes projets ont leur étage. Les conversations sans projet occupent le rez-de-chaussée, « Sans projet », qui reste toujours en bas.
+- **Un étage par projet Boite actif** : un projet a son étage si une de ses conversations a bougé dans les 7 derniers jours, ou s'il a une équipe dans l'immeuble. Les autres n'encombrent plus l'immeuble. Les conversations sans projet occupent le rez-de-chaussée, « Sans projet », qui reste toujours en bas.
 - Chaque étage a son escalier, son ascenseur, sa cafétéria et ses sanitaires. Le rez-de-chaussée a aussi la porte d'entrée et le banc d'attente.
 - Un agent qui change de projet prend l'ascenseur jusqu'à son nouvel étage. Un agent dont la conversation est archivée descend et sort par la porte d'entrée, et un message le signale.
 - Un nouveau projet fait construire son étage : grue au sommet, dalle, murs, mobilier. Une nouvelle équipe fait construire sa zone.
@@ -90,7 +90,7 @@ Le bouton « Plan technique », visible dans la vue avancée, dessine l'arbre de
 ## En-tête et messages
 
 - « Qui m'attend » et le bouton « Plan de mission » sont dans l'en-tête, avec leur compteur.
-- Un agent fini quitte l'immeuble 2 minutes après avoir fini. Le compteur « finis » de l'en-tête est un bouton : il ouvre la liste « Finis » (titre, projet, « fini il y a 5 min »), et un clic sur une ligne ouvre sa conversation dans Boite.
+- Un agent fini reste une heure dans l'immeuble, en pause (café, canapé), puis il s'en va. Le compteur « finis » de l'en-tête est un bouton : il ouvre la liste « Finis » (titre, projet, « fini il y a 5 min »), et un clic sur une ligne ouvre sa conversation dans Boite.
 - Les messages courts (validation, erreur, archivage) apparaissent en haut de la scène, puis disparaissent.
 
 ## Bandeau de connexion

@@ -4,6 +4,10 @@ Chaque version publiée sur GitHub reprend sa section de ce fichier, suivie du t
 
 ## Non publié
 
+### Plus de vie, moins d'étages vides
+- Un agent fini reste une heure dans l'immeuble, en pause à la cafétéria ou sur le canapé, au lieu de partir au bout de 2 minutes. Les bureaux ne se démontent plus pour un petit fil qui vient de finir.
+- Seuls les projets actifs ont leur étage : une conversation qui a bougé dans les 7 derniers jours, ou une équipe dans l'immeuble.
+
 ### Barre d'étages
 - Le nom du projet revient sous le numéro de chaque étage, même avec une vingtaine d'étages : il disparaissait dès que la barre devenait serrée. Les chiffres de l'étage (t'attend, bloqué, au travail) passent à droite du numéro.
 

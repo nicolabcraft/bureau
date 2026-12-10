@@ -192,7 +192,8 @@ function planBuilding(office, memo) {
   }
   for (const list of byProject.values()) list.sort((a, b) => (b.lastActivity - a.lastActivity) || fplCmp(a.id, b.id));
 
-  // Every project Boite knows has its floor, team or not; a project missing from projects.list keeps one while it has a team.
+  // Every project of office.projects has its floor, team or not (the service keeps those worked on within a week);
+  // a project missing from that list keeps one while it has a team.
   // Order: the memo as it is, then the new projects in projects.list order (unknown ones last). The ground floor is always first.
   const known = new Set(projects.map((p) => p.id).filter((id) => typeof id === 'string' && id !== ''));
   const has = (id) => known.has(id) || byProject.has(id);
