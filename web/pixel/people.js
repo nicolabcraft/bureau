@@ -326,6 +326,10 @@ function pplFrame(p) {
       default: return FRAME.down;
     }
   }
+  if (p.cheer > 0) {   // cheers.js: clapping, or both arms up
+    const f = cheersFrame(p);
+    if (f >= 0) { pplFlip = false; return f; }
+  }
   const dir = p.dir;
   const back = dir === 'up';
   const base = back ? FRAME.up : dir === 'down' ? FRAME.down : FRAME.side;
@@ -394,8 +398,14 @@ function pplProp(g, p, x, y, T) {
 function pplDraw(g, p, x, y, T) {
   if (p.hand) { pplDrawHand(g, p, p.hand, x, y, T); return; }
   const sheet = pplSheet(p);
-  const frame = pplFrame(p);
-  const flip = pplFlip;
+  let frame = pplFrame(p);
+  let flip = pplFlip;
+  let lift = 0, dx = 0;
+  if (p.fun) {   // moves.js: a laugh or a jump after a double click
+    const fp = moveFunPose(p);
+    lift = fp.lift; dx = fp.dx;
+    if (fp.frame >= 0) { frame = fp.frame; flip = false; }
+  }
   const sx = Math.round(x);
   const sy = Math.round(y) + (p.nod > 0 && ((p.nod * 10) | 0) % 2 ? 1 : 0);
   const fade = p.alpha < 1;
@@ -405,8 +415,8 @@ function pplDraw(g, p, x, y, T) {
     rect(g, sx - 4, sy - 1, 9, 2, 'ink');
     rect(g, sx - 2, sy + 1, 5, 1, 'ink');
   }
-  drawSprite(g, sheet, frame, sx, sy, flip);
-  pplProp(g, p, sx, sy, T);
+  drawSprite(g, sheet, frame, sx + dx, sy - lift, flip);
+  pplProp(g, p, sx + dx, sy - lift, T);
   if (fade) g.globalAlpha = 1;
 }
 

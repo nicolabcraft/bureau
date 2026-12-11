@@ -26,6 +26,9 @@ const now = Date.now();
 const min = 60_000;
 
 const rows: ThreadRow[] = [];
+/** The pull request of Schéma des services, open until 38 s. */
+const DEMO_PR = { url: 'https://github.com/exemple/boutique/pull/31', number: 31 };
+let demoPrState: 'OPEN' | 'MERGED' = 'OPEN';
 const byId = new Map<string, ThreadRow>();
 /** Threads get a creation time one second apart, so the view seats them in the order they are listed here. */
 let clock = now - 90 * min;
@@ -84,7 +87,8 @@ if (gros) {
   add('a-comptes', { title: 'Module comptes', projectId: 'dh', parentThreadId: 'm-dev', status: 'running', providerId: 'opencode', model: 'big-pickle' });
   add('a-stripe', { title: 'Worker Stripe', projectId: 'dh', parentThreadId: 'm-dev', status: 'waiting', model: 'claude-sonnet-5-5' });
   add('a-sql', { title: 'Migration SQL', projectId: 'dh', parentThreadId: 'm-dev', status: 'idle', model: 'claude-haiku-5-5' });
-  add('a-schema', { title: 'Schéma des services', projectId: 'dh', parentThreadId: 'm-arch', status: 'running', model: 'claude-opus-5-5' });
+  // Schéma des services watches its pull request (`boite pr watch`): merged at 38 s, applause on the floor.
+  add('a-schema', { title: 'Schéma des services', projectId: 'dh', parentThreadId: 'm-arch', status: 'running', model: 'claude-opus-5-5', pullRequestWatches: [DEMO_PR] });
   add('a-maquettes', { title: 'Maquettes accueil', projectId: 'dh', parentThreadId: 'm-design', status: 'idle', model: 'claude-sonnet-5-5' });
   add('a-tests', { title: 'Tests portail', projectId: 'dh', parentThreadId: 'm-qa', status: 'queued', model: 'claude-haiku-5-5' });
   add('a-crit', { title: 'Critères d’acceptation', projectId: 'dh', parentThreadId: 'm-prod', status: 'idle', model: 'claude-haiku-5-5' });
@@ -124,6 +128,8 @@ const core = fakeCore({
     return { stopped: true };
   },
   'turns.start': () => ({ id: 'turn-demo' }),
+  'threads.pullRequests': (params: any) =>
+    params.threadId === 'a-schema' ? [{ url: DEMO_PR.url, repository: 'exemple/boutique', number: DEMO_PR.number, state: demoPrState }] : [],
 });
 /** A project Boite knows about: the new one is only listed once it is created (about 30 s in). `sv` has no conversation. */
 const liveProjects = new Set(gros ? projects.map((project) => project.id) : ['dh', 'hx', 'mo', 'sv']);
@@ -283,6 +289,11 @@ if (gros) {
     core.emit('thread.created', row);
   });
   at(34, () => depart('a-sql'));
+  // The pull request of Schéma des services is merged: Boite ends its watch, Bureau reads it merged (a "merged" event).
+  at(38, () => {
+    demoPrState = 'MERGED';
+    update('a-schema', { pullRequestWatches: [] });
+  });
   at(36, () => void service.archiveNow({ mode: 'manuel' }));
   // The team of the new floor shows up once the chantier is over (about 11 s).
   at(44, () => arrive('m-portail', 'Manager Développement', 'portail', 'pa'));

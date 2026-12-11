@@ -5,10 +5,10 @@
  */
 import { mkdirSync, unlinkSync, watch, writeFileSync, readFileSync, type FSWatcher } from 'node:fs';
 import { join } from 'node:path';
-import type { ProjectRow, ThreadRow } from './core-types';
+import type { ProjectRow, PullRequestWatch, ThreadRow } from './core-types';
 import { CoreClient, RpcError } from './rpc';
 import { buildState } from './state';
-import { deriveEvents, recentEvents } from './events';
+import { deriveEvents, droppedWatches, mergedEvent, recentEvents } from './events';
 import { appendJournal, coreArchiver, directorIds, readJournal, readSettings, recentNotes, runArchivePass, trimJournal, type Archiver, type JournalEntry, type PassResult } from './archive';
 import type { OfficeEvent, OfficeState } from './model';
 import { markValidated, parseRegistry, readRegistryText, REGISTRY_FILE, RegistryError, updateRegistry, validationPrompt, emptyRegistry, type Notice, type Registry } from './registry';
@@ -35,6 +35,8 @@ export interface ServiceOptions {
   pollMs?: number;
   /** Time between two automatic archiving passes. Default 10 minutes. 0 turns the timer off (`archiveNow` still works). */
   archiveEveryMs?: number;
+  /** Time before a pull request whose watch ended still open is read again from GitHub. Default 20 s. */
+  prRecheckMs?: number;
   /** How a thread is archived. Default: Boite's `threads.archive` once connected to the core, otherwise none. */
   archiver?: Archiver | null;
   log?: (message: string) => void;
@@ -94,6 +96,7 @@ export async function startService(options: ServiceOptions): Promise<Service> {
   const debounceMs = options.debounceMs ?? 250;
   const pingMs = options.pingMs ?? 20_000;
   const pollMs = options.pollMs ?? 2_000;
+  const prRecheckMs = options.prRecheckMs ?? 20_000;
   mkdirSync(dataDir, { recursive: true });
 
   // ---- State held in memory ------------------------------------------------
@@ -127,6 +130,45 @@ export async function startService(options: ServiceOptions): Promise<Service> {
       eventLog = deriveEvents(baseline, next, eventLog, now);
       baseline = next;
     });
+  };
+
+  // ---- Merged pull requests ---------------------------------------------------
+  /** Pull requests (lower-case URL) being read, or whose merge was already told in this run. */
+  const prBusy = new Set<string>();
+  const prTold = new Set<string>();
+  const prTimers = new Set<ReturnType<typeof setTimeout>>();
+  /**
+   * A watch ended: Boite ends one when its pull request is merged or closed. Reads the pull request; merged, a 'merged'
+   * event. Still open (the last reading is behind GitHub, or the watch was stopped by hand): read again once, fresh.
+   */
+  const watchEnded = (threadId: string, watch: PullRequestWatch, refresh = false): void => {
+    const key = watch.url.toLowerCase();
+    if (stopped || !client || prTold.has(key) || (prBusy.has(key) && !refresh)) return;
+    prBusy.add(key);
+    void (async () => {
+      let again = false;
+      try {
+        const rows = await client.call('threads.pullRequests', { threadId, refresh });
+        const pr = rows.find((row) => row.url.toLowerCase() === key);
+        if (stopped || !pr) return;
+        if (pr.state === 'MERGED') {
+          prTold.add(key);
+          eventLog = mergedEvent(snapshot(), eventLog, threadId, pr, Date.now());
+          changed();
+        } else if (pr.state === 'OPEN' && !refresh) {
+          again = true;
+          const timer = setTimeout(() => {
+            prTimers.delete(timer);
+            watchEnded(threadId, watch, true);
+          }, prRecheckMs);
+          prTimers.add(timer);
+        }
+      } catch {
+        // No reading: no celebration, nothing else depends on it.
+      } finally {
+        if (!again) prBusy.delete(key);
+      }
+    })();
   };
 
   // ---- Server-sent events ----------------------------------------------------
@@ -315,7 +357,10 @@ export async function startService(options: ServiceOptions): Promise<Service> {
       void refreshProjectsFor(row);
     });
     client.on('thread.updated', (row) => {
-      applyEvent(() => void threads.set(row.id, row));
+      applyEvent(() => {
+        for (const watch of droppedWatches(threads.get(row.id), row)) watchEnded(row.id, watch);
+        threads.set(row.id, row);
+      });
       void flushNotices();
       void refreshProjectsFor(row);
     });
@@ -633,6 +678,8 @@ export async function startService(options: ServiceOptions): Promise<Service> {
       if (archiveTimer) clearInterval(archiveTimer);
       if (debounce) clearTimeout(debounce);
       if (loadRetry) clearTimeout(loadRetry);
+      for (const timer of prTimers) clearTimeout(timer);
+      prTimers.clear();
       watcher?.close();
       client?.stop();
       for (const controller of [...clients]) {

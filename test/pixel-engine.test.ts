@@ -18,7 +18,7 @@ const PREFIX: Record<File, string> = { 'palette.js': 'pal', 'font.js': 'fnt', 'e
 // 2.3: A-Z a-z 0-9, . , : ; ! ? ' ( ) / + - %, \u00e9 \u00e8 \u00ea \u00eb \u00e0 \u00e2 \u00f4 \u00fb \u00f9 \u00ee \u00ef \u00e7 \u00c9 \u00c8 \u00ca \u00c0 \u00c7, \u0153 \u0152 \u00ab \u00bb \u2019 \u00fc, space.
 const CONTRACT_CHARS =
   'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789' +
-  ".,:;!?'()/+-%" +
+  ".,:;!?'()/+-%#" +
   '\u00e9\u00e8\u00ea\u00eb\u00e0\u00e2\u00f4\u00fb\u00f9\u00ee\u00ef\u00e7\u00c9\u00c8\u00ca\u00c0\u00c7' +
   '\u0153\u0152\u00ab\u00bb\u2019\u00fc ';
 

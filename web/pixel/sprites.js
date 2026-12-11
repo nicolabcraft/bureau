@@ -27,7 +27,8 @@ const SPRITE_H = 20;
 const FRAME = {
   down: 0, up: 5, side: 10, sit: 15, sleep: 16, hand0: 17, hand1: 18, hold: 19, str0: 20, str1: 21, read: 22,
   type0: 23, type1: 24, sitUp: 25, typeUp0: 26, typeUp1: 27, handUp0: 28, handUp1: 29,
-  dang0: 30, dang1: 31, dang2: 32, squash: 33, kneel: 34, count: 35,   // dang*: hung by the head, kicking; squash: the impact; kneel: getting up
+  dang0: 30, dang1: 31, dang2: 32, squash: 33, kneel: 34,   // dang*: hung by the head, kicking; squash: the impact; kneel: getting up
+  clap0: 35, clap1: 36, clapUp0: 37, clapUp1: 38, laugh0: 39, laugh1: 40, count: 41,   // cheers.js: clapping, facing us or seated from behind; moves.js: a laugh
 };
 
 /** Construction worker for build.js: hard hat, orange vest. */
@@ -181,6 +182,12 @@ const sprSpecs = (() => {
   list.push({ dir: 'down', legs: 'kB', arms: 'flB', mouth: 'open' });        // dang2: right arm up, kicking right
   list.push({ dir: 'down', legs: 'sit', arms: 'flare', eyes: 'closed', lower: 4 }); // squash
   list.push({ dir: 'down', legs: 'sit', arms: 'push', lower: 2 });           // kneel
+  list.push({ dir: 'down', arms: 'cl0', mouth: 'open' });                    // clap0: hands apart in front of the chest
+  list.push({ dir: 'down', arms: 'cl1', mouth: 'open' });                    // clap1: hands together
+  list.push({ dir: 'up', legs: 'back', dy: 1, arms: 'clU0' });               // clapUp0: seated from behind, hands apart over the head
+  list.push({ dir: 'up', legs: 'back', dy: 1, arms: 'clU1' });               // clapUp1: hands together over the head
+  list.push({ dir: 'down', arms: 'read', eyes: 'closed', mouth: 'open' });   // laugh0: holding the belly
+  list.push({ dir: 'down', arms: 'read', eyes: 'closed', mouth: 'open', dy: -1 }); // laugh1: the same, shaken up
   return list;
 })();
 
@@ -289,6 +296,17 @@ function sprArms(rows, set, dir, arms) {
     for (const c of [0, 9]) { for (let r = 8; r <= 11; r++) set(r, c, 'T'); set(6, c, 's'); set(7, c, 's'); }
   } else if (arms === 'flare') {   // the impact: hands knocked out to the sides
     set(13, 1, 'T'); set(13, 8, 'T'); set(13, 0, 's'); set(13, 9, 's');
+  } else if (arms === 'cl0' || arms === 'cl1') {   // clapping in front of the chest: forearms up, hands apart or together
+    for (const c of [1, 8]) set(13, c, 't');
+    for (const r of [11, 12, 13]) { set(r, 2, 't'); set(r, 7, 't'); }
+    set(10, 2, 'T'); set(10, 7, 'T');
+    if (arms === 'cl0') { set(9, 2, 'T'); set(9, 7, 'T'); set(8, 2, 's'); set(8, 7, 's'); }
+    else { set(9, 3, 'T'); set(9, 6, 'T'); set(8, 4, 's'); set(8, 5, 's'); }
+  } else if (arms === 'clU0' || arms === 'clU1') {   // from behind, both arms up: hands apart beside the head, or together over it
+    for (const c of [1, 8]) for (let r = 10; r <= 13; r++) set(r, c, '.');
+    for (const c of [0, 9]) for (let r = 4; r <= 9; r++) set(r, c, 'T');
+    if (arms === 'clU0') { set(3, 0, 's'); set(2, 0, 's'); set(3, 9, 's'); set(2, 9, 's'); }
+    else { set(3, 0, 'T'); set(3, 9, 'T'); set(2, 1, 's'); set(2, 8, 's'); set(1, 1, 's'); set(1, 8, 's'); }
   } else if (arms === 'push') {    // getting up: one hand on the floor
     for (let r = 9; r <= 15; r++) set(r, 0, 'T');
     set(16, 0, 's');

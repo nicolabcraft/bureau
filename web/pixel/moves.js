@@ -6,8 +6,9 @@
  * stand. On their own floor they land on the free cell nearest to where the feet were; on another floor the building
  * shows them there from then on (a desk in the open space of that floor). Nothing changes in Boite. Shares one scope
  * with the other web/pixel files: the public names are MOVES, moveApply, moveRealFloor, movedTo, moveBack,
- * moveCanCarry, moveStart, moveDrag, moveDrop, moveCancel, moveTick and drawMove; every other top-level name wears
- * `mov` (the pure helpers movSwingStep, movFallStep and movLandCell are tested on their own). docs/vue-pixel.md 2.19.
+ * moveCanCarry, moveStart, moveDrag, moveDrop, moveCancel, moveTick, drawMove, movePlay, moveFunPose and drawMoveFloor;
+ * every other top-level name wears `mov` (the pure helpers movSwingStep, movFallStep, movLandCell and movVictim are
+ * tested on their own). docs/vue-pixel.md 2.19.
  *
  * Choices recorded here:
  *  - The places live in localStorage 'bureau.places' as [[threadId, projectId], ...], the latest last, 300 at most.
@@ -26,9 +27,14 @@
  *    px below it and leans against the hand's speed (movSwingStep: a damped spring, so it rocks back after a stop).
  *  - Escape, a second finger, a drop outside a floor or on a floor still being built: they fall back where they were.
  *  - prefers-reduced-motion: a small lean, no kicking, a short fall without the lying and getting up, no dust.
+ *  - Put down on somebody standing (their feet within 7 px across and 8 px deep of the landing point, who could be taken
+ *    in hand): they are knocked over too, a moment after the impact, pushed a little to the side, and get up the same way.
+ *  - A double click (or a double tap) on somebody of the floor in view: they laugh (« Ha ha ! », holding their belly, or
+ *    shaking on their chair when seated) or, standing, jump with their arms up. For the eye only, 1.3 s at most; nothing
+ *    when they are in hand, coming, going or in a talk. moveFunPose(p) gives people.js the lift, the shake and the frame.
  */
 
-const MOVES = { places: new Map(), carry: null };
+const MOVES = { places: new Map(), carry: null, fun: [] };   // fun: the people laughing or jumping now
 const movKey = 'bureau.places';
 const movMax = 300;
 const movEdge = 56;          // CSS px from the top or the bottom of the scene where a carry scrolls the building
@@ -42,6 +48,11 @@ const movSwingC = 3.4;       // damping: it takes four or five swings to rest
 const movSwingMax = 0.78;    // rad, the widest lean (a bit over 44 degrees)
 const movSwingGain = 1 / 300;   // rad of lean per px/s of hand speed
 const movSays = ['Hé !', 'Pose-moi !', 'Waouh !', 'Doucement !', 'Wouhou !'];
+const movOuch = ['Aïe !', 'Ouille !', 'Hé, attention !'];
+const movLaughs = ['Ha ha !', 'Hi hi hi !', 'Ha ha ha !'];
+const movJumps = ['Youpi !', 'Hop !', 'Ouais !'];
+const movKnockX = 7, movKnockY = 8;   // px around the landing point where somebody standing is knocked over
+const movPose = { lift: 0, dx: 0, frame: -1 };   // moveFunPose's answer, reused
 let movLoaded = false;
 
 function movLoad() {
@@ -173,6 +184,23 @@ function movFallStep(s, dt) {
 }
 
 /**
+ * Who gets knocked over by somebody landing at plan px (x, y) of floor fl: the nearest person whose feet are within movKnockX
+ * across and movKnockY deep, other than `who`, for whom `can(q)` holds. Null when nobody.
+ */
+function movVictim(people, fl, x, y, who, can) {
+  let best = null, bd = 1e9;
+  for (let i = 0; i < people.length; i++) {
+    const q = people[i];
+    if (q === who || q.floor !== fl) continue;
+    const dx = Math.abs(q.x - x), dy = Math.abs(q.y - y);
+    if (dx > movKnockX || dy > movKnockY || !can(q)) continue;
+    const d = dx + dy;
+    if (d < bd) { bd = d; best = q; }
+  }
+  return best;
+}
+
+/**
  * The cell somebody put down at plan px (px, py) lands on: that one when it can be walked on, else the nearest free one
  * (freeCellNear), never inside the council room (its door's front instead). Outside the plate: the nearest cell of it.
  */
@@ -283,6 +311,46 @@ function movRelease(c, fl, cell) {
   s.h = movLift * c.e;
   s.vh = 0;
   movLetGo(p, s);
+  const q = movVictim(PEOPLE, fl, s.tx, s.ty, p, (x) => !x.seated && moveCanCarry(x.id));   // somebody standing: a seated one stays at the desk
+  if (q) movKnock(q, q.x < s.tx ? -1 : 1, Math.sqrt((2 * s.h) / movGravity));
+}
+
+/**
+ * Somebody the one put down lands on: after `delay` s (the fall of the other) they are knocked over, pushed `side` (-1, 1) a
+ * little, and go through the same impact, floor, knees and get up. Nothing is sent to Boite.
+ */
+function movKnock(q, side, delay) {
+  personCancel(q);
+  const s = { phase: 'wait', t: 0, ph: 0, th: 0, w: 0, h: 0, vh: 0, say: '', sayT: 0, go: false, tx: 0, ty: 0 };
+  q.hand = s;
+  q.trip++;
+  q.seated = false;
+  q.seatId = null;
+  q.pose = 'stand';
+  q.dir = 'down';
+  const plan = q.floor.plan;
+  s.tx = clamp(q.x + side * 6, 4, plan.width - 4);
+  s.ty = q.y;
+  q.co = movKnocked(q, s, delay);
+}
+
+function* movKnocked(q, s, delay) {
+  try {
+    yield* movWait(s, Math.max(0.05, delay));
+    s.go = true;
+    s.h = 1;
+    s.vh = REDUCED ? 0 : 60;   // the bump: up a little, then down
+    s.th = REDUCED ? 0 : -0.5 * Math.sign(s.tx - q.x || 1);
+    s.say = pick(movOuch);
+    s.sayT = 1.4;
+    yield* movFall(q, s);
+  } finally {
+    if (q.hand === s) q.hand = null;
+    if (!q.gone) q.visible = true;
+    q.trip = Math.max(0, q.trip - 1);
+    q.pose = 'stand';
+    q.dir = 'down';
+  }
 }
 
 /** Escape, a second finger, a lost pointer: the person falls back where they were. */
@@ -412,8 +480,9 @@ function* movHand(p) {
   }
 }
 
-/** Every frame: the lean and the kicking of the person held, what they say, the scroll near the edges. */
+/** Every frame: the laughs and jumps, the lean and the kicking of the person held, what they say, the scroll near the edges. */
 function moveTick(dt) {
+  movFunTick(dt);
   const c = MOVES.carry;
   if (!c) return;
   if (NAV.mode !== 'floor' || c.p.gone || c.p.leaving) { moveCancel(); return; }
@@ -443,6 +512,83 @@ function moveTick(dt) {
   movPlace(c);
 }
 
+/* ------------------------------ a double click: a laugh or a jump ------------------------------ */
+
+/** True when somebody of the floor in view may laugh or jump: there, visible, not in hand, not coming or going, not in a talk. */
+function movCanPlay(p) {
+  return !!(p && NAV.mode === 'floor' && p.present && p.visible && !p.tz && !p.hand && !p.held && !p.leaving && !p.gone && !p.arrival && !p.arriving && !p.conv && p.floor);
+}
+
+/** A double click on that person: a laugh, or (standing) sometimes a jump. Returns the kind played, or '' when nothing. */
+function movePlay(id, kind) {
+  const p = personById(id);
+  if (!movCanPlay(p)) return '';
+  const k = kind === 'laugh' || kind === 'jump' ? kind : !p.seated && p.pose !== 'walk' && rnd(0, 1) < 0.5 ? 'jump' : 'laugh';
+  if (k === 'jump' && (p.seated || p.pose === 'walk')) return '';
+  const f = p.fun || { kind: '', t: 0, dur: 0, say: '', seed: 0 };
+  f.kind = k;
+  f.t = 0;
+  f.dur = k === 'jump' ? 0.8 : 1.3;
+  f.say = pick(k === 'jump' ? movJumps : movLaughs);
+  f.seed = (rnd(0, 1) * 1000) | 0;
+  if (!p.fun) { p.fun = f; MOVES.fun.push(p); }
+  if (typeof soundAt === 'function') soundAt(k === 'jump' ? 'boing' : 'laugh', p.floor, p.x, { gain: 0.6 });
+  return k;
+}
+
+/** Ages the laughs and jumps; the says of the knocked over too. */
+function movFunTick(dt) {
+  const list = MOVES.fun;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const p = list[i], f = p.fun;
+    if (!f || p.gone || p.hand || !p.present) { p.fun = null; list.splice(i, 1); continue; }
+    f.t += dt;
+    if (f.t >= f.dur || (f.kind === 'jump' && (p.seated || p.pose === 'walk'))) { p.fun = null; list.splice(i, 1); }
+  }
+  for (let i = 0; i < PEOPLE.length; i++) {
+    const s = PEOPLE[i].hand;
+    if (s && !PEOPLE[i].held && s.sayT > 0) { s.sayT -= dt; if (s.sayT <= 0) s.say = ''; }
+  }
+}
+
+/**
+ * How people.js draws somebody laughing or jumping: { lift (px up), dx (px aside), frame (-1: its own) } in a reused object.
+ * A jump: a crouch, up with the arms raised, a short squash on landing. A laugh: holding the belly and shaking; seated, the
+ * shoulders bob. Reduced motion: no lift, no shake.
+ */
+function moveFunPose(p) {
+  const o = movPose, f = p.fun;
+  o.lift = 0; o.dx = 0; o.frame = -1;
+  if (!f) return o;
+  const t = f.t;
+  if (f.kind === 'jump') {
+    const up = 0.12, air = 0.5;
+    if (t < up) o.frame = FRAME.squash;
+    else if (t < up + air) { o.frame = FRAME.str0; if (!REDUCED) o.lift = Math.round(Math.sin(((t - up) / air) * Math.PI) * 11); }
+    else if (t < up + air + 0.1) o.frame = FRAME.squash;
+  } else if (p.seated) {
+    if (!REDUCED) o.lift = ((t * 9) | 0) & 1;
+  } else {
+    o.frame = ((t * 8) | 0) & 1 ? FRAME.laugh1 : FRAME.laugh0;
+    if (!REDUCED) o.dx = ((t * 14) | 0) & 1 ? 1 : 0;
+  }
+  return o;
+}
+
+/** On a floor, after its bubbles: what the knocked over and the laughing say, over their heads; the labels give way (bubbleReserve). */
+function drawMoveFloor(g, fl, T) {
+  for (let i = 0; i < PEOPLE.length; i++) {
+    const p = PEOPLE[i];
+    if (p.floor !== fl || !p.visible || !p.present || p.tz || p.held) continue;
+    const text = p.fun && p.fun.say && p.fun.t < p.fun.dur ? p.fun.say : p.hand && p.hand.say ? p.hand.say : '';
+    if (!text) continue;
+    const lift = p.fun ? moveFunPose(p).lift : p.hand ? Math.round(p.hand.h) : 0;
+    const cx = Math.round(p.x), y = Math.max(2, Math.round(p.y) - lift - 22 - FONT_H - 4), w = textWidth(text) + 8;
+    bubbleReserve(fl, cx - (w >> 1), y, w, FONT_H + 6);
+    movBubble(g, text, cx, y);
+  }
+}
+
 /* ------------------------------ drawing ------------------------------ */
 
 /** A speech bubble of ink and white, centred on cx, its tail on the point (cx, y + FONT_H + 4). */
@@ -467,8 +613,12 @@ function movCellMarks(g, x, y, colour) {
   }
 }
 
-/** Over the building, buffer space of the floor camera: the frame of the floor under the feet, the landing cell, the shadow, the person, the hand. */
-function drawMove(g, cam, T) {
+/**
+ * Over the building, buffer space of the floor camera: the frame of the floor under the feet, the landing cell and the shadow on g;
+ * the person, the hand, what they say and the floor name on tg, the label layer, scaled to the same pixels: what is held passes in
+ * front of the name plates. Without tg everything goes on g.
+ */
+function drawMove(g, tg, cam, T) {
   const c = MOVES.carry;
   if (!c) return;
   g.setTransform(1, 0, 0, 1, 0, 0);
@@ -486,15 +636,19 @@ function drawMove(g, cam, T) {
   const fx = Math.round(c.fx - cam.x), fy = Math.round(c.fy - cam.y);
   rect(g, gx - 3, gy - 1, 7, 1, 'ink');   // the shadow, on the floor under the feet
   rect(g, gx - 2, gy, 5, 1, 'ink');
-  personDrawHeld(g, c.p, fx, fy, T);
+  const k = tg ? Math.round(tg.canvas.width / g.canvas.width) : 0;
+  const top = k > 0 ? tg : g;
+  if (k > 0) top.setTransform(k, 0, 0, k, 0, 0);
+  personDrawHeld(top, c.p, fx, fy, T);
   const pv = spritePivot(fx, fy, c.s.th);
-  rect(g, pv.x - 2, pv.y - 3, 5, 4, 'ink');   // the hand, a white mitt on the hair
-  rect(g, pv.x - 1, pv.y - 2, 3, 2, 'white');
-  if (c.s.say) movBubble(g, c.s.say, Math.round(pv.x), Math.max(2, Math.round(pv.y) - 24));
+  rect(top, pv.x - 2, pv.y - 3, 5, 4, 'ink');   // the hand, a white mitt on the hair
+  rect(top, pv.x - 1, pv.y - 2, 3, 2, 'white');
+  if (c.s.say) movBubble(top, c.s.say, Math.round(pv.x), Math.max(2, Math.round(pv.y) - 24));
   if (fl) {
     const text = movFloorName(fl), tw = textWidth(text);
     const lx = gx - (tw >> 1), ly = gy + 11;   // under the landing cell (8 px tall around the shadow)
-    rect(g, lx - 3, ly - 2, tw + 6, FONT_H + 4, 'ink');
-    drawText(g, text, lx, ly, 'white');
+    rect(top, lx - 3, ly - 2, tw + 6, FONT_H + 4, 'ink');
+    drawText(top, text, lx, ly, 'white');
   }
+  top.setTransform(1, 0, 0, 1, 0, 0);
 }

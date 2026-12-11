@@ -5,7 +5,7 @@
  * (question mark or key with how long, exclamation mark with how long, hourglass, tick), a log and listeners.
  * Lot L5, contract in 2.6.
  * Shares one scope with the other web/pixel files: the public names are the ones of the 2.6 block
- * (Conversation shape, CONVERSATIONS, syncTalk, tickTalk, drawBubbles, bubbleRects, bubbleAt, openDialogFor,
+ * (Conversation shape, CONVERSATIONS, syncTalk, tickTalk, drawBubbles, bubbleRects, bubbleReserve, bubbleAt, openDialogFor,
  * TALK_LOG, onTalk, tickMarks, OFF_VIEW, talkKind), every other top-level name wears `tlk`. Declares only, nothing runs at load.
  *
  * Choices recorded here (all additive to 2.6):
@@ -25,7 +25,8 @@
  *  - Conversation (additive fields): `spoken` (lines begun), `solo`, `started`, `council`. TALK_LOG entries: who = thread id of
  *    the speaker, plus `name` (its title) and `idx` (index in parts); kind 'seance' for the council room (talkKind).
  *    onTalk returns a function that unsubscribes.
- *  - bubbleRects(fl) entries are [x, y, w, h, conv | null] in plan px, the tail included; hit test and labels read them.
+ *  - bubbleRects(fl) entries are [x, y, w, h, conv | null] in plan px, the tail included; hit test and labels read them;
+ *    bubbleReserve adds the box of a plate or a cry drawn after them (cheers.js, moves.js).
  *  - Speech bubbles are placed in plan px: above the head, shifted aside, stacked, then below the feet; inside the
  *    plate, inside the part of the view that Camera.insets leave free (the dialog box), clear of the headers of the
  *    rooms and of the people who talk. The « Qui m'attend » filter keeps only the waiting ones.
@@ -836,6 +837,7 @@ function tlkStates() {
 /** The waiting people that the floor camera does not show: { id, name, floor, dir: 'up' | 'down' | 'left' | 'right' }, reused. */
 const OFF_VIEW = [];
 let tlkSparkT = 0;
+const tlkKeysDy = 5;   // the keyboard sits at desk top + 5 (floor.js), fplSitDy - tlkKeysDy above the feet of the person at a desk
 
 /** Every frame, after renderBuilding: sparks of typing over the busy desks of the floors drawn in detail, and OFF_VIEW. */
 function tickMarks(cam, T) {
@@ -847,8 +849,11 @@ function tickMarks(cam, T) {
       const p = PEOPLE[i];
       if (!p.present || !p.info || !p.floor || p.tz) continue;
       const fl = p.floor;
-      if (spark && p.info.state === 'running' && p.seated && fl.tier === 0 && Math.random() < 0.12) {
-        emitParticle(fl.index, PART.spark, p.x + (Math.random() * 10 - 5), p.y - 6, 0, -8, 0.4);
+      // on the keyboard (desk top + 5, the feet of the person at the desk are desk top + 18), either side of the head: a seat
+      // that is no desk (sofa, council) has no keyboard
+      if (spark && p.info.state === 'running' && p.seated && p.seatId && p.seatId !== 'council' && fl.tier === 0 && Math.random() < 0.12) {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        emitParticle(fl.index, PART.spark, p.x + side * (4 + Math.random() * 2), p.y - (fplSitDy - tlkKeysDy), side * 3, -14, 0.4);
       }
       if (p.info.state !== 'waiting') continue;
       const wy = fl.y + fl.dy + p.y, wx = STAIRS_W + p.x;
@@ -1129,6 +1134,20 @@ function tlkDrawBubbles(g, fl, cam, T) {
 function bubbleRects(fl) {
   const o = tlkOut[fl.index];
   return o && o.frame === tlkFrame ? o.list : tlkEmpty;
+}
+
+/**
+ * A box of floor fl, plan px, drawn after its bubbles this frame (a celebration plate, a cry): the labels keep clear of it as of
+ * a bubble. From the pool of the floor: nothing allocated once warm (2.12).
+ */
+function bubbleReserve(fl, x, y, w, h) {
+  const out = tlkOutOf(fl);
+  if (out.frame !== tlkFrame) { out.frame = tlkFrame; out.list.length = 0; out.n = 0; }
+  let r = out.pool[out.n];
+  if (!r) r = out.pool[out.n] = [0, 0, 0, 0, null];
+  r[0] = x; r[1] = y; r[2] = w; r[3] = h; r[4] = null;
+  out.n++;
+  out.list.push(r);
 }
 
 /** The conversation whose speech bubble holds the plan point (px, py) of floor fl, or null. */

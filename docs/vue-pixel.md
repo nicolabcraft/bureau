@@ -75,7 +75,7 @@ Ce que ça coûte : un champ de plus dans le contrat, un fichier `src/events.ts`
 
 ```ts
 /** What happened in the office, for the conversations the view plays. */
-export type OfficeEventKind = 'arrive' | 'depart' | 'delegate' | 'report' | 'blocked' | 'waiting' | 'answered' | 'plan';
+export type OfficeEventKind = 'arrive' | 'depart' | 'delegate' | 'report' | 'blocked' | 'waiting' | 'answered' | 'plan' | 'merged';
 
 export interface OfficeEventBase {
   /**
@@ -111,6 +111,8 @@ export type OfficeEvent = OfficeEventBase &
     | { kind: 'answered' }
     /** A mission changed phase; `agentId` is its chef. */
     | { kind: 'plan'; phase: 'proposed' | 'validated' | 'done'; missionId: string }
+    /** A pull request that `agentId` watched was merged: Boite ended the watch and reads it merged. `repository`: owner/name. */
+    | { kind: 'merged'; number: number; repository: string }
   );
 
 // OfficeState
@@ -137,9 +139,10 @@ export type OfficeEvent = OfficeEventBase &
 | `waiting` | l'état devient `waiting` (`waitingFor` de l'agent) | l'agent qui attend | 30 s par agent |
 | `answered` | l'état quitte `waiting` pour autre chose que `error` | l'agent qui reprend | seulement si un `waiting` du même agent est dans `log` ou `prev` |
 | `plan` | pour une mission `M` de `next` : `proposed` quand elle apparaît en `proposed` ; `validated` quand elle passe à `validated` (ou apparaît déjà validée) ; `done` quand elle passe à `done` | le chef (`mission.chefId`) | une fois par phase et par mission |
+| `merged` | hors de `deriveEvents` : une pull request que le fil surveillait (`boite pr watch`) quitte `pullRequestWatches` de son `thread.updated`, et `threads.pullRequests` la lit `MERGED` (1.6) | le fil qui la surveillait | une fois par pull request (numéro et dépôt) dans la fenêtre, et une fois par URL pour toute la vie du service |
 
 Détails :
-- Les événements d'un même passage sont rangés par ordre de genre : `arrive`, `delegate`, `plan`, `waiting`, `blocked`, `report`, `answered`, `depart`.
+- Les événements d'un même passage sont rangés par ordre de genre : `arrive`, `delegate`, `plan`, `waiting`, `blocked`, `report`, `merged`, `answered`, `depart` (`merged` ne vient jamais d'un passage, il est ajouté seul).
 - `id` : `${now}-${k}`, `k` compté dans le passage ; on augmente `k` tant que l'id est déjà dans `log`.
 - `log` en sortie : l'ancien journal élagué (plus vieux que `EVENT_WINDOW_MS`, au plus `EVENT_MAX` les plus récents) puis les nouveaux.
 - Un agent qui n'a pas de manager (racine) produit quand même `report`, `blocked`, `waiting` avec `toId: null`.
@@ -157,6 +160,10 @@ export const EVENT_MAX = 40;
 export function deriveEvents(prev: OfficeState | null, next: OfficeState, log: readonly OfficeEvent[], now: number): OfficeEvent[];
 /** The events the page needs: the log pruned to the window and the cap. */
 export function recentEvents(log: readonly OfficeEvent[], now: number): OfficeEvent[];
+/** The watches `prev` had that `next` no longer has (by URL): merged, closed, or stopped by hand. */
+export function droppedWatches(prev: ThreadRow | undefined, next: ThreadRow): PullRequestWatch[];
+/** The new log with a 'merged' event for the pull request `pr` of thread `agentId`, when it sits in the office and was not told yet. */
+export function mergedEvent(state: OfficeState, log: readonly OfficeEvent[], agentId: string, pr: { number: number; repository: string }, now: number): OfficeEvent[];
 ```
 
 `src/state.ts` : `StateInput.events?: OfficeEvent[]`, recopié dans `OfficeState.events` (`[]` par défaut).
@@ -166,7 +173,8 @@ export function recentEvents(log: readonly OfficeEvent[], now: number): OfficeEv
 - `advance()` : si `loading` ou si le core n'est pas `connected`, ne fait rien ; sinon construit un état (`live: true`, `events: []`), fait `eventLog = deriveEvents(baseline, next, eventLog, Date.now())`, puis `baseline = next` ;
 - `advance` est appelé, regroupé dans un seul passage par tour de boucle d'événements (`queueMicrotask`), depuis `applyEvent` (après l'application), `reloadRegistry` (quand le texte a changé), et la fin d'un passage d'archivage qui a archivé ;
 - fin de `loadAll` et perte de connexion : `baseline = null` (la référence est refaite sans rien émettre, pour qu'une reconnexion ne produise ni départs ni arrivées en rafale) ;
-- `snapshot()` : `buildState({ ..., events: recentEvents(eventLog, Date.now()) })`.
+- `snapshot()` : `buildState({ ..., events: recentEvents(eventLog, Date.now()) })` ;
+- pull requests fusionnées : à chaque `thread.updated`, avant de remplacer la ligne, `droppedWatches(ancienne, nouvelle)` ; pour chaque surveillance finie, `threads.pullRequests` (permission `threads.read`) sur ce fil ; `MERGED` : `eventLog = mergedEvent(snapshot(), eventLog, ...)` puis la page est prévenue ; encore `OPEN` (la dernière lecture de Boite a du retard, ou la surveillance a été arrêtée à la main) : une seule relecture fraîche (`refresh: true`) après `prRecheckMs` (20 s) ; `CLOSED` ou absente : rien. Une URL en cours de lecture ou déjà dite n'est pas relue ; le minuteur est coupé à l'arrêt du service. Boite ne surveille qu'une pull request liée (`boite pr link`), donc `threads.pullRequests` la connaît.
 
 Tests (`test/events.test.ts`, nouveau) : un cas par genre ; `prev` null ; reconnexion ; anti-doublon `delegate` (arrivée puis lot) ; `report` (déposé puis `done`, `done` seul) ; anti-rebond de `waiting` et `blocked` ; agent qui change d'équipe ; mission `proposed` puis `validated` puis `done` ; élagage et plafond ; unicité des ids ; taille JSON de 40 événements sous 15 Ko. `scripts/demo.ts` doit produire chaque genre au moins une fois (délégation, rapport, erreur, attente, plan validé, arrivée du « Portail partenaires », archivage).
 
@@ -209,7 +217,7 @@ Papotage, relatives à celui qui parle (`moi`) et à son interlocuteur (`toi`) :
 ### 1.9 Règles des textes
 
 - Moins de 60 caractères par bulle une fois les variables insérées : chaque réplique du catalogue, avec chaque variable à son maximum, fait **59 caractères au plus**. Le test du lot Discussions le calcule (voir 1.12).
-- Jeu de caractères de la police bitmap : `A-Z a-z 0-9`, `é è ê à â ç ô û ù î ï É È À Ç` (le `Ç` s'ajoute à la liste du brief commun : « Ça » ouvre plusieurs répliques) et la ponctuation `. , : ; ! ? ' ( ) / + - %`. La police dessine en plus `« » ’ œ Œ ë ü` (décision du chef), pour afficher les titres des utilisateurs ; le catalogue reste dans le jeu ci-dessus, et le nettoyage de 1.8 peut garder ces caractères. Jamais de points de suspension.
+- Jeu de caractères de la police bitmap : `A-Z a-z 0-9`, `é è ê à â ç ô û ù î ï É È À Ç` (le `Ç` s'ajoute à la liste du brief commun : « Ça » ouvre plusieurs répliques) et la ponctuation `. , : ; ! ? ' ( ) / + - % #` (le `#` des numéros de PR, 2.21). La police dessine en plus `« » ’ œ Œ ë ü` (décision du chef), pour afficher les titres des utilisateurs ; le catalogue reste dans le jeu ci-dessus, et le nettoyage de 1.8 peut garder ces caractères. Jamais de points de suspension.
 - Pas de tiret cadratin ni demi-cadratin, pas d'emoji. Un trait d'union dans un mot composé est permis.
 - Les agents n'ont pas de genre : pas de participe passé qui s'accorde (« bloqué », « prêt », « ravi »). On écrit « ça bloque », « je n'avance plus ».
 - Pas de prénom d'utilisateur. Le nom des boutons de l'interface (« Valider le plan ») est permis.
@@ -445,19 +453,20 @@ Ordre de `PIXEL_FILES` (aussi l'ordre de chargement). Un lot ne touche que ses f
 | 14 | `web/pixel/works.js` | ouvriers | `works` | ouvriers qui montent et démontent un poste (`desk.work`), cartons |
 | 15 | `web/pixel/janitors.js` | nettoyage | `jan` | bazar des étages, agents de nettoyage, cartons d'archives |
 | 16 | `web/pixel/incidents.js` | événements | `inc` | petits événements de la vie du bureau (`localStorage` `bureau.evenements`) |
-| 17 | `web/pixel/dialogues.js` | L5 | `dlg` | **pur** : catalogue (section 1) et choix des répliques |
-| 18 | `web/pixel/talk.js` | L5 | `tlk` | discussions, bulles, papotage, journal des échanges |
-| 19 | `web/pixel/dialog.js` | L5 | `dbx` | boîte de dialogue à portraits |
-| 20 | `web/pixel/nav.js` | L6 | `nav` | vue affichée, défilement entre étages, règle de zoom, suivre une personne |
-| 21 | `web/pixel/facade.js` | L6 | `fac` | barre d'étages à droite |
-| 22 | `web/pixel/input.js` | L6 | `inp` | souris, toucher, clavier, désignation d'un objet |
-| 23 | `web/pixel/moves.js` | déplacer | `mov` | déplacer quelqu'un d'un étage à l'autre au glisser, pour l'oeil seulement (`localStorage` `bureau.places`) |
-| 24 | `web/pixel/ui.js` | L6 | `ui` | en-tête, compteurs, infobulle, horloge, fiche (aide), mobile |
-| 25 | `web/pixel/advanced.js` | L9 | `adv` | vue avancée : géométrie de la coupe et rendu |
-| 26 | `web/pixel/tubes.js` | L9 | `tub` | tubes, capsules, grue de la coupe |
-| 27 | `web/pixel/journal.js` | L10 | `jrn` | journal des échanges (DOM) |
-| 28 | `web/pixel/techplan.js` | L10 | `tec` | plan technique (rendu sur le canevas) |
-| 29 | `web/pixel/boot.js` | L6 | `boo` | applyOffice, boucle, `window.Pixel`, `window.__pixel` |
+| 17 | `web/pixel/cheers.js` | fêtes | `chr` | petites fêtes du travail fini : confettis d'une mission rendue, applaudissements d'une PR fusionnée (`localStorage` `bureau.fetes`) |
+| 18 | `web/pixel/dialogues.js` | L5 | `dlg` | **pur** : catalogue (section 1) et choix des répliques |
+| 19 | `web/pixel/talk.js` | L5 | `tlk` | discussions, bulles, papotage, journal des échanges |
+| 20 | `web/pixel/dialog.js` | L5 | `dbx` | boîte de dialogue à portraits |
+| 21 | `web/pixel/nav.js` | L6 | `nav` | vue affichée, défilement entre étages, règle de zoom, suivre une personne |
+| 22 | `web/pixel/facade.js` | L6 | `fac` | barre d'étages à droite |
+| 23 | `web/pixel/input.js` | L6 | `inp` | souris, toucher, clavier, désignation d'un objet |
+| 24 | `web/pixel/moves.js` | déplacer | `mov` | prendre quelqu'un en main et le poser, d'un étage à l'autre ou sur un collègue, double clic pour rire ou sauter, pour l'oeil seulement (`localStorage` `bureau.places`) |
+| 25 | `web/pixel/ui.js` | L6 | `ui` | en-tête, compteurs, infobulle, horloge, fiche (aide), mobile |
+| 26 | `web/pixel/advanced.js` | L9 | `adv` | vue avancée : géométrie de la coupe et rendu |
+| 27 | `web/pixel/tubes.js` | L9 | `tub` | tubes, capsules, grue de la coupe |
+| 28 | `web/pixel/journal.js` | L10 | `jrn` | journal des échanges (DOM) |
+| 29 | `web/pixel/techplan.js` | L10 | `tec` | plan technique (rendu sur le canevas) |
+| 30 | `web/pixel/boot.js` | L6 | `boo` | applyOffice, boucle, `window.Pixel`, `window.__pixel` |
 
 Hors portée commune : `web/pixel/shell.html` (balisage et CSS, marque `<!-- scripts -->`) et `web/pixel/app.js` (liaison avec le service), tous deux L6.
 
@@ -473,7 +482,7 @@ Fichiers hors `web/pixel/`, un seul propriétaire chacun :
 | `scripts/mesure-pixel.js`, `README.md`, `wiki/`, `CHANGELOG.md`, `boite-plugin.json` (par `bun run pack`) | L8 |
 | `docs/vue-pixel.md` | A2 (sections 1 et 2) ; L8 ajoute une section 3 (vérification) sans toucher aux deux premières |
 
-**Étape 0, faite par le manager Développement avant de lancer L3 :** créer les 22 fichiers vides (29 aujourd'hui : `sound.js`, `works.js`, `moves.js`, `season.js`, `janitors.js`, `incidents.js` et `progress.js` sont venus après) avec leur en-tête (`/* web/pixel/<nom>.js : lot Lx, voir docs/vue-pixel.md */`), écrire `PIXEL_FILES` et `readPage` / `readIsoPage` dans `src/page.ts`, un `shell.html` minimal (un canevas `#scene`, les ids de 2.10), un `app.js` minimal et le **squelette de `boot.js`** (`applyOffice`, boucle, `window.Pixel`, `window.__pixel` dans l'ordre de 2.10, appels aux fonctions des autres lots protégés par `typeof fn === 'function'` tant qu'elles n'existent pas ; L6 retire ces gardes à la fin), et faire passer les contrôles actuels de `test/page.test.ts` sur `readIsoPage()` (la vue isométrique) pour que `bun test` reste vert. Ainsi `bun run demo` sert la page dès le premier lot, et `src/page.ts` et `test/page.test.ts` ne sont plus édités avant L8.
+**Étape 0, faite par le manager Développement avant de lancer L3 :** créer les 22 fichiers vides (30 aujourd'hui : `sound.js`, `works.js`, `moves.js`, `season.js`, `janitors.js`, `incidents.js`, `progress.js` et `cheers.js` sont venus après) avec leur en-tête (`/* web/pixel/<nom>.js : lot Lx, voir docs/vue-pixel.md */`), écrire `PIXEL_FILES` et `readPage` / `readIsoPage` dans `src/page.ts`, un `shell.html` minimal (un canevas `#scene`, les ids de 2.10), un `app.js` minimal et le **squelette de `boot.js`** (`applyOffice`, boucle, `window.Pixel`, `window.__pixel` dans l'ordre de 2.10, appels aux fonctions des autres lots protégés par `typeof fn === 'function'` tant qu'elles n'existent pas ; L6 retire ces gardes à la fin), et faire passer les contrôles actuels de `test/page.test.ts` sur `readIsoPage()` (la vue isométrique) pour que `bun test` reste vert. Ainsi `bun run demo` sert la page dès le premier lot, et `src/page.ts` et `test/page.test.ts` ne sont plus édités avant L8.
 
 ### 2.3 Moteur (L2) : `palette.js`, `font.js`, `engine.js`
 
@@ -487,7 +496,7 @@ const FONT_H = 11;
 function textWidth(s) -> px
 function drawText(g, s, x, y, colour)            // colour: palette name; one atlas per colour, built on first use
 function wrapText(s, maxWidth) -> string[]       // breaks at spaces only
-// glyphs: A-Z a-z 0-9, . , : ; ! ? ' ( ) / + - %, é è ê ë à â ô û ù î ï ç É È Ê À Ç, œ Œ « » ’ ü, space.
+// glyphs: A-Z a-z 0-9, . , : ; ! ? ' ( ) / + - % #, é è ê ë à â ô û ù î ï ç É È Ê À Ç, œ Œ « » ’ ü, space.
 // A character the font lacks is skipped (width 0), never an error.
 
 // engine.js
@@ -913,8 +922,10 @@ function applyOffice(office)     // boot.js. First state: everything placed with
                                  // syncFloors and syncPeople read moveApply(office): the people carried to another floor stand there (moves.js).
                                  // An empty state received while the core is not 'connected' is ignored (as in the isometric view).
 function getOffice() -> OfficeState | null   // the last state applied
-// Frame, in this order (boot.js): update: setFloorTiers, tickFloors (worksTick, janitorsTick, seasonTick), tickBuild, tickPeople, tickTalk, tickCapsules, tickParticles, moveTick, navTick.
-// render: renderBuilding (clears #texte, draws the labels) then tickMarks and drawMove in the floor view, or renderAdvanced (then drawTechPlan if NAV.plan); presentBuffer; updateFloorBar.
+// Frame, in this order (boot.js): update: setFloorTiers, tickFloors (worksTick, janitorsTick, seasonTick), tickBuild, tickPeople, tickTalk, incidentsTick, cheersTick, tickCapsules, tickParticles, moveTick, navTick.
+// render: renderBuilding (each floor: its pieces, particles, incidents, progress, drawCheers; the light; drawBubbles, then drawCheersOver and
+// drawMoveFloor, which reserve their boxes with bubbleReserve; then it clears #texte and draws the labels, which keep clear of every reserved box)
+// then tickMarks and drawMove(g, #texte) in the floor view, or renderAdvanced (then drawTechPlan if NAV.plan); presentBuffer; updateFloorBar.
 ```
 
 Points d'accroche pour les tests et les captures : `window.__pixel` (boot.js, toujours présent, sans effet sur la page) :
@@ -928,6 +939,8 @@ window.__pixel = {
   perf(),                                                   // startLoop().stats()
   bubbles(), pick(sx, sy),                                  // bubbleRects of the shown floors; pickScene at a screen point
   lift(),                                                   // the cab: owner id, moving, floor, y, door
+  incident(kind), incidents(),                              // a small event on the floor in view (2.18)
+  cheer(kind), cheers(),                                    // a celebration on the floor in view, 'mission' or 'pr'; the ones playing (2.21)
   // stats() also details applyOffice (per step)
 };
 ```
@@ -1126,8 +1139,12 @@ Un glisser qui part d'une personne (vue d'étage seulement) la prend en main, co
 - **La chute** (`movHand`, un seul générateur de la prise à la fin du relevé, environ 1,6 s) : `fall` (gravité 560 px/s², l'inclinaison s'éteint), `land` (image `squash`, nuage de poussière `PART.dust` et `PART.puff`, son `door` à 0,45), `flat` (allongée sur le dos : `drawSpriteFlat` tourne `dang1` d'un quart de tour, petit rebond, trois étoiles de tournis), `kneel` (image `kneel`, étoiles), `shake` (se secoue). `p.trip` reste levé du début à la fin : aucune discussion, aucun nettoyage ni changement d'état ne la prend (le changement d'état attend la fin, `p.dirty`).
 - **`p.hand`** : `null` ou `{ phase, t, ph, th, w, h, vh, say, sayT, go, tx, ty }` ; `phase` vaut `held` (dessinée par `moves.js` avec `personDrawHeld`), `fall`, `land`, `flat`, `kneel`, `shake` (dessinées par `pplDraw`, à `h` px du sol).
 - **`prefers-reduced-motion`.** Inclinaison au quart, pas de gigotement, chute courte (`fall` puis `land`, sans le sol ni le relevé), pas de poussière ni d'étoiles.
-- **`sprites.js`.** `FRAME` passe à 35 images : `dang0`, `dang1`, `dang2` (pendue, bouche ouverte), `squash` (l'impact, 4 rangées de torse en moins), `kneel` (le relevé, 2 en moins). Nouveaux noms publics : `drawSpriteSwing(g, sheet, frame, x, y, th)`, `spritePivot(x, y, th)`, `drawSpriteFlat(g, sheet, x, y, right)`. `people.js` : `personDrawHeld(g, p, x, y, T)` et `personRelocate(p, fl, cx, cy)`.
-- **Limites.** Les plaques de noms des postes sont sur la couche de texte, au-dessus de la scène : elles passent devant la personne portée. La vue avancée n'affiche pas une personne en main (invisible tant qu'elle est tenue, debout ensuite).
+- **`sprites.js`.** `FRAME` passe à 35 images (41 avec 2.21 et le double clic : `clap0`, `clap1`, `clapUp0`, `clapUp1`, `laugh0`, `laugh1`) : `dang0`, `dang1`, `dang2` (pendue, bouche ouverte), `squash` (l'impact, 4 rangées de torse en moins), `kneel` (le relevé, 2 en moins). Nouveaux noms publics : `drawSpriteSwing(g, sheet, frame, x, y, th)`, `spritePivot(x, y, th)`, `drawSpriteFlat(g, sheet, x, y, right)`. `people.js` : `personDrawHeld(g, p, x, y, T)` et `personRelocate(p, fl, cx, cy)`.
+- **Devant les noms.** Les plaques de noms des postes sont sur la couche de texte (`#texte`), au-dessus de la scène. `drawMove(g, tg, cam, T)` dessine donc la personne tenue, la main, sa bulle et le nom de l'étage survolé sur `tg` avec la transformation `k = tg.width / g.width` (les mêmes pixels) ; le cadre de l'étage, les coins de pose et l'ombre restent sur `g`, sous les noms.
+- **Sur un collègue.** Posée à 7 px au plus de côté et 8 px de profondeur de quelqu'un debout qui peut être pris (`movVictim`, le plus proche), elle le fait tomber aussi : au moment où elle touche le sol (`sqrt(2h / g)`), il est poussé de 6 px de l'autre côté, tombe de 1 px avec un petit saut, crie (« Aïe ! », « Ouille ! », « Hé, attention ! »), passe par `land`, `flat`, `kneel`, `shake` et repart (`movKnock`, `movKnocked`). Pendant l'attente, `p.hand.phase` vaut `wait` et `p.trip` est levé.
+- **Double clic** (ou double toucher, 400 ms) sur quelqu'un : `movePlay(id)`. Assis : il rit (les épaules sautent, « Ha ha ! », « Hi hi hi ! »). Debout : il rit (images `laugh0` et `laugh1`, la main sur le ventre, secoué) ou saute (accroupi, `str0` bras en l'air jusqu'à 11 px, accroupi à l'atterrissage, « Hop ! », « Youpi ! »), une chance sur deux, avec un son (`laugh` ou `boing`). `p.fun` : `{ kind, t, dur, say, seed }`, `moveFunPose(p)` donne à `pplDraw` le décalage et l'image. Le double clic ne suit plus la personne : « Suivre » de la fiche le fait.
+- **Ce qu'ils disent** (« Aïe ! », « Ha ha ! », « Hop ! ») est dessiné par `drawMoveFloor` après les bulles de l'étage, et réserve sa boîte (`bubbleReserve`, talk.js) : les noms des postes s'effacent dessous.
+- **Limites.** La vue avancée n'affiche pas une personne en main (invisible tant qu'elle est tenue, debout ensuite).
 
 ### 2.20 Avancement des demandes : `progress.js`, `floor.js`, `facade.js`, `ui.js`, `app.js`, `shell.html`
 
@@ -1161,6 +1178,21 @@ Pixel.progress(teamId), Pixel.demandes(), Pixel.avancement(part), Pixel.gotoTeam
 - `prefers-reduced-motion` : rien ne bat, aucun volet ne bascule, ni « +1 » ni gerbe, les nombres ne comptent pas.
 - Budget 2.12 : textes construits une fois par état (`prgEntry`), pièces sans allocation, onglets mis en cache sur la salle pour un état (`rm.prgTab`).
 - Démo : la Boutique propose un plan de 10 lots à 12 s, validé à 26 s, un lot fini toutes les 5 s (100 % vers 76 s, mission rendue à 84 s) ; l'Atelier a un plan validé à moitié fait ; l'Application mobile un plan à valider ; le Portail partenaires propose le sien à 56 s, validé à 62 s.
+
+### 2.21 Petites fêtes du travail fini : `cheers.js`, `sprites.js`, `people.js`, `ui.js`, `shell.html`
+
+Des fêtes liées au vrai travail, sans effet sur lui : rien n'est envoyé à Boite.
+
+- **Quand.** Comme les discussions (1.7) : le premier état marque ses événements comme vus ; ensuite un événement jamais vu, de moins de 30 s, joue une fois. `plan` en phase `done` (le chef rend la mission) : « Mission finie », confettis. `merged` (1.5, 1.6) : « PR #n fusionnée », applaudissements. Rien sur un étage en chantier.
+- **Où.** L'étage de la personne de l'événement si elle y est, sinon celui du projet de son équipe. Le héros est cette personne quand elle est là, visible et pas en trajet ; sinon la plaque se met au milieu de l'étage.
+- **Qui applaudit.** Les 12 plus proches du héros qui sont là, visibles, immobiles, pas en main, pas en discussion, ni en train de rire ou de sauter (`p.fun`), chacun après un petit délai (0,08 à 0,5 s), pendant 2,6 s. Debout : il se tourne vers nous et tape des mains devant la poitrine (`clap0`, `clap1`, deux tirets blancs quand les mains se touchent). Assis à un poste, vu de dos : les bras levés de chaque côté de la tête (`clapUp0`, `clapUp1`). Assis face à nous ailleurs : il n'applaudit pas. Le héros lève les deux bras (`str0`, ou `clapUp0` assis). Un son : `party` pour une mission, `clap` (18 claquements filtrés) pour une PR.
+- **Les confettis.** 220 carrés de 2 px qui tournent (2 x 2, puis 2 x 1 vus de côté) tombent du plafond sur tout l'étage pendant 5,5 s en se balançant, aux couleurs des lampes, de l'écran, du verre, des feuilles. Chaque morceau est une fonction de (graine, indice, temps) : rien n'est alloué par image (2.12).
+- **La plaque.** Encre, un filet de lampe (mission) ou d'écran (PR), le texte en clair ; elle monte de 6 px en 0,7 s au-dessus du héros et le suit, s'efface à la fin. Elle est dessinée après les bulles (`drawCheersOver`) et réserve sa boîte (`bubbleReserve`) : les noms des postes s'effacent dessous.
+- **Réglage.** « Réglages » : « Petites fêtes du travail fini » (`localStorage` `bureau.fetes`, `'0'` coupé, allumé par défaut). Coupé, ce qui joue s'arrête tout de suite et les boutons d'essai sont grisés. Avec `?evenements=test`, « Provoquer un événement ou une fête » a « Mission finie (confettis) » et « PR fusionnée (applaudissements) », sur l'étage affiché (`cheersTrigger`, le chef de l'étage en héros).
+- **`prefers-reduced-motion`.** Pas de confettis, la plaque ne monte pas ; les applaudissements restent, plus lents.
+- **Police.** Le `#` s'ajoute au jeu de caractères (2.3) pour « PR #31 ».
+- **Noms publics.** `CHEERS`, `CHEER_KINDS`, `cheersInit`, `cheersOn`, `cheersSetOn`, `cheersSync` (boot.js, après `syncTalk`), `cheersTick`, `cheersFrame` (people.js `pplFrame`), `drawCheers` (après les personnes), `drawCheersOver` (après les bulles), `cheersTrigger`. `talk.js` : `bubbleReserve(fl, x, y, w, h)`.
+- **Limites.** La PR n'est fêtée que si le fil la surveillait dans Boite (`boite pr link` puis `boite pr watch`) et qu'il est dans le bureau du jour. Une mission rendue avant l'ouverture de la vue, ou une PR fusionnée pendant que Bureau était coupé, ne fait pas de fête.
 
 ## 3. Vérification
 
@@ -1219,6 +1251,7 @@ Relevée de nouveau le 2026-12-07, en hiver (neige dehors, pulls et bonnets, sap
 ### 3.3 Démo
 
 - Mode normal : « Migration des serveurs » a son étage vide dès le départ (aucune conversation). Le 5e projet « Portail partenaires » apparaît dans la barre d'étages à 30 s ; son étage est en chantier vers 38 s (« Chantier en cours », mât de grue à droite de la tour, petit à cette taille : à vérifier de visu) ; son équipe (Manager Développement, API partenaires, Documentation) est arrivée vers 44 s.
+- « Schéma des services » (Boutique) surveille la PR #31 : fusionnée à 38 s, applaudissements au 1er étage ; la mission de la Boutique est rendue vers 84 s : confettis.
 - Mode gros : 5 projets. 40 agents au départ, 39 à partir de 34 s (`sv-a20` quitte l'étage, comme prévu dans `scripts/demo.ts`).
 - Rien à corriger dans `scripts/demo.ts` pour l'arrivée d'un nouveau projet vers 40 s.
 

@@ -12,7 +12,7 @@ const FONT_H = 11;
 const fntChars =
   'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789' +
   '\u00e9\u00e8\u00ea\u00e0\u00e2\u00e7\u00f4\u00fb\u00f9\u00ee\u00ef\u00c9\u00c8\u00ca\u00c0\u00c7' +
-  ".,:;!?'()/+-%" +
+  ".,:;!?'()/+-%#" +
   '\u00ab\u00bb\u2019\u0153\u0152\u00eb\u00fc' +
   ' ';
 
@@ -59,6 +59,7 @@ function fntBuild() {
     '\u0153|.##.##. #..#..# #..#### #..#... .##.###');
   plain(3, 't|.#.. ###. .#.. .#.. .#.. ..##');
   plain(5, ':|# . . #~;|# . . # #~\u00ab|.#.#. #.#.. .#.#.~\u00bb|.#.#. ..#.# .#.#.~+|.#. ### .#.');
+  plain(3, '#|.#.#. ##### .#.#. ##### .#.#.');   // « PR #42 fusionnée » (cheers.js)
   plain(6, '-|###');
   plain(8, '.|#~,|# #');
   // Accented letters: a base glyph plus a mark. Lowercase marks sit on rows 1-2 (row 3 stays empty so they read as marks),

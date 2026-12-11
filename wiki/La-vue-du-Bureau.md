@@ -52,6 +52,8 @@ Règles complètes de dérivation : voir [Développement](Developpement), sectio
 | Molette | fait défiler l'immeuble ; Maj + molette : côté |
 | Ctrl + molette, pincement | zoom, par crans entiers |
 | Glisser | déplace la vue |
+| Glisser un agent | le prend en main : il pend sous la souris et gigote ; lâché, il tombe et se relève (voir « Pour rire ») |
+| Double clic sur un agent | il rit, ou saute les bras en l'air |
 | Survoler un agent | bulle : nom, rôle et service, état et depuis quand, lot de mission |
 | Cliquer un agent | ouvre sa fiche : portrait, état, service, supérieur, modèle, fichiers attribués, dernier rapport |
 | Cliquer une bulle | ouvre la boîte de dialogue des deux agents |
@@ -99,6 +101,17 @@ Chaque demande qui a un plan de mission a un pourcentage : les lots faits sur to
 - **Grand tableau du hall** : au rez-de-chaussée, à la place du salon, un grand tableau montre toutes les demandes, 5 à la fois (il change de page toutes les 8 secondes s'il y en a plus).
 
 Chacune des quatre parties a son interrupteur dans « Réglages » (l'engrenage de l'en-tête), section « Avancement des demandes ». Le choix est gardé dans le navigateur.
+
+## Pour rire
+
+Rien de ce qui suit n'est envoyé à Boite : c'est pour l'oeil, le travail des agents n'en sait rien.
+
+- **Prendre quelqu'un en main.** Attrape un agent de l'étage affiché : il pend sous la main et se balance. Pose-le où tu veux, il tombe, reste un instant sur le dos, se relève et reprend sa vie. Lâché sur un collègue debout, il le fait tomber aussi. Lâché sur un autre étage, il y part.
+- **Double clic** sur un agent : il rit, ou saute les bras en l'air. Pour suivre un agent, c'est le bouton « Suivre » de sa fiche.
+- **Petits événements de la vie du bureau** : alarme incendie, café renversé, imprimante en furie, anniversaire, pizzas, pigeon.
+- **Petites fêtes du travail fini** : quand le chef rend une mission, des confettis tombent sur son étage et l'équipe applaudit sous « Mission finie ». Quand une PR est fusionnée, l'étage applaudit sous « PR #31 fusionnée ». Seulement pour une PR que la conversation surveille dans Boite (`boite pr link`, puis `boite pr watch`).
+
+« Réglages » (l'engrenage de l'en-tête) coupe les petits événements et les petites fêtes, chacun par son interrupteur. Avec `?evenements=test` dans l'adresse de la vue, la section « Provoquer un événement ou une fête » permet de les essayer sur l'étage affiché.
 
 ## En-tête et messages
 
