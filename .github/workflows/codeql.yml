@@ -1,6 +1,8 @@
 name: codeql
 
 # Analyse de sécurité du code (JavaScript et TypeScript) à chaque push sur main, chaque PR et chaque semaine.
+# Les fichiers de web/ sont lus comme des scripts classiques (web/package.json sans "type": "module"),
+# car src/page.ts les réunit dans une seule portée.
 on:
   push:
     branches: [main]
@@ -32,6 +34,9 @@ jobs:
         with:
           languages: javascript-typescript
           queries: security-and-quality
+          # Pas de cache TRAP : il garde un fichier inchangé tel qu'il a été lu la première fois, même quand
+          # un package.json change sa lecture (module ou script). Sans lui, l'extraction ne prend que quelques secondes.
+          trap-caching: false
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: /language:javascript-typescript

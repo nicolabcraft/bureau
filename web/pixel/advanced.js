@@ -60,7 +60,6 @@ let advPy = advPad;
 let advPadVer = -1;
 const advStreetH = 20;
 const advSpeed = 52;                             // px/s of a person gliding along a band
-const advKinds = ['day', 'dawn', 'dusk', 'night'];
 
 const advAccents = { dev: 'glass', arch: 'screen', design: 'lampHi', qa: 'leafL', prod: 'pot', misc: 'wallMid' };
 const advShorts = { dev: 'Dév.', arch: 'Arc.', design: 'Design', qa: 'Qual.', prod: 'Prod.' };
@@ -157,7 +156,7 @@ function advBuildFloor(lay, fl, inf, i) {
     boardX: 0, cafeX: 0, signRect: null, hasChef: false,
   };
   if (!inf) return lf;
-  const ix = lay.ix, iw = lay.iw, plan = fl.plan, it = lf.items;
+  const ix = lay.ix, iw = lay.iw, it = lf.items;
   const addDesk = (d, x, kind, room) => {
     const dl = { id: d.id, x: x + 6, ux: x, kind, ownerId: d.ownerId, lf, room: room || null, ref: null };
     lf.desks.set(d.id, dl);
@@ -845,7 +844,7 @@ function advDeskFront(g, ux, b, sc, T, lamp) {
 /* ------------------------------ roof and tower frames ------------------------------ */
 
 function advPaintRoof(g, lay, kind) {
-  const L = advLook[kind] || advLook.day, ix = lay.ix, yb = advTop - 4;
+  const ix = lay.ix, yb = advTop - 4;
   rect(g, advBX, yb, lay.wallR + 2 - advBX, 4, 'steelD'); rect(g, advBX, yb, lay.wallR + 2 - advBX, 1, 'steel'); rect(g, advBX, yb + 3, lay.wallR + 2 - advBX, 1, 'ink');
   rect(g, advBX, yb - 3, 1, 3, 'steelL'); rect(g, lay.wallR + 1, yb - 3, 1, 3, 'steelL'); rect(g, advBX, yb - 3, lay.wallR + 2 - advBX, 1, 'steelL');
   const tx = Math.max(ix + lay.iw - 134, lay.roof.x + lay.roof.w + 8);   // water tank, clear of the sign
@@ -865,7 +864,6 @@ function advPaintRoof(g, lay, kind) {
 /* ------------------------------ cache of what does not move ------------------------------ */
 
 let advCache = null;                             // { c, g } world + pad
-let advCacheKey = '';
 let advCacheMask = -1;
 let advCacheVer = -1;
 let advCachePx = 0;

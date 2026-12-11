@@ -1,0 +1,4 @@
+{
+  "private": true,
+  "description": "Fragments des pages de Bureau, réunis dans une seule portée par src/page.ts. Pas de \"type\": \"module\" ici : les outils d'analyse (CodeQL) lisent ces fichiers comme des scripts classiques qui partagent leurs noms, pas comme des modules isolés."
+}
