@@ -240,7 +240,8 @@ export class CoreClient {
         try {
           listener(frame.params);
         } catch (error) {
-          console.error(`bureau: un écouteur de ${frame.method} a échoué :`, error);
+          // The method name comes from the socket: passed as an argument, line breaks removed.
+          console.error('bureau: un écouteur de %s a échoué :', frame.method.replace(/[\r\n]/g, ' '), error);
         }
       }
     }

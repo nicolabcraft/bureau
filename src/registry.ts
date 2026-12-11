@@ -301,10 +301,11 @@ export function validatePlan(raw: unknown): PlanResult {
 // ---------------------------------------------------------------------------
 
 export function newMissionId(existing: Record<string, unknown>): string {
+  // 32 letters: the 5 low bits of a random byte pick one evenly.
   const alphabet = 'abcdefghijkmnpqrstuvwxyz23456789';
   for (;;) {
     const bytes = crypto.getRandomValues(new Uint8Array(5));
-    const id = `m-${[...bytes].map((byte) => alphabet[byte % alphabet.length]).join('')}`;
+    const id = `m-${[...bytes].map((byte) => alphabet[byte & 31]).join('')}`;
     if (!(id in existing)) return id;
   }
 }

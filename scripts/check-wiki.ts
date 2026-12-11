@@ -12,6 +12,8 @@ import { join } from 'node:path';
 const root = join(import.meta.dir, '..');
 const wikiDir = join(root, 'wiki');
 const REPO = 'github.com/nicolabcraft/bureau';
+/** REPO with every regular expression metacharacter escaped. */
+const REPO_RE = REPO.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
 const OPTIONAL = new Set(['CONTRIBUTING.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'LICENSE']);
 
 const BANNED: [string, RegExp][] = [
@@ -44,12 +46,12 @@ function checkLink(file: string, target: string, inWiki: boolean): void {
   if (/^https?:\/\//.test(target)) {
     const url = new URL(target);
     const full = `${url.host}${url.pathname}`;
-    const wiki = new RegExp(`^${REPO.replace(/\./g, '\\.')}/wiki/([^/]+)$`).exec(full);
+    const wiki = new RegExp(`^${REPO_RE}/wiki/([^/]+)$`).exec(full);
     if (wiki) {
       if (!pageSet.has(decodeURIComponent(wiki[1]!))) errors.push(`${file} : page de wiki inconnue : ${wiki[1]}`);
       return;
     }
-    const blob = new RegExp(`^${REPO.replace(/\./g, '\\.')}/(?:blob|tree)/main/(.+)$`).exec(full);
+    const blob = new RegExp(`^${REPO_RE}/(?:blob|tree)/main/(.+)$`).exec(full);
     if (blob) return checkRepoPath(file, blob[1]!);
     const raw = /^raw\.githubusercontent\.com\/nicolabcraft\/bureau\/main\/(.+)$/.exec(full);
     if (raw) return checkRepoPath(file, raw[1]!);
