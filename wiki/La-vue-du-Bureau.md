@@ -1,6 +1,6 @@
 # La vue du Bureau
 
-La vue est une page locale servie par le service sur `127.0.0.1`, ouverte dans l'onglet navigateur du panneau de Boite (`/bureau`). Elle ne fait que dessiner l'état que le service lui envoie, en direct. Aucune ressource distante n'est chargée.
+La vue est une page locale servie par le service sur `127.0.0.1`. Le bouton « Bureau », en bas de la barre latérale, l'ouvre dans un onglet du panneau, sans agent ; sur un téléphone, `/bureau` la rouvre par un agent. Elle ne fait que dessiner l'état que le service lui envoie, en direct. Aucune ressource distante n'est chargée.
 
 La vue est en pixel art, vue de dessus : les étages sont empilés, chacun est un plan. La vue isométrique précédente n'est plus servie.
 
@@ -18,7 +18,7 @@ La vue est en pixel art, vue de dessus : les étages sont empilés, chacun est u
 
 ## L'immeuble
 
-- **Un étage par projet Boite**, qu'il ait des conversations en cours ou non : tous tes projets ont leur étage. Les conversations sans projet occupent le rez-de-chaussée, « Sans projet », qui reste toujours en bas.
+- **Un étage par projet Boite actif** : un projet a son étage si une de ses conversations a bougé dans les 7 derniers jours, ou s'il a une équipe dans l'immeuble. Les autres n'encombrent plus l'immeuble. Les conversations sans projet occupent le rez-de-chaussée, « Sans projet », qui reste toujours en bas.
 - Chaque étage a son escalier, son ascenseur, sa cafétéria et ses sanitaires. Le rez-de-chaussée a aussi la porte d'entrée et le banc d'attente.
 - Un agent qui change de projet prend l'ascenseur jusqu'à son nouvel étage. Un agent dont la conversation est archivée descend et sort par la porte d'entrée, et un message le signale.
 - Un nouveau projet fait construire son étage : grue au sommet, dalle, murs, mobilier. Une nouvelle équipe fait construire sa zone.
@@ -28,14 +28,15 @@ La vue est en pixel art, vue de dessus : les étages sont empilés, chacun est u
 ## Un étage
 
 - Une zone par service (sol de couleur, plaque avec le nom du service), son responsable en tête. Les autres équipes du projet ont chacune leur zone ; les conversations seules ont la zone « Conversations ».
-- Chaque agent est un personnage à son poste. Son état se lit sur la scène (tableau ci-dessous).
+- Chaque agent est un personnage à son poste, assis face au mur du fond : tu le vois de dos, avec son écran allumé devant lui. L'écran dit son état : du code qui défile quand il travaille, un « ? » ambre qui clignote quand il t'attend, trois points en file, une coche verte quand il a fini, un « ! » rouge en erreur, éteint pour un poste libre. Son état se lit aussi sur la scène (tableau ci-dessous).
+- Tout est logique : un canapé a le dossier contre un mur, une chaise est du côté de la personne et glissée sous le bureau quand le poste est libre, les ombres tombent toutes du même côté, sous la lumière des fenêtres.
 - Les agents qui se parlent ont une bulle. Un clic sur la bulle ouvre la boîte de dialogue avec les deux portraits, et « Ouvrir la conversation » amène Boite sur le fil.
 
 ## Les états d'un agent
 
 | Libellé de la fiche | Sur la scène |
 |---|---|
-| En cours | assis à son poste, écran allumé, il tape |
+| En cours | assis à son poste, de dos, il tape ; du code défile sur son écran |
 | Attend ta réponse | main levée, bulle « ? » ambre, contour ambre, nom affiché en permanence |
 | En file d'attente | banc de l'entrée à son arrivée, puis à son poste avec un sablier |
 | En pause | une action de vie de bureau : café, imprimante, plantes, fenêtre |
@@ -90,7 +91,7 @@ Le bouton « Plan technique », visible dans la vue avancée, dessine l'arbre de
 ## En-tête et messages
 
 - « Qui m'attend » et le bouton « Plan de mission » sont dans l'en-tête, avec leur compteur.
-- Un agent fini quitte l'immeuble 2 minutes après avoir fini. Le compteur « finis » de l'en-tête est un bouton : il ouvre la liste « Finis » (titre, projet, « fini il y a 5 min »), et un clic sur une ligne ouvre sa conversation dans Boite.
+- Un agent fini reste une heure dans l'immeuble, en pause (café, canapé), puis il s'en va. Le compteur « finis » de l'en-tête est un bouton : il ouvre la liste « Finis » (titre, projet, « fini il y a 5 min »), et un clic sur une ligne ouvre sa conversation dans Boite.
 - Les messages courts (validation, erreur, archivage) apparaissent en haut de la scène, puis disparaissent.
 
 ## Bandeau de connexion

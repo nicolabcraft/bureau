@@ -1,7 +1,7 @@
 /*
  * Bureau's registry: `<BOITE_PLUGIN_DATA>/registre.json`. It holds the roles
- * agents declare, the missions chefs propose, the reports agents file and the
- * notices waiting for a busy chef. Writers take the `registre.lock` lock and
+ * agents declare, the missions chefs propose, the reports agents file, the
+ * notices waiting for a busy chef and the directors Bureau already pinned. Writers take the `registre.lock` lock and
  * replace the file atomically; readers never need the lock.
  */
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -41,6 +41,8 @@ export interface Registry {
   missions: Record<string, Mission>;
   reports: Record<string, Report>;
   pendingNotices: Notice[];
+  /** Directors Bureau pinned once (or found pinned): never pinned again, so an unpin by the user holds. */
+  pinnedDirectors: string[];
 }
 
 /** A registry problem the user can act on; the message is French and says what to do. */
@@ -51,7 +53,7 @@ export class RegistryError extends Error {
   }
 }
 
-export const emptyRegistry = (): Registry => ({ version: 1, roles: {}, missions: {}, reports: {}, pendingNotices: [] });
+export const emptyRegistry = (): Registry => ({ version: 1, roles: {}, missions: {}, reports: {}, pendingNotices: [], pinnedDirectors: [] });
 
 export const registryPath = (dataDir: string): string => join(dataDir, REGISTRY_FILE);
 export const lockPath = (dataDir: string): string => join(dataDir, LOCK_FILE);
@@ -76,6 +78,7 @@ export function parseRegistry(text: string): Registry {
     missions: isObject(raw.missions) ? (raw.missions as Record<string, Mission>) : {},
     reports: isObject(raw.reports) ? (raw.reports as Record<string, Report>) : {},
     pendingNotices: Array.isArray(raw.pendingNotices) ? (raw.pendingNotices as Notice[]) : [],
+    pinnedDirectors: Array.isArray(raw.pinnedDirectors) ? raw.pinnedDirectors.filter((id): id is string => typeof id === 'string') : [],
   };
 }
 

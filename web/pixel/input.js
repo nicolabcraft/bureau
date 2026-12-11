@@ -15,8 +15,9 @@
  *  - A tap or click on a person calls Pixel.onAgentClick (app.js opens the card, which calls Pixel.select back);
  *    without app.js it selects directly. A click on a bubble opens the dialog box (openDialogFor, talk.js); a click on
  *    an empty spot of a floor centres that floor.
- *  - A drag that starts on a person of a floor carries them instead of panning (moves.js: moveStart, moveDrag,
- *    moveDrop); a second finger or pointercancel cancels the carry, Escape too.
+ *  - A drag that starts on a person of a floor takes them in hand instead of panning (moves.js: moveStart, moveDrag,
+ *    moveDrop; the person hangs by the head under the pointer, and is put down on any floor, the one they are on included);
+ *    a second finger, pointercancel or Escape cancels the carry (the person falls back where they were).
  *  - Keys act on the document, never while a field, the card, the dialog box or the journal has the focus (they scroll
  *    themselves); Escape goes to navBack except in a field. inpTick(), every frame, re-reads what is under a resting
  *    mouse so the tip follows someone who walks away.

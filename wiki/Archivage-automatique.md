@@ -1,8 +1,8 @@
 # Archivage automatique
 
-Bureau range les conversations que plus personne n'utilise. Il archive, il ne supprime jamais.
+Bureau range les conversations que plus personne n'utilise, par `threads.archive` de Boite. Il archive, il ne supprime jamais.
 
-> **Limite actuelle** : Boite n'ouvre pas `threads.archive` aux plugins (les permissions possibles sont `threads.read`, `threads.write`, `todos` et `ui.reveal`). Tant que c'est le cas, Bureau applique les règles, tient le journal et le passage à blanc, mais n'archive rien. Un passage réel le dit et sort en erreur (code 1). Voir la [Feuille de route](Feuille-de-route).
+Boite garde la main. Pour un plugin, l'archivage est toujours un « Marquer fini » : Boite le fait au repos seulement, refuse un fil épinglé, un fil qui travaille ou qui attend une réponse, et le propriétaire peut restaurer ce que Bureau a archivé. Boite écrit « Archivé par le plugin Bureau » sous le fil, qui compte ensuite pour « Supprimer les fils finis après ».
 
 ## Règles
 
@@ -23,14 +23,18 @@ L'option étendue est coupée par défaut.
 
 ### Jamais archivés
 
+- le directeur d'une équipe Bureau : le chef en haut de l'équipe (rôle `chef` déclaré, ou premier fil de l'arbre) et le chef de toute mission, finie ou non. Même désépinglé, même au repos depuis des mois ;
 - un fil en cours (`running`, `queued`) ;
 - un fil qui attend une réponse (permission ou question) ;
 - un fil en erreur ;
 - un fil épinglé ;
-- le chef d'une mission pas finie (`proposed` ou `validated`) ;
 - un fil qui attend un message de Bureau ;
 - un fil dont un fil en dessous travaille encore, est en file ou attend ;
 - les fils déjà archivés, les chats d'équipe de Boite, les salons, les conversations incognito.
+
+### Le directeur, épinglé d'office
+
+Bureau épingle le directeur de chaque équipe dès qu'il le voit : à son démarrage, quand un chef déclare son rôle ou dépose un plan, et toutes les 10 minutes. Il le fait une seule fois par directeur : si tu le désépingles, il le reste. L'épinglage ne dépend pas de l'archivage automatique : il a lieu même avec `--auto non`.
 
 ## Réglages
 
@@ -56,7 +60,7 @@ Le service fait un passage toutes les 10 minutes quand `auto` est actif. `boite 
 boite bureau-archive --dry-run
 ```
 
-Liste ce qui serait archivé sans rien toucher : un fil par ligne (id, titre, raison), puis le nombre de fils gardés par motif (en cours, attend une réponse, en erreur, épinglés, chef d'une mission pas finie, message de Bureau en attente, équipe encore active, activité récente, hors équipes Bureau) et les réglages utilisés. `--json` donne les mêmes données.
+Liste ce qui serait archivé sans rien toucher : un fil par ligne (id, titre, raison), puis le nombre de fils gardés par motif (directeurs, en cours, attend une réponse, en erreur, épinglés, message de Bureau en attente, équipe encore active, activité récente, hors équipes Bureau) et les réglages utilisés. `--json` donne les mêmes données.
 
 ## Journal
 
@@ -72,14 +76,12 @@ Un refus de Boite est journalisé, et le fil n'est pas retenté avant le redéma
 
 Un fil archivé sort par la porte d'entrée, puis disparaît.
 
-## Archiver à la main en attendant
+## Archiver à la main
 
 ```
-boite thread archive <id>
+boite bureau-archive
 ```
 
-La liste des candidats vient de `boite bureau-archive --dry-run`.
+Un passage réel archive les fils au repos et écrit « Archivé : <id> | <titre> », puis sort avec 0. Si Boite refuse un fil, il écrit « Refusé par Boite : <id> | <raison> » et sort avec 1. `--dry-run` ne change rien : il donne la même liste que le passage à blanc.
 
-## Quand Boite ouvrira la méthode
-
-Il faudra déclarer la permission dans `boite-plugin.json` et passer `CORE_ARCHIVE_OPEN` à `true` dans `src/archive.ts`. Rien d'autre ne change : règles, réglages et journal sont déjà en place.
+La commande de Boite `boite thread archive <id>` reste disponible pour archiver un fil à la main. La liste des candidats vient de `boite bureau-archive --dry-run`.

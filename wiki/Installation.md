@@ -16,17 +16,18 @@ Bun n'est nécessaire que pour travailler sur le code (voir [Développement](Dev
 3. Accepter les permissions demandées (voir plus bas).
 4. Démarrer le service Bureau dans la même page de réglages.
 
-Ensuite, dans une conversation, lancer `/bureau` : la vue s'ouvre dans l'onglet navigateur du panneau de Boite.
+Ensuite, cliquer sur le bouton « Bureau » en bas de la barre latérale : la vue s'ouvre dans un onglet du panneau, sans agent. À défaut, `/bureau` dans une conversation la rouvre par un agent.
 
 ## Permissions demandées
 
 | Permission | Pourquoi |
 |---|---|
 | `threads.read` | lister les conversations et suivre leurs changements pour dessiner l'immeuble |
-| `threads.write` | prévenir le chef quand le plan est validé dans la vue (`turns.start`), arrêter le tour d'un agent (`turns.stop`) |
+| `threads.write` | prévenir le chef quand le plan est validé dans la vue (`turns.start`), arrêter le tour d'un agent (`turns.stop`), archiver les fils au repos (`threads.archive`), épingler le directeur de chaque équipe (`threads.pin`) |
 | `ui.reveal` | le bouton « Ouvrir la conversation » amène Boite sur le bon fil |
+| `ui` | le bouton Bureau et l'entrée de palette ouvrent la vue sans agent ; Boite la demande en rouge à l'installation, car le script tourne dans sa fenêtre |
 
-Bureau ne demande pas `threads.archive` : Boite ne l'ouvre pas aux plugins aujourd'hui (voir [Archivage automatique](Archivage-automatique)).
+Aucune autre permission : l'archivage passe par `threads.archive`, déjà couvert par `threads.write` (voir [Archivage automatique](Archivage-automatique)).
 
 ## Vérifier que ça marche
 
@@ -36,7 +37,7 @@ Dans un terminal ou une conversation de Boite :
 boite bureau
 ```
 
-La commande affiche l'adresse de la vue, par exemple `http://127.0.0.1:47317/`, et la ligne `boite browse <adresse>` pour l'ouvrir. Si le service ne tourne pas, elle le dit et indique Réglages > Plugins > Bureau > Démarrer.
+La commande affiche l'adresse de la vue, par exemple `http://127.0.0.1:47317/`, et la ligne `boite browse <adresse>` pour l'ouvrir. Le plus simple : le bouton Bureau en bas de la barre latérale. Si le service ne tourne pas, la commande le dit et indique Réglages > Plugins > Bureau > Démarrer.
 
 ## Mise à jour et suppression
 

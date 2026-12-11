@@ -441,11 +441,11 @@ async function bureauRapport(args: string[], ctx: CommandContext): Promise<numbe
 // ---------------------------------------------------------------------------
 
 const KEEP_LABEL: Record<KeepReason, string> = {
+  directeur: 'directeurs (jamais archivés)',
   'en-cours': 'en cours',
   'attend-reponse': 'attend une réponse',
   erreur: 'en erreur',
   epingle: 'épinglés',
-  'chef-mission': 'chef d\'une mission pas finie',
   'message-en-attente': 'message de Bureau en attente',
   'equipe-active': 'équipe encore active',
   recent: 'activité récente',
@@ -540,10 +540,6 @@ async function bureauArchive(args: string[], ctx: CommandContext): Promise<numbe
     ctx.io.out(`Réglages : ${settings.delayHours} h, option étendue ${settings.extended ? `oui (${settings.extendedDelayHours} h)` : 'non'}.`);
     for (const decision of result.archived) ctx.io.out(`Archivé : ${decision.threadId} | ${decision.title}`);
     for (const { decision, error } of result.failed) ctx.io.err(`Refusé par Boite : ${decision.threadId} | ${error}`);
-  }
-  if (result.unavailable) {
-    ctx.io.err('Rien n\'a été archivé : Boite n\'ouvre pas encore threads.archive aux plugins. Archive à la main avec `boite thread archive <id>`, ou relance avec --dry-run pour la liste seule.');
-    return 1;
   }
   return result.failed.length > 0 ? 1 : 0;
 }

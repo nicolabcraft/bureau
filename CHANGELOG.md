@@ -2,6 +2,52 @@
 
 Chaque version publiée sur GitHub reprend sa section de ce fichier, suivie du tuto d'installation complet.
 
+## 0.5.0
+
+### Prendre quelqu'un en main
+- Attrape une personne de l'étage affiché, à la souris ou au doigt : elle pend sous la main, se balance au rythme de tes gestes et gigote des bras et des jambes, avec parfois une bulle (« Pose-moi ! », « Waouh ! »).
+- Pose-la où tu veux sur l'étage, même dans la pièce où elle était : elle tombe, s'écrase un peu, reste un instant sur le dos avec des étoiles, se relève et se secoue, puis reprend sa vie depuis là. Lâchée sur un autre étage, elle y part comme avant.
+- Rien n'est envoyé à Boite : c'est pour l'oeil.
+
+### Petits événements de la vie du bureau
+- De temps en temps, sur l'étage affiché : alarme incendie (quelqu'un d'énervé brûle des papiers dans une corbeille, tout l'étage évacue sur le trottoir, l'agent de nettoyage éteint avec un extincteur, puis chacun remonte à sa place), café renversé (serpillière), imprimante qui crache ses feuilles, anniversaire à la cafétéria, livraison de pizzas, pigeon sur le rebord d'une fenêtre.
+- Aucun effet sur le travail : seules les personnes au repos y participent, et un vrai changement d'état passe toujours devant.
+- Nouveau bouton « Réglages » dans l'en-tête : l'interrupteur « Petits événements de la vie du bureau » les coupe. Le choix est gardé dans le navigateur.
+- En largeur moyenne, les boutons à icône de l'en-tête n'affichent plus que leur icône : les compteurs restent entiers.
+
+### Une vue logique, avec du volume
+- Les agents sont assis face au mur du fond, vus de dos, devant leur écran allumé : l'écran montre l'état (code qui défile, « ? » qui clignote, trois points, coche, « ! »). Avant, l'écran tournait le dos à la personne.
+- Le canapé de la cafétéria et le banc du hall ont le dossier contre le mur ; dans le salon, une banquette de face et une de dos. Les chaises sont du côté de la personne, glissées sous le bureau quand le poste est libre.
+- Les meubles ont un dessus et une face avant, les ombres tombent toutes vers le bas à droite, le mur du fond a son arête et ses rebords de fenêtre.
+
+### Plus de vie, moins d'étages vides
+- Un agent fini reste une heure dans l'immeuble, en pause à la cafétéria ou sur le canapé, au lieu de partir au bout de 2 minutes. Les bureaux ne se démontent plus pour un petit fil qui vient de finir.
+- Seuls les projets actifs ont leur étage : une conversation qui a bougé dans les 7 derniers jours, ou une équipe dans l'immeuble.
+
+### Barre d'étages
+- Le nom du projet revient sous le numéro de chaque étage, même avec une vingtaine d'étages : il disparaissait dès que la barre devenait serrée. Les chiffres de l'étage (t'attend, bloqué, au travail) passent à droite du numéro.
+
+## 0.4.1
+
+### Le directeur, épinglé et jamais archivé
+- Le directeur d'une équipe Bureau (le chef en haut de l'équipe, ou le chef d'une mission) n'est plus jamais archivé, même une fois sa mission finie et même désépinglé. Avant, l'archivage automatique rangeait un chef au repos depuis 6 h.
+- Bureau l'épingle d'office, une seule fois : à son démarrage, quand un chef déclare son rôle ou dépose un plan, et toutes les 10 minutes. Si tu le désépingles, il le reste.
+- `boite bureau-archive --dry-run` compte les directeurs gardés à part.
+
+## 0.4.0
+
+### Ouvrir Bureau sans agent
+- Un bouton « Bureau » en bas de la barre latérale ouvre la vue dans un onglet du panneau. L'entrée « Bureau : ouvrir la vue » de la palette de commandes fait la même chose. Aucun agent ne passe par là : cela ne coûte aucun jeton.
+- Le bouton trouve le service tout seul. Si rien ne répond en 6 secondes, l'onglet le dit et propose « Réessayer ». Sur un téléphone, le bouton ne joint pas le service : `/bureau` reste là pour ça.
+- Boite demande une permission de plus, `ui`, affichée en rouge à l'installation : le script du bouton tourne dans la fenêtre de Boite.
+
+### Archivage réel
+- Bureau archive maintenant pour de vrai les conversations au repos, par `threads.archive` de Boite. Boite applique ses gardes : jamais un fil épinglé, jamais un fil qui travaille ou qui attend une réponse. Toi, tu peux restaurer ce que Bureau a archivé.
+- Le passage automatique (toutes les 10 minutes, 6 heures de repos pour une équipe Bureau) et `boite bureau-archive` archivent. Un fil refusé par Boite est signalé, et la commande sort avec le code 1.
+
+### Sécurité
+- La page de la vue ne s'affiche plus dans un cadre que pour la fenêtre de Boite : un autre site ne peut plus la mettre dans un cadre et faire cliquer sur ses boutons.
+
 ## 0.3.0
 
 ### Écran plus lisible

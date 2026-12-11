@@ -92,15 +92,15 @@ svg{display:block;flex:none}
 .pied input[type=range]{flex:1 1 100%;width:100%;accent-color:var(--lampe)}
 .pied .btn{flex:1 1 0;min-height:30px;padding:3px 10px;font-size:13px}
 
-#etages .cnt{display:flex;gap:3px;margin-top:3px;font-size:10.5px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1}
+#etages .cnt{grid-column:2;grid-row:1;align-self:center;display:flex;gap:3px;min-width:0;overflow:hidden;font-size:10.5px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1}
 #etages .cnt i{font-style:normal;padding:1px 4px;border-radius:3px}
-#etages .cnt .r{background:#24403C;color:#8FD9C4}
+#etages .cnt .r{order:3;background:#24403C;color:#8FD9C4}
 #etages .cnt .w{background:#4A3B1C;color:#FFE9B0}
 #etages .cnt .e{background:#4A2626;color:#F4A39B}
 @media (max-width:720px){
   .actions .btn .t{display:none}
   .actions .btn{padding:4px 8px}
-  #etages .cnt{flex-direction:column;align-items:flex-start;gap:2px}
+  #etages .cnt{grid-column:1/-1;grid-row:2;flex-direction:column;align-items:flex-start;gap:2px}
   #etages .cnt .r{display:none}
   .bord.up{top:50px}
   .bord button{font-size:12px;max-width:calc(100vw - 110px)}
@@ -108,14 +108,14 @@ svg{display:block;flex:none}
 }
 /* floor bar: a map of the building, one band per floor, a frame for what is on screen, a mark for the cab */
 #etages{flex:none;position:relative;width:72px;background:var(--panneau);border-left:1px solid var(--ligne);overflow:hidden}
-#etages button{position:absolute;left:0;width:100%;display:flex;flex-direction:column;justify-content:center;gap:1px;padding:0 0 0 11px;border:0;border-bottom:1px solid var(--ligne);background:transparent;text-align:left}
+#etages button{position:absolute;left:0;width:100%;display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;gap:1px 5px;padding:0 0 0 11px;border:0;border-bottom:1px solid var(--ligne);background:transparent;text-align:left}
 #etages button:hover{background:#2B3649}
 #etages button:focus-visible{outline-offset:-2px}
 
 #etages button.on{background:#2B3649;box-shadow:inset 0 0 0 1px var(--ligne2)}
 #etages button.cons .na::after{content:" (chantier)"}
-#etages .no{font-size:19px;font-weight:650;line-height:1;font-variant-numeric:tabular-nums}
-#etages .na{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--l,2);overflow:hidden;font-size:10.5px;line-height:1.15;color:var(--doux);overflow-wrap:anywhere;padding-right:4px}
+#etages .no{grid-column:1;grid-row:1;font-size:19px;font-weight:650;line-height:1;font-variant-numeric:tabular-nums}
+#etages .na{grid-column:1/-1;grid-row:2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--l,2);overflow:hidden;font-size:10.5px;line-height:1.15;color:var(--doux);overflow-wrap:anywhere;padding-right:4px}
 #etages button.court .na{display:none}
 #etages button.on .no{color:var(--texte)}
 #etages button.cons .no{color:var(--doux)}
@@ -175,6 +175,35 @@ dd small{display:block;color:var(--doux);font-size:12.5px}
 .plan-pied p{color:var(--doux);font-size:12.5px;flex:1 1 180px}
 .plan-pied p.ok{color:var(--ecran);font-size:13.5px;font-weight:600}
 
+/* settings panel and the alarm banner (incidents.js) */
+.reglages{position:absolute;right:10px;top:10px;z-index:9;width:340px;max-width:calc(100% - 20px);max-height:calc(100% - 20px);overflow:auto;padding:14px 16px 16px;background:var(--panneau);border:1px solid var(--ligne2);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.reg-tete{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.reglages h2{margin:0;font-size:16px;font-weight:600}
+.reglages h3{margin:0 0 8px;font-size:13.5px;font-weight:600}
+.reg-ligne{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:10px 12px;border:1px solid var(--ligne);border-radius:4px;background:var(--panneau2);cursor:pointer}
+.reg-txt{display:grid;gap:3px;min-width:0}
+.reg-txt b{font-weight:600;font-size:13.5px}
+.reg-txt small{color:var(--doux);font-size:12.5px;line-height:1.4}
+.reg-sw{appearance:none;-webkit-appearance:none;flex:none;position:relative;width:40px;height:22px;margin:2px 0 0;border:1px solid var(--ligne2);border-radius:4px;background:var(--fond);cursor:pointer}
+.reg-sw::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:2px;background:var(--doux);transition:transform .15s,background .15s}
+.reg-sw:checked{background:#2F6B64;border-color:var(--ecran)}
+.reg-sw:checked::after{transform:translateX(18px);background:var(--ecran)}
+.reg-demo{margin-top:14px;padding-top:12px;border-top:1px solid var(--ligne)}
+.reg-liste{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.reg-liste .btn{justify-content:flex-start;padding:6px 10px;font-size:13px;white-space:normal;text-align:left;line-height:1.25}
+.alerte-inc{position:absolute;right:10px;top:10px;z-index:6;max-width:min(60%,420px);padding:6px 12px;border:1px solid #6A4143;border-radius:4px;background:#3A2A32;color:#F4A39B;font-size:12.5px;pointer-events:none}
+@media (max-width:720px){
+  .reglages{left:8px;right:8px;top:8px;width:auto;max-width:none}
+  .reg-liste{grid-template-columns:1fr}
+  .alerte-inc{left:8px;right:8px;max-width:none;text-align:center}
+}
+@media (prefers-reduced-motion:reduce){
+  .reg-sw::after{transition:none}
+}
+/* a mid-size header keeps its counters whole: the buttons with an icon drop their label (name kept by aria-label and title) */
+@media (min-width:721px) and (max-width:1440px){
+  #bPlan .t,#bVueAvancee .t,#bPlanTech .t,#bReglages .t{display:none}
+}
 /* a header that does not fit wraps, the counters take their own row */
 @media (max-width:1060px){
   .barre{flex-wrap:wrap}
@@ -232,10 +261,11 @@ dd small{display:block;color:var(--doux);font-size:12.5px}
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="t">Qui m’attend</span>
       <span class="pastille" id="nAttente" hidden></span>
     </button>
-    <button class="btn" id="bPlan" type="button" aria-pressed="false" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg><span class="t">Plan de mission</span></button>
-    <button class="btn" id="bVueAvancee" type="button" aria-pressed="false" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg><span class="t">Vue avancée</span></button>
-    <button class="btn" id="bPlanTech" type="button" aria-pressed="false" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.1 4.3 9.9 2.2a2 2 0 0 0-1.8 0L3.6 4.5A1 1 0 0 0 3 5.4v14.3a1 1 0 0 0 1.4.9l3.7-1.9a2 2 0 0 1 1.8 0l4.2 2.1a2 2 0 0 0 1.8 0l4.5-2.3a1 1 0 0 0 .6-.9V3.3a1 1 0 0 0-1.4-.9l-3.7 1.9a2 2 0 0 1-1.8 0Z"/><path d="M15 5.8v15"/><path d="M9 3.2v15"/></svg><span class="t">Plan technique</span></button>
+    <button class="btn" id="bPlan" type="button" aria-pressed="false" aria-label="Plan de mission" title="Plan de mission" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg><span class="t">Plan de mission</span></button>
+    <button class="btn" id="bVueAvancee" type="button" aria-pressed="false" aria-label="Vue avancée" title="Vue avancée" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg><span class="t">Vue avancée</span></button>
+    <button class="btn" id="bPlanTech" type="button" aria-pressed="false" aria-label="Plan technique" title="Plan technique" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.1 4.3 9.9 2.2a2 2 0 0 0-1.8 0L3.6 4.5A1 1 0 0 0 3 5.4v14.3a1 1 0 0 0 1.4.9l3.7-1.9a2 2 0 0 1 1.8 0l4.2 2.1a2 2 0 0 0 1.8 0l4.5-2.3a1 1 0 0 0 .6-.9V3.3a1 1 0 0 0-1.4-.9l-3.7 1.9a2 2 0 0 1-1.8 0Z"/><path d="M15 5.8v15"/><path d="M9 3.2v15"/></svg><span class="t">Plan technique</span></button>
     <button class="btn" id="bSon" type="button" aria-pressed="true" hidden>Son activé</button>
+    <button class="btn" id="bReglages" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="reglages" aria-label="Réglages" title="Réglages"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="t">Réglages</span></button>
     <button class="btn" id="bDemo" type="button" aria-pressed="false" aria-expanded="false" aria-controls="pied" hidden>Démo</button>
   </div>
 </header>
@@ -259,6 +289,21 @@ dd small{display:block;color:var(--doux);font-size:12.5px}
     <div class="vide-scene" id="videScene" hidden></div>
     <div id="infobulle" role="tooltip" hidden></div>
     <div id="toast" role="status" aria-live="polite" data-v="false"></div>
+    <div class="alerte-inc" id="incBandeau" role="status" hidden></div>
+    <section class="reglages" id="reglages" role="dialog" aria-labelledby="regTitre" hidden>
+      <div class="reg-tete">
+        <h2 id="regTitre">Réglages</h2>
+        <button class="btn icone" type="button" id="regFermer" aria-label="Fermer les réglages"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+      </div>
+      <label class="reg-ligne" for="regEv">
+        <span class="reg-txt"><b>Petits événements de la vie du bureau</b><small id="regAide">Alarme incendie, café renversé... pour rire, sans effet sur le travail</small></span>
+        <input class="reg-sw" id="regEv" type="checkbox" role="switch" aria-describedby="regAide">
+      </label>
+      <div class="reg-demo" id="regDemo" hidden>
+        <h3 id="regDemoTitre">Provoquer un événement</h3>
+        <div class="reg-liste" id="regListe" role="group" aria-labelledby="regDemoTitre"></div>
+      </div>
+    </section>
     <aside id="fiche" aria-label="Fiche de l’agent" hidden>
       <section id="pListe" hidden aria-labelledby="listeTitre">
         <div class="entete-liste">

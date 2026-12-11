@@ -2,7 +2,7 @@ import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createMission, declareRole, readRegistry, updateRegistry, validatePlan } from '../src/registry';
-import { startService, type Service } from '../src/service';
+import { pageCsp, startService, type Service } from '../src/service';
 import type { OfficeState } from '../src/model';
 import { cleanTempDirs, fakeCore, rawHttp, TOKEN, tempDir, thread, waitFor, type FakeCore } from './helpers';
 
@@ -40,6 +40,15 @@ describe('without a core', () => {
     const state = (await (await fetch(`${service.url}api/state`)).json()) as OfficeState;
     expect(state).toMatchObject({ teams: [], waitingCount: 0, core: 'disconnected' });
     expect(readFileSync(join(dataDir, 'port'), 'utf8')).toBe(String(service.port));
+  });
+
+  test('the page may be framed by Boite\'s window and the core only, never by any site', async () => {
+    const { service } = await start();
+    const csp = (await fetch(service.url)).headers.get('content-security-policy')!;
+    expect(csp).toContain("frame-ancestors 'self' http://tauri.localhost https://tauri.localhost tauri://localhost");
+    expect(csp).not.toContain('*');
+    expect(pageCsp('http://127.0.0.1:7337')).toEndWith('tauri://localhost http://127.0.0.1:7337');
+    expect(pageCsp('pas une adresse')).toEndWith('tauri://localhost');
   });
 
   test('takes the next free port when the first is busy, and removes the port file on stop', async () => {

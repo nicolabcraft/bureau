@@ -32,6 +32,8 @@ Pour l'ouvrir dans Boite : boite browse http://127.0.0.1:47317/
 
 Si le service ne tourne pas : « Le service Bureau ne tourne pas. » puis « Démarre-le : Réglages > Plugins > Bureau > Démarrer. » (code 1).
 
+Dans l'application Boite de l'ordinateur, le bouton Bureau en bas de la barre latérale ouvre la vue sans agent. Cette commande sert quand l'onglet n'est pas disponible : sur un téléphone, ou depuis une autre machine.
+
 ## boite bureau-role
 
 Déclare le rôle du fil appelant, ou celui d'un autre fil avec `--thread`.
@@ -125,11 +127,11 @@ boite bureau-archive journal
 boite bureau-archive reglages --delai 6 --etendu oui --delai-etendu 48 --auto oui
 ```
 
-Tant que Boite n'ouvre pas `threads.archive` aux plugins, un passage réel n'archive rien : il liste les fils, le dit et sort avec le code 1.
+Un passage réel archive les fils au repos et écrit « Archivé : <id> | <titre> », puis sort avec 0. Si Boite refuse un fil, il écrit « Refusé par Boite : <id> | <raison> » et sort avec 1.
 
 ## Commandes de composeur
 
 | Commande | Effet |
 |---|---|
-| `/bureau` | lance `boite bureau`, puis `boite browse` sur l'adresse affichée |
+| `/bureau` | ouvre la vue par un agent : lance `boite bureau`, puis `boite browse` sur l'adresse affichée (le bouton Bureau l'ouvre sans agent) |
 | `/mission <demande>` | l'agent devient le chef de projet de cette mission : il lit le skill `bureau-chef` et le suit à la lettre |

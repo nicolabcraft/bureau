@@ -29,8 +29,13 @@ export const MAX_TEAMS = 30;
  * up to this long after the report still belongs to it. Later changes mean the manager worked again.
  */
 export const REPORT_GRACE_MS = 2 * 60 * 1000;
-/** A finished agent stays in the office this long after it finished, then it leaves and is listed in `OfficeState.finished`. */
-export const FINISHED_STAY_MS = 2 * 60 * 1000;
+/**
+ * A finished agent stays in the office this long after it finished (on a break: coffee, sofa), then it leaves
+ * and is listed in `OfficeState.finished`. An hour keeps the office lived in and the team layouts steady.
+ */
+export const FINISHED_STAY_MS = 60 * 60 * 1000;
+/** In the view, a project has its floor while one of its conversations changed within this window, or while it has a team. */
+export const PROJECT_ACTIVE_MS = 7 * 24 * 60 * 60 * 1000;
 /** `OfficeState.finished` holds this many agents at most, most recent first. */
 export const MAX_FINISHED = 200;
 
@@ -150,7 +155,9 @@ const missionDoneUnder = (registry: Registry, chefId: string | undefined): boole
 
 export function buildState(input: StateInput): OfficeState {
   const { registry } = input;
-  const rows = officeRows(input.threads);
+  // Read once: the input may be a one-shot iterator (a Map's values), and the floors walk it again below.
+  const threadList = [...input.threads];
+  const rows = officeRows(threadList);
   // Never the path: the page only needs the id and the name.
   const projects: ProjectInfo[] = [];
   const projectNames = new Map<string, string>();
@@ -294,6 +301,16 @@ export function buildState(input: StateInput): OfficeState {
     }
     finished.sort((a, b) => b.finishedAt - a.finishedAt || (a.id < b.id ? -1 : 1));
     finished.length = Math.min(finished.length, MAX_FINISHED);
+  }
+  // The view gives a floor to the projects worked on lately (any conversation of theirs changed within
+  // PROJECT_ACTIVE_MS, archived ones included) and to the projects of a team it shows: no row of empty floors.
+  if (input.live === true) {
+    const recent = new Set<string>();
+    for (const thread of threadList) {
+      if (thread.projectId !== null && input.now - thread.updatedAt < PROJECT_ACTIVE_MS) recent.add(thread.projectId);
+    }
+    for (const team of teams) if (team.projectId !== null) recent.add(team.projectId);
+    projects.splice(0, projects.length, ...projects.filter((project) => recent.has(project.id)));
   }
   const waitingCount = teams.reduce((sum, team) => sum + team.agents.filter((agent) => agent.state === 'waiting').length, 0);
   return { teams, projects, finished, waitingCount, core: input.core, generatedAt: input.now, archives: input.archives ?? [], events: input.events ?? [] };

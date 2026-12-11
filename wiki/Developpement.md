@@ -7,7 +7,7 @@ Bureau est écrit en TypeScript, exécuté par Bun. Ce qui suit vient du code du
 ```sh
 bun install
 bun run check          # tsc --noEmit
-bun test               # tests du service, du registre, de l'état, des commandes, de l'archivage, du manifeste
+bun test               # tests du service, du registre, de l'état, des commandes, de l'archivage, de l'interface, du manifeste
 bun run pack           # bureau.js + skills et sha256 dans boite-plugin.json
 bun run check:manifest # contrôle boite-plugin.json contre les règles du schema 2
 bun run demo           # le vrai service contre un faux core de Boite
@@ -19,9 +19,9 @@ bun run demo           # le vrai service contre un faux core de Boite
 
 - Code et commentaires en anglais ; README, wiki, interface, sorties des commandes, skills et commits en français (`type: résumé`, par exemple `feat:`, `fix:`, `docs:`, `chore:`).
 - Contrat de données unique : `src/model.ts`. La vue ne fait que dessiner un `OfficeState`.
-- Bureau parle à Boite seulement par le RPC du core avec son jeton de plugin (`threads.read`, `threads.write`, `ui.reveal`).
+- Bureau parle à Boite seulement par le RPC du core avec son jeton de plugin (`threads.read`, `threads.write`, `ui.reveal`) ; la permission `ui` charge `ui/index.js` dans la fenêtre de Boite (bouton et palette).
 - Aucune ressource distante dans la vue. Pas de tiret cadratin ni demi-cadratin dans les textes visibles, pas d'emoji dans l'interface.
-- `boite-plugin.json` : `commands`, `prompt`, `slashCommands` écrits à la main ; `skills` et `artifacts` écrits par `bun run pack`. Une fois la version publiée, `bun run pack` garde la somme du `bureau.js` publié (Boite télécharge l'adresse du manifeste et compare) : un `bureau.js` qui change ne sort qu'avec une nouvelle version.
+- `boite-plugin.json` : `commands`, `prompt`, `slashCommands`, `provides.ui` écrits à la main ; `skills` et `artifacts` écrits par `bun run pack`. Une fois la version publiée, `bun run pack` garde la somme du `bureau.js` publié (Boite télécharge l'adresse du manifeste et compare) : un `bureau.js` qui change ne sort qu'avec une nouvelle version.
 
 ## Architecture
 
@@ -29,17 +29,19 @@ bun run demo           # le vrai service contre un faux core de Boite
 flowchart LR
   subgraph Boite
     CORE["Core de Boite (RPC WebSocket)"]
-    PANEL["Panneau : onglet navigateur"]
+    PANEL["Panneau : onglet Bureau"]
     CMD["Agents : boite bureau*"]
   end
   subgraph Bureau
     SVC["Service (src/service.ts)"]
     REG["Registre (registre.json)"]
+    UI["ui/index.js (provides.ui, bouton et palette)"]
     WEB["Vue pixel (web/pixel/, assemblée par src/page.ts)"]
   end
   CORE <-->|"threads.*, événements, turns.*, ui.reveal"| SVC
   SVC -->|"HTTP + SSE sur 127.0.0.1"| WEB
-  PANEL --- WEB
+  UI -->|"cadres 127.0.0.1"| WEB
+  UI --- PANEL
   CMD -->|"lecture et écriture"| REG
   SVC -->|"relit à chaque changement"| REG
 ```
@@ -56,11 +58,12 @@ flowchart LR
 | `src/archive.ts` | règles d'archivage (`decideArchive`, pur), passage, réglages, journal |
 | `src/model.ts` | le contrat de données entre le service et la vue |
 | `src/page.ts` | assemble la page servie. `readPage()` : la vue pixel, `web/pixel/shell.html` avec les 22 modules de `PIXEL_FILES` dans une seule portée, puis `web/pixel/app.js`. `readIsoPage()` : la vue isométrique, gardée et testée mais plus servie. Figée dans `bureau.js` au paquetage, relue à chaque requête en démo |
+| `ui/index.js` | script `provides.ui` chargé dans la fenêtre de Boite : bouton de barre latérale et entrée de palette qui ouvrent l'onglet Bureau (cadres cachés sur 127.0.0.1, sans agent). `ui/index.d.ts` ne sert qu'aux tests |
 | `web/pixel/` | la vue pixel : 22 modules, un propriétaire par fichier, chargés dans l'ordre de `PIXEL_FILES`. Moteur (`palette`, `font`, `engine`), immeuble (`floorplan` pur, `floor`, `build`, `sky`), personnages (`sprites`, `actions`, `people`), discussions (`dialogues` pur, `talk`, `dialog`), interface (`nav`, `facade`, `input`, `ui`, `boot`), vue avancée (`advanced`, `tubes`, `journal`, `techplan`). `shell.html` : balisage et styles, marque `<!-- scripts -->`. `app.js` : liaison avec le service (état, fiche, « Qui m'attend », plan, bandeau), qui ne parle à la scène que par `window.Pixel`. Contrat : `docs/vue-pixel.md` |
 | `web/index.html`, `web/app.js` | la vue isométrique, non servie : balisage et liaison, avec `web/immeuble/` |
 | `web/immeuble/` | la scène isométrique, en modules : `noyau`, `moteur`, `controles`, `boucle` (caméra, rendu), `etages`, `chantier` (immeuble), `agents`, `ville`, `lumiere`, `plan` (plan pur de l'immeuble), `donnees` (état vers scène), `hud` (panneau, bulle). Contrat : `docs/vue-immeuble.md` |
 | `skills/` | sources des trois skills |
-| `scripts/` | `pack.ts`, `check-manifest.ts`, `demo.ts`, `mesure-pixel.js` (fluidité de la vue pixel), `mesure-vue.js` (fluidité de la vue isométrique) |
+| `scripts/` | `pack.ts`, `check-manifest.ts` (schema 2, `provides.ui` et permission `ui`), `demo.ts`, `mesure-pixel.js` (fluidité de la vue pixel), `mesure-vue.js` (fluidité de la vue isométrique) |
 | `test/` | tests Bun et aides (`helpers.ts` : faux core, dossiers temporaires) |
 
 ## Contrat de données
@@ -69,7 +72,7 @@ Défini dans `src/model.ts`. Le service construit un `OfficeState` ; la vue le d
 
 ```
 OfficeState
-  projects[]         projets de Boite { id, name }, ordre de projects.list, sans leur chemin
+  projects[]         projets de Boite actifs depuis 7 jours { id, name }, ordre de projects.list, sans leur chemin
   teams[]            équipes, activité la plus récente d'abord ; fils archivés exclus
     id, title, projectId, projectName, lastActivity
     agents[]         la racine d'abord, puis en largeur
@@ -109,6 +112,8 @@ OfficeState
 
 Tout POST exige l'en-tête `X-Bureau: 1` et, si présent, un `Origin` égal à celui de la page. L'en-tête `Host` doit être l'adresse liée `127.0.0.1:<port>`.
 
+La page ne peut être affichée dans un cadre que par la fenêtre de Boite (`frame-ancestors` : `http://tauri.localhost`, `https://tauri.localhost`, `tauri://localhost`) et par l'origine du core. Un autre site ne peut pas la cadrer : elle a des boutons qui agissent (valider un plan, arrêter un agent).
+
 ### État d'un personnage
 
 Dérivé du `status` du fil Boite :
@@ -128,7 +133,8 @@ Lieu à l'écran : l'étage du projet de l'équipe ; idle et done vont à la caf
   "roles": { "<threadId>": { "role": "manager", "service": "Développement", "files": [], "at": 0, "chefId": "<facultatif>" } },
   "missions": { "<missionId>": {} },
   "reports": { "<threadId>": { "text": "...", "at": 0 } },
-  "pendingNotices": [ { "threadId": "...", "prompt": "...", "at": 0 } ]
+  "pendingNotices": [ { "threadId": "...", "prompt": "...", "at": 0 } ],
+  "pinnedDirectors": [ "<threadId>" ]
 }
 ```
 
@@ -140,7 +146,7 @@ Arbre de l'équipe : le fil au-dessus de chaque fil est son `parentThreadId`, sa
 bun test
 ```
 
-557 tests dans 20 fichiers, sans accès à un vrai Boite :
+567 tests dans 21 fichiers, sans accès à un vrai Boite :
 
 | Fichier | Couvre |
 |---|---|
@@ -152,7 +158,8 @@ bun test
 | `test/commands.test.ts` | les commandes, leurs sorties et codes de sortie |
 | `test/service.test.ts` | le service, l'API HTTP, le flux d'événements |
 | `test/archive.test.ts` | règles d'archivage, réglages, journal |
-| `test/manifest.test.ts` | validité de `boite-plugin.json` |
+| `test/manifest.test.ts` | validité de `boite-plugin.json`, `provides.ui` et permission `ui` |
+| `test/ui.test.ts` | onglet du panneau : ports 47317 à 47326, cadres sandbox, message `ready`, délai de 6 s, bouton et palette |
 | `test/github.test.ts` | fichiers du dépôt GitHub (CI, modèles) |
 | `test/release-notes.test.ts` | notes d'une version : section du journal et tuto d'installation |
 | `test/season.test.ts`, `test/janitors.test.ts`, `test/works.test.ts`, `test/moves.test.ts`, `test/sound.test.ts`, `test/journal.test.ts` | vue pixel : saisons, agents de nettoyage, ouvriers des postes, déplacer quelqu'un, sons, onglets du journal |

@@ -6,15 +6,16 @@ import { createHash } from 'node:crypto';
 import { parseSkill, publishedSha256 } from '../scripts/pack';
 
 const manifestText = readFileSync(join(import.meta.dir, '..', 'boite-plugin.json'), 'utf8');
+const root = join(import.meta.dir, '..');
 const edit = (change: (manifest: any) => void) => {
   const manifest = JSON.parse(manifestText);
   change(manifest);
-  return manifestProblems(JSON.stringify(manifest));
+  return manifestProblems(JSON.stringify(manifest), 'boite-plugin.json', root);
 };
 
 describe('the real manifest', () => {
-  test('passes the checks', () => {
-    expect(manifestProblems(manifestText)).toEqual([]);
+  test('passes the checks, its interface file included', () => {
+    expect(manifestProblems(manifestText, 'boite-plugin.json', root)).toEqual([]);
   });
 
   test('declares the commands, the prompt and the two slash commands of the spec', () => {
@@ -23,7 +24,8 @@ describe('the real manifest', () => {
     expect(provides.slashCommands.map((command: { name: string }) => command.name)).toEqual(['bureau', 'mission']);
     expect(provides.prompt.length).toBeLessThanOrEqual(1000);
     expect(provides.service).toEqual({});
-    expect(permissions).toEqual(['threads.read', 'threads.write', 'ui.reveal']);
+    expect(permissions).toEqual(['threads.read', 'threads.write', 'ui.reveal', 'ui']);
+    expect(provides.ui).toEqual({ script: 'ui/index.js' });
   });
 });
 
@@ -57,7 +59,7 @@ describe('check-manifest limits', () => {
   });
 
   test('permissions must be known and distinct', () => {
-    expect(edit((m) => m.permissions.push('threads.admin')).join('\n')).toContain('permissions[3]');
+    expect(edit((m) => m.permissions.push('threads.admin')).join('\n')).toContain('permissions[4]');
     expect(edit((m) => m.permissions.push('ui.reveal')).join('\n')).toContain('distinct');
   });
 
@@ -72,6 +74,15 @@ describe('check-manifest limits', () => {
     expect(edit((m) => (m.provides.skills = [{ name: 'a', description: 'd', body: 'x'.repeat(32 * 1024 + 1) }])).join('\n')).toContain('32 KB');
     expect(edit((m) => (m.provides.prompt = `un tiret ${String.fromCharCode(0x2014)} cadratin`)).join('\n')).toContain('dashes');
     expect(edit((m) => (m.provides.commands[0].description = `demi ${String.fromCharCode(0x2013)} cadratin`)).join('\n')).toContain('dashes');
+  });
+
+  test('provides.ui: a script or a style inside the repository, present, and the ui permission', () => {
+    expect(edit((m) => (m.provides.ui = {})).join('\n')).toContain('provides.ui');
+    expect(edit((m) => (m.provides.ui = { script: '../x.js' })).join('\n')).toContain('provides.ui.script');
+    expect(edit((m) => (m.provides.ui = { script: 'ui/index.ts' })).join('\n')).toContain('provides.ui.script');
+    expect(edit((m) => (m.provides.ui = { style: 'ui/style.css' })).join('\n')).toContain('ui/style.css is missing');
+    expect(edit((m) => (m.provides.ui.extra = 1)).join('\n')).toContain('provides.ui.extra');
+    expect(edit((m) => (m.permissions = m.permissions.filter((p: string) => p !== 'ui'))).join('\n')).toContain('holding ui');
   });
 
   test('not JSON and not an object are reported', () => {

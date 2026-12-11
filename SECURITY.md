@@ -19,6 +19,8 @@ Bureau est jeune. Seules la dernière release et la branche `main` reçoivent le
 Dans le périmètre :
 
 - le service Bureau : il écoute sur 127.0.0.1 seulement, sert une page locale et parle à Boite avec le jeton de plugin qu'il reçoit (`threads.read`, `threads.write`, `ui.reveal`) ;
+- la page servie : son `frame-ancestors` ne la laisse dans un cadre que par la fenêtre de Boite (`http://tauri.localhost`, `https://tauri.localhost`, `tauri://localhost`) et par l'interface du core ; un autre site ne peut pas l'afficher, car elle a des boutons qui agissent (valider un plan, arrêter un agent) ;
+- le script d'interface `ui/index.js` (permission `ui`) : il tourne dans la fenêtre de Boite et charge la vue uniquement depuis `http://127.0.0.1:<port>/` (ports 47317 à 47326), sans ressource distante ;
 - les commandes `boite bureau*` et ce qu'elles écrivent dans le dossier de données du plugin ;
 - les skills livrés dans le manifeste, qui guident les agents ;
 - le fichier `bureau.js` publié avec chaque release et son empreinte sha256 dans `boite-plugin.json`.

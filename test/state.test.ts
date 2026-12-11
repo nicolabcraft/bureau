@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { Mission } from '../src/model';
 import { emptyRegistry } from '../src/registry';
-import { buildState, agentState, councilSeat, hasReportedBack, FINISHED_STAY_MS, MAX_FINISHED, REPORT_GRACE_MS } from '../src/state';
+import { buildState, agentState, councilSeat, hasReportedBack, FINISHED_STAY_MS, MAX_FINISHED, PROJECT_ACTIVE_MS, REPORT_GRACE_MS } from '../src/state';
 import { thread } from './helpers';
 
 const NOW = 5_000_000;
@@ -379,8 +379,8 @@ describe('finished agents leave the office', () => {
   const ago = (min: number) => NOW - min * MIN;
   const ids = (state: ReturnType<typeof view>) => state.teams.flatMap((team) => team.agents.map((agent) => agent.id));
 
-  test('the stay is two minutes', () => {
-    expect(FINISHED_STAY_MS).toBe(2 * MIN);
+  test('the stay is one hour', () => {
+    expect(FINISHED_STAY_MS).toBe(60 * MIN);
   });
 
   test('an agent finished 1 minute ago stays', () => {
@@ -389,15 +389,15 @@ describe('finished agents leave the office', () => {
     expect(state.finished).toEqual([]);
   });
 
-  test('an agent finished 3 minutes ago leaves its team and is listed as finished', () => {
+  test('an agent finished 63 minutes ago leaves its team and is listed as finished', () => {
     const state = view(
-      [thread('root', { projectId: 'p1', updatedAt: ago(1) }), thread('kid', { parentThreadId: 'root', updatedAt: ago(3), title: 'Lot A', model: 'claude-haiku-5-5' })],
+      [thread('root', { projectId: 'p1', updatedAt: ago(1) }), thread('kid', { parentThreadId: 'root', updatedAt: ago(63), title: 'Lot A', model: 'claude-haiku-5-5' })],
       emptyRegistry(),
       [{ id: 'p1', name: 'Boutique', path: 'C:/p1' }],
     );
     expect(ids(state)).toEqual(['root']);
     expect(state.finished).toEqual([
-      { id: 'kid', title: 'Lot A', projectId: 'p1', projectName: 'Boutique', role: 'agent', model: 'claude-haiku-5-5', provider: 'claude', finishedAt: ago(3), report: null },
+      { id: 'kid', title: 'Lot A', projectId: 'p1', projectName: 'Boutique', role: 'agent', model: 'claude-haiku-5-5', provider: 'claude', finishedAt: ago(63), report: null },
     ]);
   });
 
@@ -410,24 +410,24 @@ describe('finished agents leave the office', () => {
   test('the later of the report and the thread update counts as the end', () => {
     const registry = emptyRegistry();
     registry.reports.fresh = { text: 'fait', at: ago(1) };
-    registry.reports.again = { text: 'fait', at: ago(10) };
-    registry.reports.old = { text: 'fait', at: ago(10) };
+    registry.reports.again = { text: 'fait', at: ago(70) };
+    registry.reports.old = { text: 'fait', at: ago(70) };
     const state = view(
       [
         thread('root', { updatedAt: ago(1) }),
-        thread('fresh', { parentThreadId: 'root', updatedAt: ago(30) }),
+        thread('fresh', { parentThreadId: 'root', updatedAt: ago(90) }),
         thread('again', { parentThreadId: 'root', updatedAt: ago(0) }),
-        thread('old', { parentThreadId: 'root', updatedAt: ago(20) }),
+        thread('old', { parentThreadId: 'root', updatedAt: ago(80) }),
       ],
       registry,
     );
     expect(ids(state).sort()).toEqual(['again', 'fresh', 'root']);
-    expect(state.finished.map((agent) => [agent.id, agent.finishedAt, agent.report])).toEqual([['old', ago(10), { text: 'fait', at: ago(10) }]]);
+    expect(state.finished.map((agent) => [agent.id, agent.finishedAt, agent.report])).toEqual([['old', ago(70), { text: 'fait', at: ago(70) }]]);
   });
 
   test('the newest finished comes first, across teams, and the list holds 200 at most', () => {
     const threads = [thread('rootA', { updatedAt: ago(1) }), thread('rootB', { updatedAt: ago(1) })];
-    for (let i = 0; i < MAX_FINISHED + 20; i++) threads.push(thread(`k${i}`, { parentThreadId: i % 2 ? 'rootA' : 'rootB', updatedAt: ago(3) - i * 1000 }));
+    for (let i = 0; i < MAX_FINISHED + 20; i++) threads.push(thread(`k${i}`, { parentThreadId: i % 2 ? 'rootA' : 'rootB', updatedAt: ago(63) - i * 1000 }));
     const state = view(threads);
     expect(state.finished.length).toBe(MAX_FINISHED);
     expect(state.finished[0]!.id).toBe('k0');
@@ -440,14 +440,14 @@ describe('finished agents leave the office', () => {
   test('a finished agent with a child at work stays, and leaves with it', () => {
     const threads = [
       thread('root', { updatedAt: ago(1) }),
-      thread('mgr', { parentThreadId: 'root', updatedAt: ago(10) }),
+      thread('mgr', { parentThreadId: 'root', updatedAt: ago(70) }),
       thread('worker', { parentThreadId: 'mgr', status: 'running', updatedAt: ago(0) }),
-      thread('lone', { parentThreadId: 'root', updatedAt: ago(10) }),
+      thread('lone', { parentThreadId: 'root', updatedAt: ago(70) }),
     ];
     const state = view(threads);
     expect(ids(state)).toEqual(['root', 'mgr', 'worker']);
     expect(state.finished.map((agent) => agent.id)).toEqual(['lone']);
-    const later = view(threads.map((t) => (t.id === 'worker' ? { ...t, status: 'idle' as const, updatedAt: ago(5) } : t)));
+    const later = view(threads.map((t) => (t.id === 'worker' ? { ...t, status: 'idle' as const, updatedAt: ago(65) } : t)));
     expect(ids(later)).toEqual(['root']);
     expect(later.finished.map((agent) => agent.id).sort()).toEqual(['lone', 'mgr', 'worker']);
   });
@@ -455,7 +455,7 @@ describe('finished agents leave the office', () => {
   test('a recently finished child keeps its finished parent in the tree', () => {
     const state = view([
       thread('root', { updatedAt: ago(1) }),
-      thread('mgr', { parentThreadId: 'root', updatedAt: ago(10) }),
+      thread('mgr', { parentThreadId: 'root', updatedAt: ago(70) }),
       thread('kid', { parentThreadId: 'mgr', updatedAt: ago(1) }),
     ]);
     expect(ids(state)).toEqual(['root', 'mgr', 'kid']);
@@ -474,8 +474,8 @@ describe('finished agents leave the office', () => {
   test('a manager attached by a chef link leaves once its report is old, like a child', () => {
     const registry = emptyRegistry();
     registry.roles.mgr = { role: 'manager', service: 'Dev', files: [], at: 1, chefId: 'chef' };
-    registry.reports.mgr = { text: 'fini', at: ago(5) };
-    const state = view([thread('chef', { updatedAt: ago(1) }), thread('mgr', { updatedAt: ago(5) })], registry);
+    registry.reports.mgr = { text: 'fini', at: ago(65) };
+    const state = view([thread('chef', { updatedAt: ago(1) }), thread('mgr', { updatedAt: ago(65) })], registry);
     expect(ids(state)).toEqual(['chef']);
     expect(state.finished.map((agent) => agent.id)).toEqual(['mgr']);
   });
@@ -484,7 +484,7 @@ describe('finished agents leave the office', () => {
     const threads = [
       thread('root', { updatedAt: ago(1) }),
       thread('ask', { parentThreadId: 'root', status: 'waiting', updatedAt: ago(1) }),
-      thread('old', { parentThreadId: 'root', updatedAt: ago(30) }),
+      thread('old', { parentThreadId: 'root', updatedAt: ago(90) }),
     ];
     const state = view(threads);
     expect(state.waitingCount).toBe(1);
@@ -496,6 +496,37 @@ describe('finished agents leave the office', () => {
     const state = build([thread('root'), thread('kid', { parentThreadId: 'root', updatedAt: 1 })]);
     expect(ids(state)).toEqual(['root', 'kid']);
     expect(state.finished).toEqual([]);
+  });
+});
+
+describe('floors of the view', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const NOW_F = 30 * DAY;
+  const projects = [
+    { id: 'busy', name: 'Atelier', path: 'F:/a' },
+    { id: 'archived', name: 'Archives', path: 'F:/b' },
+    { id: 'old', name: 'Grenier', path: 'F:/c' },
+    { id: 'none', name: 'Vide', path: 'F:/d' },
+    { id: 'kept', name: 'Garde', path: 'F:/e' },
+  ];
+  const threads = [
+    thread('t1', { projectId: 'busy', updatedAt: NOW_F - DAY }),
+    thread('t2', { projectId: 'archived', archived: true, updatedAt: NOW_F - 6 * DAY }),
+    thread('t3', { projectId: 'old', updatedAt: NOW_F - 8 * DAY }),
+    thread('t4', { projectId: 'kept', updatedAt: NOW_F - 9 * DAY, status: 'running' }),
+  ];
+  const state = (live: boolean) => buildState({ threads: threads.values(), projects, registry: emptyRegistry(), core: 'connected', now: NOW_F, live });
+
+  test('the window is seven days', () => {
+    expect(PROJECT_ACTIVE_MS).toBe(7 * DAY);
+  });
+
+  test('the view keeps the projects changed within a week, archived conversations included, and those of a team it shows', () => {
+    expect(state(true).projects.map((project) => project.id)).toEqual(['busy', 'archived', 'kept']);
+  });
+
+  test('commands see every project', () => {
+    expect(state(false).projects.map((project) => project.id)).toEqual(['busy', 'archived', 'old', 'none', 'kept']);
   });
 });
 

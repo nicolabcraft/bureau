@@ -136,6 +136,7 @@ function booSim(dt) {
   tickBuild(dt);
   tickPeople(dt);
   tickTalk(dt);
+  incidentsTick(dt);
   tickCapsules(dt);
   tickParticles(dt);
 }
@@ -234,6 +235,7 @@ function booInit() {
   booTg.imageSmoothingEnabled = false;
   navBind();
   booSounds();
+  incidentsInit();
   uiInit();
   bindInput(booScene);
   buildJournal();
@@ -322,6 +324,8 @@ window.__pixel = {
     syncTalk(Object.assign({}, base, { events: (base.events || []).concat([ev]) }));
     return ev.id;
   },
+  incident(kind) { return incidentsTrigger(kind); },   // plays a small event on the floor in view now: { ok, kind } or { ok: false, why, text }
+  incidents() { return incidentsState(); },
   perf() { return booLoop ? Object.assign({}, booLoop.stats()) : null; },
   lift() { return { owner: LIFT.owner ? LIFT.owner.id : null, moving: LIFT.moving, fl: LIFT.fl, y: LIFT.y, door: LIFT.door, want: LIFT.want }; },
 };
