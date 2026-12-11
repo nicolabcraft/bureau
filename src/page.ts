@@ -45,6 +45,7 @@ export const PIXEL_FILES = [
   'janitors.js',
   'incidents.js',
   'cheers.js',
+  'cat.js',
   'dialogues.js',
   'talk.js',
   'dialog.js',

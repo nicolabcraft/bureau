@@ -13,6 +13,12 @@ Chaque version publiée sur GitHub reprend sa section de ce fichier, suivie du t
 - Lâché sur un collègue debout, il le fait tomber aussi : le collègue est poussé, tombe, crie « Aïe ! » et se relève.
 - Un double clic (ou double toucher) sur quelqu'un le fait rire, ou sauter les bras en l'air. Le double clic ne suit plus la personne : le bouton « Suivre » de la fiche le fait toujours.
 
+### Un chat de bureau
+- De temps en temps, un chat entre par l'escalier ou l'ascenseur de l'étage affiché, se promène, trouve un clavier libre, saute dessus, tourne sur lui-même et fait la sieste, puis s'étire et repart.
+- Trois chats : le roux dort en boule ; le noir dort en pain et l'écran du poste libre tape des « z » tout seul ; le gris, le voyageur, se frotte en chemin aux jambes de quelqu'un debout, dort étiré, la queue qui pend du bureau, et se prend en main comme un agent : il retombe sur ses pattes.
+- Un clic sur le chat : il répond (« Miaou ? », « Miaou ! », « Rrrr... »). Quelqu'un s'assoit au poste où il dort : il se réveille et s'en va.
+- « Réglages » a le choix « Chat de bureau » : au hasard (par défaut), roux, noir, gris ou pas de chat, chacun avec sa vignette ; avec `?evenements=test`, « Faire venir le chat ». Aucun effet sur le travail.
+
 ### Corrections
 - La personne qu'on tient passe devant les noms des postes, et les bulles « Aïe ! », « Ha ha ! » aussi.
 - Les étincelles de frappe partent du clavier, à côté de la tête, et plus du dos de la personne.

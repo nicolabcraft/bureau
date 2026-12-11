@@ -192,6 +192,9 @@ const sndRecipes = {
   laugh: (o, t) => Math.max(sndTone(o, t, 560, 0.07, 'triangle', 0.4, 470), sndTone(o, t + 0.12, 540, 0.07, 'triangle', 0.4, 450), sndTone(o, t + 0.24, 520, 0.09, 'triangle', 0.4, 420)),
   boing: (o, t) => sndTone(o, t, 260, 0.22, 'sine', 0.55, 720),
   party: (o, t) => Math.max(sndTone(o, t, 523, 0.14, 'triangle', 0.4), sndTone(o, t + 0.12, 659, 0.14, 'triangle', 0.4), sndTone(o, t + 0.24, 784, 0.14, 'triangle', 0.4), sndTone(o, t + 0.36, 1047, 0.3, 'triangle', 0.45)),
+  // the office cat (cat.js): a meow that rises then falls, a purr (a low buzz over a soft rumble)
+  meow: (o, t) => Math.max(sndTone(o, t, 540, 0.1, 'triangle', 0.32, 860), sndTone(o, t + 0.1, 860, 0.24, 'triangle', 0.3, 430)),
+  purr: (o, t) => Math.max(sndTone(o, t, 26, 0.9, 'sawtooth', 0.2), sndHiss(o, t, 0.9, 'lowpass', 180, 0.3, 120)),
 };
 
 function soundPlay(name, opts) {

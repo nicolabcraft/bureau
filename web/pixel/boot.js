@@ -153,6 +153,7 @@ function booSim(dt) {
   tickTalk(dt);
   incidentsTick(dt);
   cheersTick(dt);
+  catTick(dt);
   tickCapsules(dt);
   tickParticles(dt);
 }
@@ -201,6 +202,7 @@ function booRender(T) {
       renderBuilding(g, booTg, floorCam, T);
       tickMarks(floorCam, T);
       drawMove(g, booTg, floorCam, T);
+      drawCatHeld(g, booTg, floorCam, T);
       booTextClear = true;
       presentBuffer(booScene, booBuf, floorCam.zoom);
     }
@@ -253,6 +255,7 @@ function booInit() {
   booSounds();
   incidentsInit();
   cheersInit();
+  catInit();
   progressInit();
   uiInit();
   bindInput(booScene);
@@ -348,6 +351,8 @@ window.__pixel = {
   incidents() { return incidentsState(); },
   cheer(kind) { return cheersTrigger(kind); },   // a celebration on the floor in view now, 'mission' or 'pr': { ok, text }
   cheers() { return CHEERS.list.map((c) => ({ kind: c.kind, t: c.t, text: c.text, heroId: c.heroId, floor: c.fl.index })); },
+  cat(kind) { return kind ? catTrigger(kind) : catState(); },   // the office cat now (a copy, or null); with 'roux', 'noir' or 'gris' it comes now on the floor in view: { ok, text }
+  pokeCat() { return catPoke(); },   // a click on the cat: true when it answers
   perf() { return booLoop ? Object.assign({}, booLoop.stats()) : null; },
   lift() { return { owner: LIFT.owner ? LIFT.owner.id : null, moving: LIFT.moving, fl: LIFT.fl, y: LIFT.y, door: LIFT.door, want: LIFT.want }; },
 };

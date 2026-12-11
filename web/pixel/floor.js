@@ -1079,6 +1079,7 @@ function flrDrawFloor(g, fl, cam, T, kind, plateSeen) {
     if (fl.works && fl.works.length) for (const o of worksDrawables(fl)) list.push(o);   // workers and cartons (works.js): not people
     if (typeof janitorsDrawables === 'function') for (const o of janitorsDrawables(fl)) list.push(o);   // cleaners, mess, archive boxes (janitors.js): not people
     if (typeof seasonDrawables === 'function') for (const o of seasonDrawables(fl)) list.push(o);   // seasonal decor (season.js)
+    for (const o of catDrawables(fl)) list.push(o);   // the office cat (cat.js): not a person
     flrSortPieces(list);
     for (const o of list) o.draw(g, T);
     drawParticles(g, fl.index, T);
@@ -1100,6 +1101,7 @@ function flrDrawFloor(g, fl, cam, T, kind, plateSeen) {
     g.setTransform(1, 0, 0, 1, ox, oy);
     drawCheersOver(g, fl, T);   // plates of the celebrations (cheers.js)
     drawMoveFloor(g, fl, T);    // what the knocked over and the laughing say (moves.js)
+    drawCatOver(g, fl, T);      // what the cat answers to a click (cat.js)
     g.setTransform(1, 0, 0, 1, 0, 0);
   }
 }
