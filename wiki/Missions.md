@@ -22,7 +22,7 @@ Boite n'autorise qu'un étage de délégation : un sous-agent lancé par `boite 
 
 - le chef lance chaque responsable avec `boite thread new`, une conversation indépendante qui peut elle-même lancer des agents ;
 - le responsable se rattache au chef avec `boite bureau-role manager --service <nom> --chef <id du chef>` (l'id du chef est la ligne `thread:` de `boite where`) ;
-- le responsable lance ses agents avec `boite delegate spawn` et les déclare avec `boite bureau-role agent --service <nom> --thread <id>`.
+- le responsable lance ses agents avec `boite delegate spawn` et les déclare avec `boite bureau-role agent --service <nom> --thread <id> --lot <mission>:<lot>`, ce qui passe aussi leur lot en cours.
 
 La vue et `boite bureau-mission` montrent alors l'équipe entière sous le chef, quel que soit le fil qui la regarde. Vérifications de `--chef` : le fil et le chef existent, le fil n'est pas son propre chef, le rattachement ne ferme pas de boucle.
 
@@ -85,10 +85,9 @@ Le budget (nombre d'agents, modèles) est approuvé avec le plan. Le dépasser d
 
 ## Les lots
 
-Le responsable marque un lot en cours quand il lance l'agent, et fait quand il a relu et accepté le rendu :
+Le responsable marque un lot en cours en déclarant l'agent (`boite bureau-role agent ... --thread <id> --lot <mission>:<lot>`), et fait quand il a relu et accepté le rendu :
 
 ```
-boite bureau-plan lot <mission> <lot> running --agent <thread-id>
 boite bureau-plan lot <mission> <lot> done --agent <thread-id>
 ```
 
@@ -99,6 +98,10 @@ Un défaut : une seule correction renvoyée à l'agent. Au deuxième échec, le 
 - L'agent écrit son rapport au format fixe (fait, fichiers, vérification, reste, questions) et le dépose avec `boite bureau-rapport --file <chemin>`, 64 Ko au plus.
 - Il apparaît dans sa fiche et comme dossier sur le bureau de son responsable. Le responsable rapporte de la même façon au chef.
 - Le responsable ne rapporte qu'une fois tous ses agents rendus : Bureau le compte comme « Fini » après son rapport, pas avant. S'il retravaille ensuite sans nouveau rapport, il redevient « En pause ».
+
+## Communiquer
+
+Un agent prévient son responsable à chaque tâche finie et à chaque question (`boite delegate send`), un responsable prévient le chef de même (`boite threads send`), sans attendre le rapport final ; le responsable répond vite à ses agents. Agents entre eux et responsables entre eux peuvent s'écrire (`boite threads send <fil>`) sans toucher aux fichiers des autres. Tout accord qui change un fichier, une interface ou le plan remonte au supérieur.
 
 ## Autonomie
 

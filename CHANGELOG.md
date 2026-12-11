@@ -2,6 +2,16 @@
 
 Chaque version publiée sur GitHub reprend sa section de ce fichier, suivie du tuto d'installation complet.
 
+## Non publié
+
+### Équipes qui se parlent
+- Les skills portent une règle « Communiquer » : l'agent prévient son manager à chaque tâche finie et à chaque question, le manager prévient le chef de même, sans attendre le rapport final. Agents entre eux et managers entre eux peuvent s'écrire pour s'entraider ; tout accord qui change un fichier, une interface ou le plan remonte au supérieur.
+
+### Moins de tokens
+- Le texte que Bureau ajoute à chaque conversation de Boite passe de 3 027 à 1 406 caractères. Les skills sont plus courts : agent 1 540 caractères au lieu de 3 339, chef 4 941 au lieu de 6 628, manager 5 027 au lieu de 6 084.
+- `boite bureau-mission` donne l'avancement de la mission (« 6 lots faits sur 14 (43 %), 3 en cours, 5 à faire ») et ne liste plus que les agents au travail et les lots pas faits ; `--tout` montre tout.
+- `boite bureau-role agent --thread <id> --lot <mission>:<lot>` déclare l'agent et passe son lot en cours en un seul appel.
+
 ## 0.5.0
 
 ### Prendre quelqu'un en main

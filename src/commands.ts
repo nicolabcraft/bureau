@@ -5,7 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { Mission, Role } from './model';
+import type { Lot, LotState, Mission, Role } from './model';
 import { CoreClient } from './rpc';
 import { buildState, officeRows, wouldLoop } from './state';
 import {
@@ -56,10 +56,10 @@ class CommandError extends Error {}
 
 const USAGE: Record<string, string> = {
   bureau: 'boite bureau',
-  'bureau-role': 'boite bureau-role <chef|manager|agent> [--service <nom>] [--files <a,b,c>] [--thread <id>] [--chef <id-du-chef>]',
+  'bureau-role': 'boite bureau-role <chef|manager|agent> [--service <nom>] [--files <a,b,c>] [--thread <id>] [--chef <id-du-chef>] [--lot <mission>:<lot>]',
   'bureau-plan':
     'boite bureau-plan <plan.json> [--remplacer]\n       boite bureau-plan valider <mission-id> --chat\n       boite bureau-plan lot <mission-id> <lot-id> <todo|running|done> [--agent <thread-id>]\n       boite bureau-plan fini <mission-id>',
-  'bureau-mission': 'boite bureau-mission [--json]',
+  'bureau-mission': 'boite bureau-mission [--tout] [--json]',
   'bureau-rapport': 'boite bureau-rapport <texte>\n       boite bureau-rapport --file <chemin>',
   'bureau-archive':
     'boite bureau-archive [--dry-run] [--json]\n       boite bureau-archive journal [--json]\n       boite bureau-archive reglages [--auto <oui|non>] [--delai <heures>] [--etendu <oui|non>] [--delai-etendu <heures>]',
@@ -165,7 +165,7 @@ async function bureau(args: string[], ctx: CommandContext): Promise<number> {
 const ROLES: Role[] = ['chef', 'manager', 'agent'];
 
 async function bureauRole(args: string[], ctx: CommandContext): Promise<number> {
-  const parsed = parseArgs(args, [], ['--service', '--files', '--thread', '--chef']);
+  const parsed = parseArgs(args, [], ['--service', '--files', '--thread', '--chef', '--lot']);
   const role = parsed.positional[0];
   if (parsed.positional.length !== 1 || !ROLES.includes(role as Role)) throw new UsageError('Le rôle doit être chef, manager ou agent.');
   const service = parsed.values.get('--service')?.trim();
@@ -175,8 +175,18 @@ async function bureauRole(args: string[], ctx: CommandContext): Promise<number> 
   const chefId = parsed.values.get('--chef')?.trim();
   if (parsed.values.has('--chef') && !chefId) throw new UsageError("--chef attend l'id du fil du chef (donné par `boite where`).");
   if (chefId !== undefined && role !== 'manager') throw new UsageError("--chef ne va qu'avec le rôle manager : un agent lancé avec `boite delegate spawn` est déjà rattaché à son manager.");
+  const lotSpec = parsed.values.get('--lot')?.trim();
+  let lotRef: { missionId: string; lotId: string } | null = null;
+  if (parsed.values.has('--lot')) {
+    if (role !== 'agent') throw new UsageError('--lot ne va qu\'avec le rôle agent : le manager déclare son agent et passe son lot en cours en un appel.');
+    if (!parsed.values.has('--thread')) throw new UsageError('--lot va avec --thread <id de l\'agent>.');
+    const match = /^([^:\s]+):([^:\s]+)$/.exec(lotSpec ?? '');
+    if (!match) throw new UsageError('--lot attend <mission>:<lot>, par exemple m-ab12:L1.');
+    lotRef = { missionId: match[1]!, lotId: match[2]! };
+  }
   const dir = dataDirOf(ctx);
   const target = parsed.values.get('--thread') ?? callerOf(ctx);
+  const caller = lotRef ? callerOf(ctx) : '';
 
   if (chefId !== undefined || (parsed.values.has('--thread') && target !== ctx.env.BOITE_CALLER_THREAD_ID)) {
     const threads = await withCore(ctx, (core) => core.call('threads.list', {}));
@@ -196,12 +206,21 @@ async function bureauRole(args: string[], ctx: CommandContext): Promise<number> 
     }
   }
 
-  const entry = await updateRegistry(dir, (registry) => declareRole(registry, target, { role: role as Role, service, files, chefId }));
+  const { entry, lot } = await updateRegistry(dir, (registry) => {
+    // Same checks as `bureau-plan lot`, made before anything is written.
+    let moved: Lot | null = null;
+    if (lotRef) {
+      const mission = missionOrFail(registry, lotRef.missionId);
+      moved = checkedLotMove(registry, mission, caller, lotRef.lotId, 'running', target);
+    }
+    return { entry: declareRole(registry, target, { role: role as Role, service, files, chefId }), lot: moved };
+  });
   ctx.io.out(`Rôle déclaré : ${entry.role}`);
   if (entry.service) ctx.io.out(`Service : ${entry.service}`);
   if (entry.files.length > 0) ctx.io.out(`Fichiers : ${entry.files.join(', ')}`);
   if (entry.chefId) ctx.io.out(`Chef : ${entry.chefId}`);
   ctx.io.out(`Fil : ${target}`);
+  if (lot && lotRef) ctx.io.out(`Lot ${lot.id} : ${lot.state} (mission ${lotRef.missionId})`);
   return 0;
 }
 
@@ -289,6 +308,16 @@ async function planValidate(args: string[], ctx: CommandContext): Promise<number
   return 0;
 }
 
+/** Moves a lot after the checks shared by `bureau-plan lot` and `bureau-role --lot`. */
+function checkedLotMove(registry: Registry, mission: Mission, caller: string, lotId: string, state: LotState, agent: string | undefined): Lot {
+  if (registry.roles[caller]?.role === 'agent') throw new CommandError('Seuls le chef et les managers mettent à jour un lot : envoie ton résultat avec `boite bureau-rapport`.');
+  if (mission.status === 'proposed') throw new CommandError(`Le plan de la mission ${mission.id} n'est pas validé : ne lance aucun lot. Attends la validation de l'utilisateur.`);
+  if (mission.status === 'done') throw new CommandError(`La mission ${mission.id} est terminée.`);
+  const updated = setLotState(mission, lotId, state, agent);
+  if (!updated) throw new CommandError(`Lot inconnu : ${lotId}. Lots de la mission : ${mission.lots.map((entry) => entry.id).join(', ')}.`);
+  return updated;
+}
+
 async function planLot(args: string[], ctx: CommandContext): Promise<number> {
   const parsed = parseArgs(args, [], ['--agent']);
   const [missionId, lotId, state] = parsed.positional;
@@ -298,13 +327,7 @@ async function planLot(args: string[], ctx: CommandContext): Promise<number> {
   const caller = callerOf(ctx);
   const agent = parsed.values.get('--agent');
   const lot = await updateRegistry(dir, (registry) => {
-    const mission = missionOrFail(registry, missionId);
-    if (registry.roles[caller]?.role === 'agent') throw new CommandError('Seuls le chef et les managers mettent à jour un lot : envoie ton résultat avec `boite bureau-rapport`.');
-    if (mission.status === 'proposed') throw new CommandError(`Le plan de la mission ${missionId} n'est pas validé : ne lance aucun lot. Attends la validation de l'utilisateur.`);
-    if (mission.status === 'done') throw new CommandError(`La mission ${missionId} est terminée.`);
-    const updated = setLotState(mission, lotId, state, agent);
-    if (!updated) throw new CommandError(`Lot inconnu : ${lotId}. Lots de la mission : ${mission.lots.map((entry) => entry.id).join(', ')}.`);
-    return updated;
+    return checkedLotMove(registry, missionOrFail(registry, missionId), caller, lotId, state, agent);
   });
   ctx.io.out(`Lot ${lot.id} : ${lot.state} (mission ${missionId})`);
   if (lot.agentId) ctx.io.out(`Agent : ${lot.agentId}`);
@@ -348,8 +371,21 @@ const firstLine = (text: string, max = 120): string => {
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
 };
 
+const plural = (count: number, one: string, many: string): string => `${count} ${count > 1 ? many : one}`;
+
+/** "Avancement : 6 lots faits sur 14 (43 %), 3 en cours, 5 à faire" (zero parts left out). */
+function progressLine(mission: Mission): string {
+  const count = (state: string) => mission.lots.filter((lot) => lot.state === state).length;
+  const done = count('done');
+  const percent = mission.lots.length === 0 ? 0 : Math.round((done / mission.lots.length) * 100);
+  const parts = [`${plural(done, 'lot fait', 'lots faits')} sur ${mission.lots.length} (${percent} %)`];
+  if (count('running') > 0) parts.push(`${count('running')} en cours`);
+  if (count('todo') > 0) parts.push(`${count('todo')} à faire`);
+  return `Avancement : ${parts.join(', ')}`;
+}
+
 async function bureauMission(args: string[], ctx: CommandContext): Promise<number> {
-  const parsed = parseArgs(args, ['--json'], []);
+  const parsed = parseArgs(args, ['--json', '--tout'], []);
   if (parsed.positional.length > 0) throw new UsageError('Cette commande ne prend pas d\'argument.');
   const dir = dataDirOf(ctx);
   const caller = callerOf(ctx);
@@ -372,6 +408,7 @@ async function bureauMission(args: string[], ctx: CommandContext): Promise<numbe
   ctx.io.out(`Fil appelant : ${caller}`);
   if (mission) {
     ctx.io.out(`Mission ${mission.id} : ${mission.title} (${MISSION_TEXT[mission.status]})`);
+    ctx.io.out(progressLine(mission));
     ctx.io.out(`Résumé : ${firstLine(mission.summary, 300)}`);
     const budget = [
       mission.budget.maxAgents === null ? null : `${mission.budget.maxAgents} agents au plus`,
@@ -384,7 +421,9 @@ async function bureauMission(args: string[], ctx: CommandContext): Promise<numbe
   ctx.io.out('Organigramme :');
   const depthOf = new Map<string, number>();
   for (const agent of team.agents) depthOf.set(agent.id, agent.parentId === null ? 0 : (depthOf.get(agent.parentId) ?? 0) + 1);
-  for (const agent of team.agents) {
+  const all = parsed.flags.has('--tout');
+  const shownAgents = team.agents.filter((agent) => all || agent.state !== 'done' || agent.id === caller);
+  for (const agent of shownAgents) {
     const label = `${agent.role}${agent.service ? ` ${agent.service}` : ''}`;
     const waiting = agent.waitingFor ? ` (${agent.waitingFor === 'question' ? 'question' : 'permission'})` : '';
     ctx.io.out(
@@ -393,8 +432,13 @@ async function bureauMission(args: string[], ctx: CommandContext): Promise<numbe
   }
   if (mission) {
     ctx.io.out('Lots :');
-    for (const lot of mission.lots) ctx.io.out(`${lot.id} | ${lot.state} | ${lot.service} | ${lot.title} | ${lot.model} | agent : ${lot.agentId ?? 'aucun'}`);
+    for (const lot of mission.lots.filter((entry) => all || entry.state !== 'done')) ctx.io.out(`${lot.id} | ${lot.state} | ${lot.service} | ${lot.title} | ${lot.model} | agent : ${lot.agentId ?? 'aucun'}`);
   }
+  const hidden = [
+    team.agents.length - shownAgents.length > 0 ? `${team.agents.length - shownAgents.length} agent${team.agents.length - shownAgents.length > 1 ? 's' : ''} terminé${team.agents.length - shownAgents.length > 1 ? 's' : ''}` : '',
+    mission && !all && mission.lots.some((lot) => lot.state === 'done') ? plural(mission.lots.filter((lot) => lot.state === 'done').length, 'lot fait', 'lots faits') : '',
+  ].filter(Boolean);
+  if (hidden.length > 0) ctx.io.out(`Masqués : ${hidden.join(', ')} (--tout pour tout voir).`);
   const reports = team.agents.filter((agent) => agent.report);
   ctx.io.out(reports.length > 0 ? 'Rapports :' : 'Rapports : aucun');
   for (const agent of reports) ctx.io.out(`${agent.id} | ${agent.title} : ${firstLine(agent.report!.text)}`);
