@@ -285,7 +285,7 @@ function tecBuild(lay, infoOf) {
   // The title and the legend are kept in view by drawTechPlan (tecPlaceHud moves them sideways, so they are never cut by the
   // edge of the screen); here they get their place in the world, the title over the roof line, the legend in the street.
   const topTy = lay.n ? lay.floors[lay.n - 1].ty : 32;
-  const ty0 = Math.max(1, topTy - 17), right = lay.w - 6;
+  const ty0 = Math.max(1, topTy - 17);
   const t1 = tecLabel('Plan technique', dims.bx, ty0, 'white', 'title');
   const t2 = tecLabel('Délégation de poste à poste', t1.x + t1.w + 8, ty0, tecSide, 'title');
   m.labels.push(t1, t2);
