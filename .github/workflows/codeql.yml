@@ -1,6 +1,8 @@
 name: codeql
 
 # Analyse de sécurité du code (JavaScript et TypeScript) à chaque push sur main, chaque PR et chaque semaine.
+# Les fichiers de web/ sont lus comme des scripts classiques (web/package.json sans "type": "module"),
+# car src/page.ts les réunit dans une seule portée.
 on:
   push:
     branches: [main]

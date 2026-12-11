@@ -64,13 +64,6 @@ function actFx(fl, key, seconds) {
   if (fl.fx) fl.fx[key] = seconds;
 }
 
-/** A plan furniture of a kind, in plan px, or null. */
-function actFurniture(plan, kind) {
-  const list = plan.furniture;
-  for (let i = 0; i < list.length; i++) if (list[i].kind === kind) return list[i];
-  return null;
-}
-
 /** Puffs of a particle kind around a plan point (nothing under reduced motion). */
 function actEmit(p, kind, x, y, vx, vy, life) {
   if (!REDUCED) emitParticle(p.floor.index, kind, x, y, vx, vy, life);
