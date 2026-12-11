@@ -4,8 +4,10 @@
  * agent, the « Qui m'attend » list, the mission plan and « Valider le plan », « Ouvrir la conversation », « Répondre »,
  * « Arrêter », the connection banner, the empty state and the archive messages. Taken from web/app.js (isometric view,
  * read only). It adds `lot { title, state }` to every OfficeAgent before Pixel.state, and talks to the scene through
- * window.Pixel only: state, select, filterWaiting, portrait, toast, follow, following, onAgentClick, onOpenThread, onFloorChange, onFollow.
- * It writes the header parts that depend on its own state: « Qui m'attend » and its count, the plan button, the banner.
+ * window.Pixel only: state, select, filterWaiting, portrait, toast, follow, following, onAgentClick, onOpenThread, onFloorChange, onFollow,
+ * and for the progress of the requests (progress.js): progress, demandes, avancement, gotoTeam, onAvancement.
+ * It writes the header parts that depend on its own state: « Qui m'attend » and its count, the plan button and its percentage, the
+ * button « Avancement des demandes », the banner.
  */
 (() => {
 'use strict';
@@ -51,14 +53,14 @@ const sinceOf = (d) => d.since != null ? d.since : d.updatedAt;
 /* ------------------------------------------------------------ current state */
 let STATE = null;
 let sel = null;                 // agent id whose card is open
-let filtreAttente = false, listeFermee = false, planOuvert = false, finisOuvert = false;
+let filtreAttente = false, listeFermee = false, planOuvert = false, finisOuvert = false, tableauOuvert = false;
 let floorKey = null;            // project id of the floor being looked at ('' = « Sans projet »), null = none
 let svcDown = false, stopArmed = false, opener = null;
 const AG = new Map();           // agent id -> {d, team}
 
 const el = {
-  fiche: $('#fiche'), liste: $('#pListe'), finis: $('#pFinis'), detail: $('#pDetail'), plan: $('#pPlan'),
-  bAttente: $('#bAttente'), bPlan: $('#bPlan'), bandeau: $('#bandeau'), vide: $('#videScene')
+  fiche: $('#fiche'), liste: $('#pListe'), finis: $('#pFinis'), detail: $('#pDetail'), plan: $('#pPlan'), tableau: $('#pTableau'),
+  bAttente: $('#bAttente'), bPlan: $('#bPlan'), bAvancement: $('#bAvancement'), bandeau: $('#bandeau'), vide: $('#videScene')
 };
 
 /* ------------------------------------------------------------ messages */
@@ -105,6 +107,25 @@ function shownTeam(){
   return t || missionTeam();
 }
 const projectLabel = (t) => t.projectName || 'Sans projet';
+/* the progress of the requests (progress.js through Pixel): the entry of a team, every request, the switches of « Réglages » */
+const avOn = (part) => !!(px() && px().avancement && px().avancement(part));
+const progressOf = (t) => t && px() && px().progress ? px().progress(t.id) : null;
+const demandes = () => px() && px().demandes ? px().demandes() : [];
+const REDUIT = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* a number that counts to its new value (the previous one is kept on the element) */
+function compteur(node, to, suffix){
+  const from = node.dataset.v === undefined ? to : Number(node.dataset.v);
+  node.dataset.v = String(to);
+  cancelAnimationFrame(Number(node.dataset.raf || 0));
+  if(REDUIT || from === to){ node.textContent = to + suffix; return; }
+  const t0 = performance.now();
+  const step = (t) => {
+    const u = Math.min(1, (t - t0) / 500), e = 1 - Math.pow(1 - u, 3);
+    node.textContent = Math.round(from + (to - from) * e) + suffix;
+    if(u < 1) node.dataset.raf = String(requestAnimationFrame(step));
+  };
+  node.dataset.raf = String(requestAnimationFrame(step));
+}
 const finishedList = () => (STATE && STATE.finished) || [];
 
 /* ------------------------------------------------------------ header and banner */
@@ -116,6 +137,18 @@ function refreshHeader(){
   el.bPlan.hidden = !mt;
   el.bPlan.classList.toggle('plein', !!mt && mt.mission.status === 'proposed');
   el.bPlan.setAttribute('aria-pressed', String(planOuvert && !!mt));
+  // « Pourcentage du plan »: the percentage of the plan shown, once validated
+  const pr = mt && avOn('plan') ? progressOf(mt) : null, pct = pr && pr.status !== 'proposed' ? pr : null;
+  const bp = $('#bPlanPct');
+  bp.hidden = !pct;
+  if(pct){ compteur(bp, pct.pct, ' %'); bp.classList.toggle('fini', pct.pct === 100); }
+  const planLib = 'Plan de mission' + (pct ? ', ' + pct.pct + ' %, ' + plur(pct.d, 'lot fait', 'lots faits') + ' sur ' + pct.n : '');
+  el.bPlan.setAttribute('aria-label', planLib); el.bPlan.title = planLib;
+  // « Tableau des demandes »
+  const nd = avOn('tableau') ? demandes().length : 0;
+  if(!nd && tableauOuvert) tableauOuvert = false;
+  el.bAvancement.hidden = !nd;
+  el.bAvancement.setAttribute('aria-pressed', String(tableauOuvert));
   const bf = $('[data-finis]');       // the « finis » counter is a button: ui.js builds it, we say whether its list is open
   if(bf) bf.setAttribute('aria-pressed', String(finisOuvert));
 }
@@ -208,9 +241,11 @@ function renderFinis(){
 function renderPlan(){
   const t = shownTeam(), m = t && t.mission;
   if(!m) return;
-  const sig = JSON.stringify([m, t.title, t.projectName, t.agents.map((x) => [x.id, x.title])]);
+  const sig = JSON.stringify([m, t.title, t.projectName, t.agents.map((x) => [x.id, x.title]), avOn('plan')]);
   if(sig === sigs.plan) return;
   sigs.plan = sig;
+  const fresh = lotsVus(m);   // ids of the lots that became done since the plan was last drawn
+  renderAvance(t, m, fresh);
   $('#planResume').textContent = projectLabel(t) + '. ' + (m.title ? m.title + '. ' : '') + (m.summary || '');
   const bud = [];
   if(m.budget && m.budget.maxAgents != null) bud.push('Budget : ' + plur(m.budget.maxAgents, 'agent', 'agents') + ' au plus.');
@@ -222,7 +257,8 @@ function renderPlan(){
     const ag = l.agentId ? t.agents.find((x) => x.id === l.agentId) : null;
     const pending = proposed && l.state === 'todo';
     const agTxt = l.agentId ? 'Agent : ' + (ag ? ag.title : 'introuvable') : 'Pas encore lancé';
-    return '<tr class="' + (pending ? 'a-valider' : '') + '"><td>' + esc(l.title) + '<span class="sup">' + esc(l.service) + '</span><span class="sup">' + esc(agTxt) + '</span></td><td>' + esc(modelName(l.model)) + '</td><td>' + (pending ? 'À valider' : esc(LOT_ETAT[l.state] || l.state)) + '</td></tr>';
+    const cls = pending ? 'a-valider' : l.state === 'done' ? 'fait' + (fresh.has(l.id) ? ' vient' : '') : '';
+    return '<tr class="' + cls + '"><td>' + esc(l.title) + '<span class="sup">' + esc(l.service) + '</span><span class="sup">' + esc(agTxt) + '</span></td><td>' + esc(modelName(l.model)) + '</td><td>' + (pending ? 'À valider' : esc(LOT_ETAT[l.state] || l.state)) + '</td></tr>';
   }).join('');
   const bv = $('#bValider'), note = $('#planNote');
   bv.hidden = !proposed; bv.disabled = false; note.className = '';
@@ -230,16 +266,107 @@ function renderPlan(){
   else if(m.status === 'done') note.textContent = 'Mission terminée.';
   else { note.className = 'ok'; note.textContent = m.validatedVia === 'chat' ? 'Validé dans le chat' : 'Validé dans Bureau'; }
 }
+/* the lots seen done, by mission: a lot done since the last drawing gets a short highlight */
+const VUS = new Map();
+function lotsVus(m){
+  const before = VUS.get(m.id), now = new Set(m.lots.filter((l) => l.state === 'done').map((l) => l.id));
+  VUS.set(m.id, now);
+  const fresh = new Set();
+  if(before) for(const id of now) if(!before.has(id)) fresh.add(id);
+  return fresh;
+}
+const SVC_VAR = (k) => 'var(--s-' + (k || 'misc') + ')';
+/* « Pourcentage du plan »: the big number, the counts, one cell per lot in the colour of its service */
+function renderAvance(t, m, fresh){
+  const box = $('#planAvance'), pr = avOn('plan') && m.status !== 'proposed' ? progressOf(t) : null;
+  box.hidden = !pr || !pr.n;
+  if(box.hidden) return;
+  box.classList.toggle('fini', pr.pct === 100);
+  compteur($('#planPct'), pr.pct, '');
+  $('#planFaits').textContent = plur(pr.d, 'lot fait', 'lots faits') + ' sur ' + pr.n;
+  $('#planReste').textContent = pr.pct === 100 ? (m.status === 'done' ? 'Mission terminée.' : 'Tous les lots sont faits.') : pr.r + ' en cours, ' + pr.t + ' à faire';
+  const cases = $('#planCases');
+  cases.style.setProperty('--n', String(pr.n));
+  cases.classList.toggle('serre', pr.n > 24);
+  if(cases.children.length !== pr.n) cases.innerHTML = pr.lots.map(() => '<i></i>').join('');
+  pr.lots.forEach((l, k) => {
+    const i = cases.children[k];
+    i.className = l.state + (fresh.has(l.id) ? ' vient' : '');
+    i.style.setProperty('--c', SVC_VAR(l.colorKey));
+    i.title = l.title + ' (' + (l.service || 'sans service') + ') : ' + (LOT_ETAT[l.state] || l.state).toLowerCase();
+  });
+  cases.setAttribute('aria-label', pr.pct + ' %, ' + plur(pr.d, 'lot fait', 'lots faits') + ' sur ' + pr.n + ', ' + pr.r + ' en cours');
+}
+/* « Tableau des demandes »: every request, top floor first; a click goes to its floor and opens its plan */
+let tabCle = '';
+const etageLib = (d) => d.floor === 0 ? 'Rez' : d.floor > 0 ? String(d.floor) : '?';
+function volets(span, pct){
+  const s = String(pct).padStart(3, ' ');
+  [...span.querySelectorAll('.volet')].forEach((v, k) => {
+    const ch = s[k], avant = v.dataset.c;
+    v.dataset.c = ch;
+    const pose = () => { v.textContent = ch === ' ' ? '0' : ch; v.classList.toggle('vide', ch === ' '); };
+    if(avant === undefined || avant === ch || REDUIT){ pose(); return; }
+    v.classList.remove('bascule'); void v.offsetWidth; v.classList.add('bascule');
+    setTimeout(pose, 130);
+  });
+}
+function renderTableau(){
+  const list = demandes();
+  const cle = JSON.stringify(list.map((d) => [d.teamId, d.missionId, d.status, d.floor, d.project, d.title, d.n]));
+  const box = $('#tabLignes');
+  if(cle !== tabCle){
+    tabCle = cle;
+    box.innerHTML = list.length ? list.map((d) => '<button class="tab-ligne" type="button" data-team="' + esc(d.teamId) + '"><span class="no' + (d.floor === 0 ? ' rez' : '') + '">' + esc(etageLib(d)) + '</span><span class="qui"><b>' + esc(d.project) + '</b><span>' + esc(d.title) + '</span></span>' +
+      (d.status === 'proposed' ? '<span class="etat-tag">Plan à valider</span>' : '<span class="volets" aria-hidden="true"><span class="volet"></span><span class="volet"></span><span class="volet"></span><span class="sig">%</span></span>') +
+      '<span class="bas"><span class="mini-lots" aria-hidden="true"></span><span class="compte"></span></span></button>').join('') : '<p>Aucune demande avec un plan pour le moment.</p>';
+  }
+  let D = 0, N = 0, enCours = 0, attente = 0, finies = 0;
+  list.forEach((d, k) => {
+    const b = box.children[k]; if(!b) return;
+    if(d.status === 'proposed') attente++; else { D += d.d; N += d.n; if(d.pct === 100) finies++; else enCours++; }
+    b.classList.toggle('fini', d.status !== 'proposed' && d.pct === 100);
+    b.classList.toggle('attente', d.status === 'proposed');
+    const v = b.querySelector('.volets'); if(v) volets(v, d.pct);
+    const mini = b.querySelector('.mini-lots');
+    mini.style.setProperty('--n', String(Math.max(1, d.n)));
+    mini.classList.toggle('serre', d.n > 30);
+    const cells = d.lots.map((l) => '<i class="' + l.state + '"></i>').join('');
+    if(mini.dataset.c !== cells){ mini.dataset.c = cells; mini.innerHTML = cells; }
+    const compte = d.status === 'proposed' ? plur(d.n, 'lot proposé', 'lots proposés')
+      : d.pct === 100 ? (d.status === 'done' ? 'Terminée' : 'Tous les lots sont faits')
+      : d.d + ' sur ' + d.n + ' lots' + (d.r ? ', ' + d.r + ' en cours' : '');
+    b.querySelector('.compte').textContent = compte;
+    const lib = (d.floor === 0 ? 'Rez-de-chaussée' : d.floorTitle || 'Étage') + ', ' + d.project + ', ' + d.title + ' : ' + (d.status === 'proposed' ? 'plan à valider' : d.pct + ' %, ' + compte) + '. Ouvre son plan.';
+    b.setAttribute('aria-label', lib); b.title = lib;
+  });
+  const parts = [];
+  if(enCours) parts.push(plur(enCours, 'demande en cours', 'demandes en cours'));
+  if(attente) parts.push(plur(attente, 'plan à valider', 'plans à valider'));
+  if(finies) parts.push(plur(finies, 'demande finie', 'demandes finies'));
+  $('#tabResume').textContent = list.length ? parts.join(', ') + '.' + (N ? ' ' + plur(D, 'lot fait', 'lots faits') + ' sur ' + N + '.' : '') : '';
+}
+$('#tabLignes').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-team]'); if(!b) return;
+  const id = b.dataset.team;
+  tableauOuvert = false; planOuvert = true; planTeamId = id; finisOuvert = false;
+  if(sel != null){ sel = null; px().select(null); }
+  if(px().gotoTeam) px().gotoTeam(id);
+  sigs.plan = '';
+  refreshUI();
+  focusHeading('#planTitre');
+});
 let lastMode = 'vide';
 function showPanel(){
-  const mode = sel != null ? 'detail' : planOuvert ? 'plan' : finisOuvert ? 'finis' : (filtreAttente && !listeFermee) ? 'liste' : 'vide';
-  el.liste.hidden = mode !== 'liste'; el.finis.hidden = mode !== 'finis'; el.detail.hidden = mode !== 'detail'; el.plan.hidden = mode !== 'plan';
+  const mode = sel != null ? 'detail' : planOuvert ? 'plan' : tableauOuvert ? 'tableau' : finisOuvert ? 'finis' : (filtreAttente && !listeFermee) ? 'liste' : 'vide';
+  el.liste.hidden = mode !== 'liste'; el.finis.hidden = mode !== 'finis'; el.detail.hidden = mode !== 'detail'; el.plan.hidden = mode !== 'plan'; el.tableau.hidden = mode !== 'tableau';
   el.fiche.hidden = mode === 'vide';
-  if(mode !== lastMode){ sigs = {detail: '', liste: '', finis: '', plan: ''}; el.detail.dataset.id = ''; lastMode = mode; }
+  if(mode !== lastMode){ sigs = {detail: '', liste: '', finis: '', plan: ''}; tabCle = ''; el.detail.dataset.id = ''; lastMode = mode; }
   if(mode === 'detail') renderDetail();
   if(mode === 'liste') renderList();
   if(mode === 'finis') renderFinis();
   if(mode === 'plan') renderPlan();
+  if(mode === 'tableau') renderTableau();
   return mode;
 }
 function refreshUI(){
@@ -255,7 +382,7 @@ function focusHeading(id){
 function ouvrir(id){
   if(!AG.has(id)) return;
   if(!opener && document.activeElement && document.activeElement.tagName === 'BUTTON' && !el.fiche.contains(document.activeElement)) opener = document.activeElement;
-  sel = id; planOuvert = false; finisOuvert = false; stopArmed = false; sigs.detail = '';
+  sel = id; planOuvert = false; finisOuvert = false; tableauOuvert = false; stopArmed = false; sigs.detail = '';
   refreshUI();
   showFollow();
   px().select(id);
@@ -264,6 +391,7 @@ function ouvrir(id){
 function fermer(){
   if(sel != null){ sel = null; stopArmed = false; px().select(null); }
   else if(planOuvert){ planOuvert = false; }
+  else if(tableauOuvert){ tableauOuvert = false; if(!opener) opener = el.bAvancement; }
   else if(finisOuvert){ finisOuvert = false; if(!opener) opener = $('[data-finis]'); }
   else if(filtreAttente && !listeFermee){ listeFermee = true; }
   refreshUI();
@@ -272,7 +400,7 @@ function fermer(){
   if(opener && document.contains(opener) && !el.fiche.contains(opener) && opener.offsetParent !== null) opener.focus({preventScroll: true});
   opener = null;
 }
-const panelOpen = () => sel != null || planOuvert || finisOuvert || (filtreAttente && !listeFermee);
+const panelOpen = () => sel != null || planOuvert || tableauOuvert || finisOuvert || (filtreAttente && !listeFermee);
 document.querySelectorAll('[data-fermer]').forEach((b) => b.addEventListener('click', fermer));
 $('#listeAttente').addEventListener('click', (ev) => { const b = ev.target.closest('[data-id]'); if(b){ opener = el.bAttente; ouvrir(b.dataset.id); } });
 /* Escape closes the card first; a second press is the scene's (the wait filter, the advanced view). While the dialog box
@@ -287,24 +415,31 @@ document.addEventListener('keydown', (ev) => {
 el.bAttente.addEventListener('click', () => {
   filtreAttente = !filtreAttente; listeFermee = false;
   el.bAttente.setAttribute('aria-pressed', String(filtreAttente));
-  if(filtreAttente){ planOuvert = false; finisOuvert = false; }
+  if(filtreAttente){ planOuvert = false; finisOuvert = false; tableauOuvert = false; }
   sigs.liste = '';
   refreshUI();
   if(filtreAttente && sel == null) focusHeading('#listeTitre');
 });
 el.bPlan.addEventListener('click', () => {
   planOuvert = !planOuvert; planTeamId = null;
-  if(planOuvert){ finisOuvert = false; const t = missionTeam(); planTeamId = t ? t.id : null; if(sel != null){ sel = null; px().select(null); } }
+  if(planOuvert){ finisOuvert = false; tableauOuvert = false; const t = missionTeam(); planTeamId = t ? t.id : null; if(sel != null){ sel = null; px().select(null); } }
   sigs.plan = '';
   refreshUI();
   if(planOuvert) focusHeading('#planTitre');
+});
+el.bAvancement.addEventListener('click', () => {
+  tableauOuvert = !tableauOuvert;
+  if(tableauOuvert){ planOuvert = false; finisOuvert = false; opener = el.bAvancement; if(sel != null){ sel = null; stopArmed = false; px().select(null); } }
+  tabCle = '';
+  refreshUI();
+  if(tableauOuvert) focusHeading('#tabTitre');
 });
 /* the « finis » counter of the header (a button built by ui.js, found through its data attribute): opens or closes the list */
 $('#compteur').addEventListener('click', (ev) => {
   const bf = ev.target.closest('[data-finis]'); if(!bf) return;
   finisOuvert = !finisOuvert;
   if(finisOuvert){
-    planOuvert = false; opener = bf;
+    planOuvert = false; tableauOuvert = false; opener = bf;
     if(sel != null){ sel = null; stopArmed = false; px().select(null); }
   }
   sigs.finis = '';
@@ -410,7 +545,14 @@ px().onAgentClick = (id) => { if(AG.has(id)) ouvrir(id); };
 px().onFollow = () => showFollow();
 px().onMove = () => showFollow();
 px().onOpenThread = (id) => openThread(id);
-px().onFloorChange = (pid) => { floorKey = pid == null ? null : String(pid); planTeamId = null; refreshHeader(); if(planOuvert) refreshUI(); };
+px().onFloorChange = (pid) => {
+  floorKey = pid == null ? null : String(pid);
+  // the plan opened from the board of the requests stays on its team when the view reaches its floor
+  const pt = planTeamId && STATE ? STATE.teams.find((x) => x.id === planTeamId) : null;
+  if(!pt || (pt.projectId || '') !== floorKey) planTeamId = null;
+  refreshHeader(); if(planOuvert) refreshUI();
+};
+px().onAvancement = () => { sigs.plan = ''; tabCle = ''; refreshUI(); };
 
 /* ------------------------------------------------------------ edge pills */
 /* A pill on the edge of the scene for each waiting agent the view does not show (Pixel.offView), 6 at most; a click opens its card. */

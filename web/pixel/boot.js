@@ -17,6 +17,7 @@
  *    floor that scrolls into view is drawn at once (the update runs it with the camera of the frame before).
  *  - Every frame: updateFloorBar, uiTick (clock, chip) and inpTick (hover) after the scene is presented.
  *  - A throw in a frame is logged (once per message every 5 s) and the loop goes on.
+ *  - Pixel.progress, demandes, avancement, gotoTeam and onAvancement: the progress of the requests for app.js (progress.js, 2.20).
  *  - window.__pixel adds applyMs and counters to stats() (the cost of the last applyOffice, floors drawn, buffer size),
  *    bubbles() (the speech boxes of the last frame) and pick(sx, sy) (pickScene) for tests and captures.
  */
@@ -68,6 +69,18 @@ const Pixel = {
   onViewChange: null,
   onFollow: null,            // set by app.js: (id or null) => the camera started or stopped following someone
   onMove: null,              // set by app.js: (id) => somebody was carried to another floor or put back (moves.js)
+  // progress of the requests (progress.js): the entry of a team, every request, the switches of « Réglages », the floor of a team
+  progress(teamId) { const e = progressOfTeam(teamId); return e ? e.pub : null; },
+  demandes() { return progressList().map((e) => e.pub); },
+  avancement(part) { return progressOn(part); },
+  gotoTeam(teamId) {
+    const e = progressOfTeam(teamId);
+    if (!e || e.floor < 0) return false;
+    navUnfollow();
+    navGoto(e.floor);
+    return true;
+  },
+  onAvancement: null,        // set by app.js: (part) => a switch of the progress changed in « Réglages » (ui.js calls it)
 };
 
 /* ------------------------------ state ------------------------------ */
@@ -92,6 +105,7 @@ function applyOffice(office) {
   booOffice = office;
   const shown = moveApply(office);   // the building draws the people carried elsewhere on their new floor (moves.js)
   const r = syncFloors(shown, !first);
+  progressSync(office);
   navShift(r.shiftY);
   const t1 = performance.now();
   syncPeople(shown, !first);
@@ -236,6 +250,7 @@ function booInit() {
   navBind();
   booSounds();
   incidentsInit();
+  progressInit();
   uiInit();
   bindInput(booScene);
   buildJournal();

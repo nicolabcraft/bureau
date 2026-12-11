@@ -435,27 +435,29 @@ Ordre de `PIXEL_FILES` (aussi l'ordre de chargement). Un lot ne touche que ses f
 | 4 | `web/pixel/sound.js` | sons | `sound` | sons synthétisés (WebAudio), bouton du bandeau, `soundAt` pour l'étage affiché |
 | 5 | `web/pixel/floorplan.js` | L3 | `fpl` | **pur** : étages à partir de l'état, largeur commune, plan en cellules de 8 px, géométrie de l'immeuble, chemins |
 | 6 | `web/pixel/floor.js` | L3 | `flr` | étages vivants, décor statique pré-rendu, meubles, tours d'escalier et d'ascenseur, cabine, étiquettes, rendu de l'immeuble |
-| 7 | `web/pixel/sprites.js` | L4 | `spr` | apparence, planches de sprites, accessoires, portrait |
-| 8 | `web/pixel/actions.js` | L4 | `act` | actions de vie de bureau (générateurs) |
-| 9 | `web/pixel/people.js` | L4 | `ppl` | personnages, états, trajets, passage par les tours, entrée et départ |
-| 10 | `web/pixel/sky.js` | L7 | `sky` | ciel, rue, heure, lumière de nuit |
-| 11 | `web/pixel/season.js` | saisons | `sea` | saison de la scène, tenues de saison, météo dehors et derrière les vitres, sapin de décembre |
-| 12 | `web/pixel/build.js` | L7 | `bld` | chantier d'un étage et grue |
-| 13 | `web/pixel/works.js` | ouvriers | `works` | ouvriers qui montent et démontent un poste (`desk.work`), cartons |
-| 14 | `web/pixel/janitors.js` | nettoyage | `jan` | bazar des étages, agents de nettoyage, cartons d'archives |
-| 15 | `web/pixel/dialogues.js` | L5 | `dlg` | **pur** : catalogue (section 1) et choix des répliques |
-| 16 | `web/pixel/talk.js` | L5 | `tlk` | discussions, bulles, papotage, journal des échanges |
-| 17 | `web/pixel/dialog.js` | L5 | `dbx` | boîte de dialogue à portraits |
-| 18 | `web/pixel/nav.js` | L6 | `nav` | vue affichée, défilement entre étages, règle de zoom, suivre une personne |
-| 19 | `web/pixel/facade.js` | L6 | `fac` | barre d'étages à droite |
-| 20 | `web/pixel/input.js` | L6 | `inp` | souris, toucher, clavier, désignation d'un objet |
-| 21 | `web/pixel/moves.js` | déplacer | `mov` | déplacer quelqu'un d'un étage à l'autre au glisser, pour l'oeil seulement (`localStorage` `bureau.places`) |
-| 22 | `web/pixel/ui.js` | L6 | `ui` | en-tête, compteurs, infobulle, horloge, fiche (aide), mobile |
-| 23 | `web/pixel/advanced.js` | L9 | `adv` | vue avancée : géométrie de la coupe et rendu |
-| 24 | `web/pixel/tubes.js` | L9 | `tub` | tubes, capsules, grue de la coupe |
-| 25 | `web/pixel/journal.js` | L10 | `jrn` | journal des échanges (DOM) |
-| 26 | `web/pixel/techplan.js` | L10 | `tec` | plan technique (rendu sur le canevas) |
-| 27 | `web/pixel/boot.js` | L6 | `boo` | applyOffice, boucle, `window.Pixel`, `window.__pixel` |
+| 7 | `web/pixel/progress.js` | avancement | `prg` | avancement des demandes : pourcentage des plans, panneaux d'équipe, onglets des salles, grand tableau du hall, réglages (`localStorage` `bureau.avancement`) |
+| 8 | `web/pixel/sprites.js` | L4 | `spr` | apparence, planches de sprites, accessoires, portrait |
+| 9 | `web/pixel/actions.js` | L4 | `act` | actions de vie de bureau (générateurs) |
+| 10 | `web/pixel/people.js` | L4 | `ppl` | personnages, états, trajets, passage par les tours, entrée et départ |
+| 11 | `web/pixel/sky.js` | L7 | `sky` | ciel, rue, heure, lumière de nuit |
+| 12 | `web/pixel/season.js` | saisons | `sea` | saison de la scène, tenues de saison, météo dehors et derrière les vitres, sapin de décembre |
+| 13 | `web/pixel/build.js` | L7 | `bld` | chantier d'un étage et grue |
+| 14 | `web/pixel/works.js` | ouvriers | `works` | ouvriers qui montent et démontent un poste (`desk.work`), cartons |
+| 15 | `web/pixel/janitors.js` | nettoyage | `jan` | bazar des étages, agents de nettoyage, cartons d'archives |
+| 16 | `web/pixel/incidents.js` | événements | `inc` | petits événements de la vie du bureau (`localStorage` `bureau.evenements`) |
+| 17 | `web/pixel/dialogues.js` | L5 | `dlg` | **pur** : catalogue (section 1) et choix des répliques |
+| 18 | `web/pixel/talk.js` | L5 | `tlk` | discussions, bulles, papotage, journal des échanges |
+| 19 | `web/pixel/dialog.js` | L5 | `dbx` | boîte de dialogue à portraits |
+| 20 | `web/pixel/nav.js` | L6 | `nav` | vue affichée, défilement entre étages, règle de zoom, suivre une personne |
+| 21 | `web/pixel/facade.js` | L6 | `fac` | barre d'étages à droite |
+| 22 | `web/pixel/input.js` | L6 | `inp` | souris, toucher, clavier, désignation d'un objet |
+| 23 | `web/pixel/moves.js` | déplacer | `mov` | déplacer quelqu'un d'un étage à l'autre au glisser, pour l'oeil seulement (`localStorage` `bureau.places`) |
+| 24 | `web/pixel/ui.js` | L6 | `ui` | en-tête, compteurs, infobulle, horloge, fiche (aide), mobile |
+| 25 | `web/pixel/advanced.js` | L9 | `adv` | vue avancée : géométrie de la coupe et rendu |
+| 26 | `web/pixel/tubes.js` | L9 | `tub` | tubes, capsules, grue de la coupe |
+| 27 | `web/pixel/journal.js` | L10 | `jrn` | journal des échanges (DOM) |
+| 28 | `web/pixel/techplan.js` | L10 | `tec` | plan technique (rendu sur le canevas) |
+| 29 | `web/pixel/boot.js` | L6 | `boo` | applyOffice, boucle, `window.Pixel`, `window.__pixel` |
 
 Hors portée commune : `web/pixel/shell.html` (balisage et CSS, marque `<!-- scripts -->`) et `web/pixel/app.js` (liaison avec le service), tous deux L6.
 
@@ -471,7 +473,7 @@ Fichiers hors `web/pixel/`, un seul propriétaire chacun :
 | `scripts/mesure-pixel.js`, `README.md`, `wiki/`, `CHANGELOG.md`, `boite-plugin.json` (par `bun run pack`) | L8 |
 | `docs/vue-pixel.md` | A2 (sections 1 et 2) ; L8 ajoute une section 3 (vérification) sans toucher aux deux premières |
 
-**Étape 0, faite par le manager Développement avant de lancer L3 :** créer les 22 fichiers vides (27 aujourd'hui : `sound.js`, `works.js`, `moves.js`, `season.js` et `janitors.js` sont venus après) avec leur en-tête (`/* web/pixel/<nom>.js : lot Lx, voir docs/vue-pixel.md */`), écrire `PIXEL_FILES` et `readPage` / `readIsoPage` dans `src/page.ts`, un `shell.html` minimal (un canevas `#scene`, les ids de 2.10), un `app.js` minimal et le **squelette de `boot.js`** (`applyOffice`, boucle, `window.Pixel`, `window.__pixel` dans l'ordre de 2.10, appels aux fonctions des autres lots protégés par `typeof fn === 'function'` tant qu'elles n'existent pas ; L6 retire ces gardes à la fin), et faire passer les contrôles actuels de `test/page.test.ts` sur `readIsoPage()` (la vue isométrique) pour que `bun test` reste vert. Ainsi `bun run demo` sert la page dès le premier lot, et `src/page.ts` et `test/page.test.ts` ne sont plus édités avant L8.
+**Étape 0, faite par le manager Développement avant de lancer L3 :** créer les 22 fichiers vides (29 aujourd'hui : `sound.js`, `works.js`, `moves.js`, `season.js`, `janitors.js`, `incidents.js` et `progress.js` sont venus après) avec leur en-tête (`/* web/pixel/<nom>.js : lot Lx, voir docs/vue-pixel.md */`), écrire `PIXEL_FILES` et `readPage` / `readIsoPage` dans `src/page.ts`, un `shell.html` minimal (un canevas `#scene`, les ids de 2.10), un `app.js` minimal et le **squelette de `boot.js`** (`applyOffice`, boucle, `window.Pixel`, `window.__pixel` dans l'ordre de 2.10, appels aux fonctions des autres lots protégés par `typeof fn === 'function'` tant qu'elles n'existent pas ; L6 retire ces gardes à la fin), et faire passer les contrôles actuels de `test/page.test.ts` sur `readIsoPage()` (la vue isométrique) pour que `bun test` reste vert. Ainsi `bun run demo` sert la page dès le premier lot, et `src/page.ts` et `test/page.test.ts` ne sont plus édités avant L8.
 
 ### 2.3 Moteur (L2) : `palette.js`, `font.js`, `engine.js`
 
@@ -1126,6 +1128,39 @@ Un glisser qui part d'une personne (vue d'étage seulement) la prend en main, co
 - **`prefers-reduced-motion`.** Inclinaison au quart, pas de gigotement, chute courte (`fall` puis `land`, sans le sol ni le relevé), pas de poussière ni d'étoiles.
 - **`sprites.js`.** `FRAME` passe à 35 images : `dang0`, `dang1`, `dang2` (pendue, bouche ouverte), `squash` (l'impact, 4 rangées de torse en moins), `kneel` (le relevé, 2 en moins). Nouveaux noms publics : `drawSpriteSwing(g, sheet, frame, x, y, th)`, `spritePivot(x, y, th)`, `drawSpriteFlat(g, sheet, x, y, right)`. `people.js` : `personDrawHeld(g, p, x, y, T)` et `personRelocate(p, fl, cx, cy)`.
 - **Limites.** Les plaques de noms des postes sont sur la couche de texte, au-dessus de la scène : elles passent devant la personne portée. La vue avancée n'affiche pas une personne en main (invisible tant qu'elle est tenue, debout ensuite).
+
+### 2.20 Avancement des demandes : `progress.js`, `floor.js`, `facade.js`, `ui.js`, `app.js`, `shell.html`
+
+Chaque demande qui a un plan de mission a un pourcentage : les lots faits sur tous les lots (6 sur 14 : 43 %). Un plan à valider n'a pas de pourcentage (« Plan à valider », tirets ambre) ; une mission rendue par le chef compte 100 % ; avant le dernier lot, jamais 100 (199 sur 200 : 99 %). Quatre parties, chacune avec son interrupteur dans « Réglages », section « Avancement des demandes » (`localStorage` `bureau.avancement`, un objet JSON, tout affiché par défaut).
+
+```js
+// progress.js
+const PROGRESS_PARTS = ['plan', 'panneau', 'tableau', 'hall']
+function progressInit()                          // reads the switches, called by booInit before uiInit
+function progressOn(part) -> boolean
+function progressSetOn(part, on) -> boolean      // stores the object; the hall board is baked: the ground floor is redrawn (ver + 1)
+function progressSync(office)                    // boot.js applyOffice, right after syncFloors: entries, floor summaries, effects
+function progressOfTeam(teamId) -> entry | null  // n, d, r, t, pct, state 'attente' | 'cours' | 'fini', lots, services, texts, pub (for app.js)
+function progressOfFloor(id) -> { state, pct, key, text } | null   // the line of the floor bar
+function progressList() -> entry[]               // top floor first, then the newest mission
+function progressSign(o) / progressTab(fl, rm) / progressHallBox(plan) / progressHallRows / progressHallFirst / progressHallPage / progressHallRow
+function progressDrawSign(g, o, T) / progressDrawTab(g, fl, rm, T) / progressDrawHall(g, fl, T)   // pieces of flrBuildPieces
+function progressPaintHall(g, plan) -> boolean   // baked part of the board, in place of the lounge furniture (flrPaintWallLayer)
+function progressDrawFx(g, fl, T)                // overlay after drawIncidents: « +1 », bursts
+// pure, tested in test/progress.test.ts
+function prgParse(text), prgPct(status, d, n), prgDigits(pct), prgFloorSummary(list)
+// boot.js, for app.js
+Pixel.progress(teamId), Pixel.demandes(), Pixel.avancement(part), Pixel.gotoTeam(teamId), Pixel.onAvancement
+```
+
+- **Pourcentage du plan** (`plan`) : le bouton « Plan de mission » de l'en-tête porte « 43 % » (menthe à 100 %), le chiffre compte jusqu'à sa nouvelle valeur. Le plan ouvert commence par un grand nombre, « 6 lots faits sur 14 » et « 3 en cours, 5 à faire », puis une case par lot à la couleur de son service (pleine : fait ; rayée et qui défile : en cours ; contour : à faire ; un lot qui vient de finir se pose avec un petit rebond), la légende, et « Fait » en menthe dans le tableau. Dans la barre d'étages, une ligne de 3 px au pied de chaque étage qui a un plan : menthe à la part faite des missions en cours de l'étage, tirets ambre pour un plan à valider, pleine pour une mission finie ; le libellé lu du bouton le dit aussi.
+- **Panneau d'équipe** (`panneau`) : le panneau jaune du bureau vitré du chef garde son titre sur une ligne, puis une barre d'une case par lot (couleur du service, en cours : une bande qui bat, blanche un instant quand le lot finit), puis « 6 faits sur 14 » à gauche et « 43 % » à droite ; « Plan à valider » et des tirets pour un plan qui attend, « Mission finie » à 100 %. Chaque salle de service a un onglet sous son en-tête, à droite : une pastille par lot de son service dans le plan de son équipe (pleine : fait ; creuse : à faire ; à moitié et qui bat : en cours ; une barre au-delà de dix lots) et « 2/5 » (menthe quand tout est fait). Quand un lot finit, « +1 » monte au-dessus de l'onglet de sa salle (ou du panneau) ; quand une mission atteint 100 %, une gerbe de pixels part du panneau et du grand tableau. Sous le zoom 2, les textes du panneau et de l'onglet ne tiennent pas : seules la barre et les pastilles restent.
+- **Tableau des demandes** (`tableau`) : un bouton à jauge (Lucide gauge, « Avancement ») dans l'en-tête ouvre la liste de toutes les demandes, étage par étage depuis le haut : numéro de l'étage, projet et mission, pourcentage sur trois volets qui basculent quand il change (étiquette « Plan à valider » sinon), une mini barre des lots et « 3 sur 6 lots, 2 en cours », « Tous les lots sont faits » ou « Terminée ». Le résumé dit « 2 demandes en cours, 1 plan à valider. 9 lots faits sur 20. ». Un clic va à l'étage (`Pixel.gotoTeam`) et ouvre le plan de cette équipe, qui reste choisi quand la vue arrive à l'étage.
+- **Grand tableau du hall** (`hall`) : au rez-de-chaussée, à la place des banquettes du salon (`lounge`), un tableau sur pieds de 304 px au plus : un bandeau « Avancement des demandes » avec une lampe qui clignote tant qu'un lot tourne, puis une ligne par demande (5 à la fois) : volet du numéro d'étage (« R » au rez-de-chaussée), projet et mission (« plan à valider » en ambre, « terminée » en menthe), une barre des lots, le pourcentage sur trois volets qui retombent un à un quand il change. Au-delà de 5 demandes, il change de page toutes les 8 s (« 1/2 » dans le bandeau). Il faut le salon : un rez-de-chaussée trop rempli de conversations sans projet n'en a pas, alors pas de tableau (le bouton de l'en-tête reste).
+- Les effets ne partent qu'au deuxième état et suivants (pas au chargement), seulement sur l'étage dessiné, et s'effacent seuls (`prgFlashMs`, `prgPlusMs`, `prgPartyMs`).
+- `prefers-reduced-motion` : rien ne bat, aucun volet ne bascule, ni « +1 » ni gerbe, les nombres ne comptent pas.
+- Budget 2.12 : textes construits une fois par état (`prgEntry`), pièces sans allocation, onglets mis en cache sur la salle pour un état (`rm.prgTab`).
+- Démo : la Boutique propose un plan de 10 lots à 12 s, validé à 26 s, un lot fini toutes les 5 s (100 % vers 76 s, mission rendue à 84 s) ; l'Atelier a un plan validé à moitié fait ; l'Application mobile un plan à valider ; le Portail partenaires propose le sien à 56 s, validé à 62 s.
 
 ## 3. Vérification
 

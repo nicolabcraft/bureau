@@ -34,6 +34,7 @@ export const PIXEL_FILES = [
   'sound.js',
   'floorplan.js',
   'floor.js',
+  'progress.js',
   'sprites.js',
   'actions.js',
   'people.js',

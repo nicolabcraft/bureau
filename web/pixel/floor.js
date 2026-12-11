@@ -292,6 +292,7 @@ function flrPaintWallLayer(g, plan, kind) {
     rect(g, mx + 10, my + 6, 12, 7, 'white'); rect(g, mx + 12, my + 8, 8, 1, 'steelL'); rect(g, mx + 44, my + 8, 10, 3, 'lamp'); rect(g, mx + 70, my + 5, 6, 6, 'white'); rect(g, mx + 78, my + 9, 4, 4, 'lampHi');
   }
   for (const o of flrFurn(plan, 'lounge')) {
+    if (progressPaintHall(g, plan)) continue;   // the big board of the requests stands there (progress.js)
     const x = o.x * 8, y = o.y * 8, w = o.w * 8, h = o.h * 8, cx = x + (w >> 1);
     // two banquettes face each other: the upper one is seen from the front (its back against the far side), the lower one from behind
     const sofa = (yy, up) => {
@@ -801,6 +802,10 @@ function flrBuildPieces(fl) {
     const bb = Math.floor(T * 4) % 6;
     rect(g, wx + 4 + (bb % 3) * 2, wy + 3 + ((5 - bb) % 5) * 2, 1, 1, 'white');
   });
+  // progress of the requests (progress.js): the bar across the sign of each chef office, the tab of each room, the board of the hall
+  for (const o of plan.offices) flrPiece(list, 55, o.rect.x * 8 + 132, 41, 80, 6, (g, T) => progressDrawSign(g, o, T));
+  for (const rm of plan.rooms) flrPiece(list, rm.header.y + 31, rm.header.x, rm.header.y + 22, rm.header.w, 11, (g, T) => progressDrawTab(g, fl, rm, T));
+  if (plan.id === '') for (const f of flrFurn(plan, 'lounge')) flrPiece(list, (f.y + f.h) * 8 - 4, f.x * 8, f.y * 8, f.w * 8, f.h * 8, (g, T) => progressDrawHall(g, fl, T));
   // call lamp of the lift on the right wall: lit while the cab waits at this floor
   flrPiece(list, geo.cb + 1, geo.W - 8, 302, 8, 12, (g, T) => {
     rect(g, geo.W - 6, 304, 3, 3, LIFT.fl === fl.index && !LIFT.moving ? 'lampHi' : LIFT.moving && ((T * 3) | 0) % 2 ? 'lamp' : 'steelD');
@@ -1078,6 +1083,7 @@ function flrDrawFloor(g, fl, cam, T, kind, plateSeen) {
     for (const o of list) o.draw(g, T);
     drawParticles(g, fl.index, T);
     if (typeof drawIncidents === 'function') drawIncidents(g, fl, T);   // small events of office life (incidents.js)
+    progressDrawFx(g, fl, T);   // « +1 » and bursts of the progress (progress.js)
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
   if (fl.p >= 1 && plateSeen) {
@@ -1320,6 +1326,38 @@ function flrServiceOf(fl, rm) {
   return rm.title;
 }
 
+/** Texts of a chef sign that shows the progress of its plan: the title above the bar, the count and the percentage under it. */
+function flrSignProgress(tg, ctx, o, pe, lineH) {
+  const z = ctx.z, tf = ctx.tf, sx = o.rect.x * 8 + 128;
+  flrSetBox(flrX(sx), flrY(32), 88 * z, 24 * z);
+  if (lineH <= 8 * z + 2) flrPut(tg, ctx, flrFitZ(o.sign, 82), 'ink', tf, flrX(sx + 44), flrY(33) + Math.round((8 * z - lineH) / 2), 'c', null);
+  if (lineH > 6 * z + 2) return;
+  const y = flrY(47) + Math.round((6 * z - lineH) / 2);
+  const rw = pe.pctText ? flrPut(tg, ctx, pe.pctText, 'ink', tf, flrX(sx + 84), y, 'r', null) : 0;
+  flrPut(tg, ctx, flrFitZ(pe.signLeft, 78 - Math.ceil(rw / z) - 3), 'ink', tf, flrX(sx + 5), y, 'l', null);
+}
+
+/** Texts of the hall board: its title and page in the header, the project and the mission of each row (above the bar of its lots). */
+function flrHallLabels(tg, ctx, b, T, lineH) {
+  const z = ctx.z, tf = ctx.tf;
+  flrSetBox(flrX(b.x), flrY(b.y), b.w * z, b.h * z);
+  if (lineH <= 12 * z) {
+    const y = flrY(b.y + 3) + Math.round((12 * z - lineH) / 2);
+    const pg = progressHallPage(b, T);
+    const pw = pg ? flrPut(tg, ctx, pg, 'steelL', tf, flrX(b.x + b.w - 7), y, 'r', null) : 0;
+    flrPut(tg, ctx, flrFitZ('Avancement des demandes', b.w - 20 - Math.ceil(pw / z)), 'lampHi', tf, flrX(b.x + 12), y, 'l', null);
+  }
+  if (lineH > 8 * z) return;
+  const rows = progressHallRows(b), first = progressHallFirst(b, T);
+  for (let k = 0; k < rows; k++) {
+    const e = progressListAt(first + k);
+    if (!e) break;
+    const r = progressHallRow(b, k), y = flrY(r.ry) + Math.round((8 * z - lineH) / 2);
+    const w1 = flrPut(tg, ctx, flrFitZ(e.project, Math.floor(r.nw * 0.45)), 'wallHi', tf, flrX(r.nx), y, 'l', null);
+    if (w1) flrPut(tg, ctx, flrFitZ(e.hallNote, r.nw - Math.ceil(w1 / z) - 4), e.noteCol, tf, flrX(r.nx) + w1 + 4 * tf, y, 'l', null);
+  }
+}
+
 function drawFloorLabels(tg, fl, cam, T) {
   const z = cam.zoom, tf = Math.max(1, Math.round(z / 2.4));
   const ctx = flrCtx;
@@ -1363,8 +1401,19 @@ function drawFloorLabels(tg, fl, cam, T) {
     flrSetBox(cx - 32 * z, flrY(d.y + 25) - tf, 64 * z, 21 * z);   // under the chair, above the screen of the next row
     flrPutBlock(tg, ctx, flrLines(a.title, maxW, 2), colour, flrNamePlate(a), tf, cx, flrY(d.y + 25), bubbles);
   }
-  // panels of the chefs
+  // tabs of the rooms (progress.js): « done/all » on the right of the pips, when the line fits in the tab
+  if (lineH <= 9 * z + 1) {
+    for (const rm of plan.rooms) {
+      const tb = progressOn('panneau') ? progressTab(fl, rm) : null;
+      if (!tb) continue;
+      flrSetBox(flrX(tb.x), flrY(tb.y), tb.w * z, tb.h * z);
+      flrPut(tg, ctx, flrFitZ(tb.s.text, tb.w - tb.pw - 6), tb.s.d === tb.s.n ? 'screen' : 'wallHi', tf, flrX(tb.x + tb.w - 3), flrY(tb.y) + Math.round((tb.h * z - lineH) / 2), 'r', bubbles);
+    }
+  }
+  // panels of the chefs; with a plan (progress.js): the title on one line, the bar of the lots, then « 6 faits sur 14 » and « 43 % »
   for (const o of plan.offices) {
+    const pe = progressSign(o);
+    if (pe) { flrSignProgress(tg, ctx, o, pe, lineH); continue; }
     const sx = o.rect.x * 8 + 128, avail = Math.floor((80 * z) / tf);
     const sign = flrLines(o.sign, avail, Math.max(1, Math.min(3, Math.floor((24 * z - 2) / lineH))));
     const top = flrY(32) + Math.round((24 * z - sign.length * lineH) / 2);
@@ -1378,6 +1427,7 @@ function drawFloorLabels(tg, fl, cam, T) {
     flrPut(tg, ctx, flrFitZ(plan.council.sign, 50), 'wallHi', tf, flrX(px + 14), top, 'l', null);
     if (flrCouncilLive(fl)) flrPut(tg, ctx, flrFitZ('En séance', 30), 'lampHi', tf, flrX(px + 84), top, 'r', null);
   }
+  if (plan.id === '') { const hb = progressHallBox(plan); if (hb) flrHallLabels(tg, ctx, hb, T, lineH); }
   // fixed signs
   const geo = flrGeo(plan);
   flrSetBox(flrX(52), flrY(geo.cb + 2), 46 * z, 12 * z);

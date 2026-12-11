@@ -7,6 +7,7 @@
 <style>
 /* Lot L6: the page of the pixel view. Charte copied from web/index.html, ids of docs/vue-pixel.md 2.10. No remote resource. */
 :root{--fond:#1A212E;--panneau:#222B3A;--panneau2:#2A3547;--ligne:#37435A;--ligne2:#4A5875;--texte:#E8ECF2;--doux:#AAB5C8;--lampe:#F0C36A;--ecran:#8FD9C4;--erreur:#E0645A;--bouton:#2E394D;
+  --s-dev:#9CC7D8;--s-arch:#8FD9C4;--s-design:#FFE9B0;--s-qa:#86B06E;--s-prod:#B5654A;--s-misc:#C9C0B0;
   font-family:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif}
 *{box-sizing:border-box}
 [hidden]{display:none !important}
@@ -123,6 +124,11 @@ svg{display:block;flex:none}
 #etages button.wait .dot{display:block}
 .etages-cadre{position:absolute;left:0;top:0;width:100%;z-index:2;border:1px solid var(--doux);background:rgba(232,236,242,.05);border-radius:2px;pointer-events:none}
 .etages-cabine{position:absolute;right:5px;top:0;z-index:2;width:6px;height:11px;background:var(--ecran);border-radius:1px;pointer-events:none}
+/* progress of the plans of a floor (progress.js): a line at the foot of its band, dashed amber for a plan that waits */
+#etages .pg{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--ligne);pointer-events:none}
+#etages .pg i{display:block;height:100%;width:0;background:var(--ecran);transition:width .6s cubic-bezier(.2,.7,.2,1)}
+#etages .pg.attente{background:repeating-linear-gradient(90deg,var(--lampe) 0 5px,transparent 5px 9px)}
+#etages .pg.attente i{display:none}
 
 /* card: over the scene, top left (a sheet at the bottom on a phone) */
 #fiche{position:absolute;left:10px;top:10px;z-index:8;width:330px;max-width:calc(100% - 20px);max-height:calc(100% - 20px - var(--dh,0px));overflow:auto;padding:14px 16px 18px;background:var(--panneau);border:1px solid var(--ligne2);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
@@ -174,6 +180,56 @@ dd small{display:block;color:var(--doux);font-size:12.5px}
 .plan-pied{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
 .plan-pied p{color:var(--doux);font-size:12.5px;flex:1 1 180px}
 .plan-pied p.ok{color:var(--ecran);font-size:13.5px;font-weight:600}
+.plan tr.fait td:last-child{color:var(--ecran)}
+.plan tr.vient td{animation:av-ligne 1.4s ease-out}
+@keyframes av-ligne{0%{background:#2B4A45}100%{background:transparent}}
+
+/* progress (progress.js): the percentage on the plan button, the gauge of the plan, the board of every request */
+#bPlan .pct{font-weight:600;font-variant-numeric:tabular-nums}
+#bPlan .pct.fini{color:var(--ecran)}
+.avance{margin:12px 0 10px}
+.avance-haut{display:flex;align-items:center;gap:14px;margin-bottom:8px}
+.gros{display:flex;align-items:baseline;gap:3px;line-height:1}
+.gros b{font-size:38px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.gros span{font-size:18px;color:var(--doux);font-weight:500}
+.avance.fini .gros b{color:var(--ecran)}
+.lig{display:flex;flex-direction:column;font-size:13px;line-height:1.35}
+.lig b{font-weight:600}
+.lig span{color:var(--doux)}
+.cases{display:grid;grid-template-columns:repeat(var(--n,1),minmax(0,1fr));gap:3px;height:14px;margin:0 0 6px}
+.cases i{display:block;border-radius:2px;border:1px solid var(--c,var(--ligne2))}
+.cases i.done{background:var(--c)}
+.cases i.running{background:repeating-linear-gradient(135deg,var(--c) 0 2px,transparent 2px 5px);background-size:7px 7px;animation:av-file 1.2s linear infinite}
+.cases i.todo{border-color:var(--ligne2)}
+.cases.serre{gap:1px}
+.cases i.vient{animation:av-pose .5s cubic-bezier(.2,.8,.3,1.4)}
+@keyframes av-file{to{background-position:7px 0}}
+@keyframes av-pose{0%{transform:scaleY(1.9);filter:brightness(1.6)}100%{transform:none;filter:none}}
+.avance .legende{color:var(--doux);font-size:12px}
+.tableau .resume{margin:6px 0 10px;color:var(--doux);font-size:13px}
+.tab-ligne{display:grid;grid-template-columns:34px minmax(0,1fr) auto;grid-template-rows:auto auto;gap:4px 10px;align-items:center;width:100%;margin:0;padding:10px 6px 10px 4px;border:0;border-top:1px solid var(--ligne);background:transparent;text-align:left}
+.tab-ligne:hover{background:var(--panneau2)}
+.tab-ligne .no{grid-row:1/3;align-self:start;font-size:19px;font-weight:650;line-height:1.1;font-variant-numeric:tabular-nums;text-align:center}
+.tab-ligne .no.rez{font-size:13px;padding-top:3px}
+.tab-ligne .qui{min-width:0;line-height:1.3}
+.tab-ligne .qui b{display:block;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab-ligne .qui span{display:block;color:var(--doux);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.volets{grid-row:1;grid-column:3;display:flex;align-items:center;gap:2px}
+.volet{position:relative;width:17px;height:25px;display:flex;align-items:center;justify-content:center;border-radius:3px;background:var(--fond);border:1px solid var(--ligne2);color:var(--lampe);font-size:17px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1}
+.volet::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(10,14,22,.75)}
+.volet.vide{color:transparent}
+.volet.bascule{animation:av-volet .26s ease-in-out}
+@keyframes av-volet{0%{transform:perspective(80px) rotateX(0)}50%{transform:perspective(80px) rotateX(-90deg)}100%{transform:perspective(80px) rotateX(0)}}
+.volets .sig{margin-left:3px;color:var(--doux);font-size:13px;font-weight:600}
+.tab-ligne.fini .volet{color:var(--ecran)}
+.etat-tag{grid-row:1;grid-column:3;justify-self:end;padding:2px 8px;border-radius:3px;background:#4A3B1C;color:#FFE9B0;font-size:12px;font-weight:650}
+.tab-ligne .bas{grid-column:2/4;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--doux);font-variant-numeric:tabular-nums}
+.mini-lots{flex:1;display:grid;grid-template-columns:repeat(var(--n,1),minmax(0,1fr));gap:2px;height:6px}
+.mini-lots.serre{gap:0}
+.mini-lots i{display:block;border-radius:1px;border:1px solid var(--ligne2)}
+.mini-lots i.done{background:var(--ecran);border-color:var(--ecran)}
+.mini-lots i.running{border-color:var(--ecran);background:repeating-linear-gradient(135deg,var(--ecran) 0 1px,transparent 1px 3px)}
+.tab-ligne.attente .mini-lots i{border-style:dashed;border-color:var(--lampe)}
 
 /* settings panel and the alarm banner (incidents.js) */
 .reglages{position:absolute;right:10px;top:10px;z-index:9;width:340px;max-width:calc(100% - 20px);max-height:calc(100% - 20px);overflow:auto;padding:14px 16px 16px;background:var(--panneau);border:1px solid var(--ligne2);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
@@ -189,6 +245,8 @@ dd small{display:block;color:var(--doux);font-size:12.5px}
 .reg-sw:checked{background:#2F6B64;border-color:var(--ecran)}
 .reg-sw:checked::after{transform:translateX(18px);background:var(--ecran)}
 .reg-demo{margin-top:14px;padding-top:12px;border-top:1px solid var(--ligne)}
+.reg-groupe{display:grid;gap:6px;margin-top:14px;padding-top:12px;border-top:1px solid var(--ligne)}
+.reg-groupe h3{margin:0 0 2px}
 .reg-liste{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .reg-liste .btn{justify-content:flex-start;padding:6px 10px;font-size:13px;white-space:normal;text-align:left;line-height:1.25}
 .alerte-inc{position:absolute;right:10px;top:10px;z-index:6;max-width:min(60%,420px);padding:6px 12px;border:1px solid #6A4143;border-radius:4px;background:#3A2A32;color:#F4A39B;font-size:12.5px;pointer-events:none}
@@ -199,10 +257,12 @@ dd small{display:block;color:var(--doux);font-size:12.5px}
 }
 @media (prefers-reduced-motion:reduce){
   .reg-sw::after{transition:none}
+  #etages .pg i{transition:none}
+  .cases i.running,.cases i.vient,.plan tr.vient td,.volet.bascule{animation:none}
 }
 /* a mid-size header keeps its counters whole: the buttons with an icon drop their label (name kept by aria-label and title) */
 @media (min-width:721px) and (max-width:1440px){
-  #bPlan .t,#bVueAvancee .t,#bPlanTech .t,#bReglages .t{display:none}
+  #bPlan .t,#bAvancement .t,#bVueAvancee .t,#bPlanTech .t,#bReglages .t{display:none}
 }
 /* a header that does not fit wraps, the counters take their own row */
 @media (max-width:1060px){
@@ -261,7 +321,8 @@ dd small{display:block;color:var(--doux);font-size:12.5px}
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="t">Qui m’attend</span>
       <span class="pastille" id="nAttente" hidden></span>
     </button>
-    <button class="btn" id="bPlan" type="button" aria-pressed="false" aria-label="Plan de mission" title="Plan de mission" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg><span class="t">Plan de mission</span></button>
+    <button class="btn" id="bPlan" type="button" aria-pressed="false" aria-label="Plan de mission" title="Plan de mission" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg><span class="t">Plan de mission</span><b class="pct" id="bPlanPct" hidden></b></button>
+    <button class="btn" id="bAvancement" type="button" aria-pressed="false" aria-label="Avancement des demandes" title="Avancement des demandes" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg><span class="t">Avancement</span></button>
     <button class="btn" id="bVueAvancee" type="button" aria-pressed="false" aria-label="Vue avancée" title="Vue avancée" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg><span class="t">Vue avancée</span></button>
     <button class="btn" id="bPlanTech" type="button" aria-pressed="false" aria-label="Plan technique" title="Plan technique" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.1 4.3 9.9 2.2a2 2 0 0 0-1.8 0L3.6 4.5A1 1 0 0 0 3 5.4v14.3a1 1 0 0 0 1.4.9l3.7-1.9a2 2 0 0 1 1.8 0l4.2 2.1a2 2 0 0 0 1.8 0l4.5-2.3a1 1 0 0 0 .6-.9V3.3a1 1 0 0 0-1.4-.9l-3.7 1.9a2 2 0 0 1-1.8 0Z"/><path d="M15 5.8v15"/><path d="M9 3.2v15"/></svg><span class="t">Plan technique</span></button>
     <button class="btn" id="bSon" type="button" aria-pressed="true" hidden>Son activé</button>
@@ -299,6 +360,25 @@ dd small{display:block;color:var(--doux);font-size:12.5px}
         <span class="reg-txt"><b>Petits événements de la vie du bureau</b><small id="regAide">Alarme incendie, café renversé... pour rire, sans effet sur le travail</small></span>
         <input class="reg-sw" id="regEv" type="checkbox" role="switch" aria-describedby="regAide">
       </label>
+      <div class="reg-groupe" role="group" aria-labelledby="regAvTitre">
+        <h3 id="regAvTitre">Avancement des demandes</h3>
+        <label class="reg-ligne" for="regAvPlan">
+          <span class="reg-txt"><b>Pourcentage du plan</b><small id="regAvPlanAide">Sur le bouton du plan, dans le plan de mission et au pied de chaque étage</small></span>
+          <input class="reg-sw" id="regAvPlan" type="checkbox" role="switch" aria-describedby="regAvPlanAide">
+        </label>
+        <label class="reg-ligne" for="regAvPanneau">
+          <span class="reg-txt"><b>Panneau d’équipe</b><small id="regAvPanneauAide">Le panneau jaune de chaque équipe montre ses lots, chaque salle les siens</small></span>
+          <input class="reg-sw" id="regAvPanneau" type="checkbox" role="switch" aria-describedby="regAvPanneauAide">
+        </label>
+        <label class="reg-ligne" for="regAvTableau">
+          <span class="reg-txt"><b>Tableau des demandes</b><small id="regAvTableauAide">Un bouton de l’en-tête liste toutes les demandes, étage par étage</small></span>
+          <input class="reg-sw" id="regAvTableau" type="checkbox" role="switch" aria-describedby="regAvTableauAide">
+        </label>
+        <label class="reg-ligne" for="regAvHall">
+          <span class="reg-txt"><b>Grand tableau du hall</b><small id="regAvHallAide">Au rez-de-chaussée, toutes les demandes en grand</small></span>
+          <input class="reg-sw" id="regAvHall" type="checkbox" role="switch" aria-describedby="regAvHallAide">
+        </label>
+      </div>
       <div class="reg-demo" id="regDemo" hidden>
         <h3 id="regDemoTitre">Provoquer un événement</h3>
         <div class="reg-liste" id="regListe" role="group" aria-labelledby="regDemoTitre"></div>
@@ -355,6 +435,14 @@ dd small{display:block;color:var(--doux);font-size:12.5px}
           <button class="btn icone" type="button" data-fermer aria-label="Fermer le plan"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         </div>
         <p class="resume" id="planResume"></p>
+        <div class="avance" id="planAvance" hidden>
+          <div class="avance-haut">
+            <div class="gros"><b id="planPct">0</b><span>%</span></div>
+            <div class="lig"><b id="planFaits"></b><span id="planReste"></span></div>
+          </div>
+          <div class="cases" id="planCases" role="img"></div>
+          <p class="legende">Une case par lot, à la couleur de son service. Pleine : fait. Rayée : en cours.</p>
+        </div>
         <p class="budget" id="planBudget"></p>
         <table>
           <thead><tr><th scope="col">Lot et agent</th><th scope="col">Modèle</th><th scope="col">État</th></tr></thead>
@@ -364,6 +452,15 @@ dd small{display:block;color:var(--doux);font-size:12.5px}
           <button class="btn plein" id="bValider" type="button" hidden>Valider le plan</button>
           <p id="planNote"></p>
         </div>
+      </section>
+
+      <section id="pTableau" class="tableau" hidden aria-labelledby="tabTitre">
+        <div class="entete-liste">
+          <h2 id="tabTitre" tabindex="-1">Avancement des demandes</h2>
+          <button class="btn icone" type="button" data-fermer aria-label="Fermer le tableau"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+        </div>
+        <p class="resume" id="tabResume"></p>
+        <div id="tabLignes"></div>
       </section>
     </aside>
     <div class="pied" id="pied" hidden>
