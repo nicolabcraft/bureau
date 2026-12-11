@@ -21,6 +21,7 @@ Bureau est un plugin de Boite. Boite télécharge lui-même le fichier `bureau.j
 5. Depuis la 0.3.0 ou avant : l'archivage automatique archive maintenant pour de vrai (« Marquer fini » dans Boite, que tu peux restaurer). Il est actif par défaut, pour les fils des équipes Bureau au repos depuis 6 heures. Pour voir ce qu'il ferait : `boite bureau-archive --dry-run`. Pour le couper : `boite bureau-archive reglages --auto non`.
 6. Depuis la 0.4.0 ou avant : Bureau épingle une fois le directeur de chaque équipe (le chef en haut de l'équipe) et ne l'archive plus jamais. Si tu le désépingles, il le reste. Un chef que la 0.4.0 a déjà archivé le reste : restaure-le toi-même dans Boite.
 7. Depuis la 0.4.1 ou avant : les petits événements de la vie du bureau (alarme incendie, café renversé...) sont actifs par défaut. Pour les couper : bouton « Réglages » en haut de la vue, interrupteur « Petits événements de la vie du bureau ».
+8. Depuis la 0.5.0 ou avant : l'avancement des demandes est affiché par défaut (pourcentage du plan, panneau d'équipe, tableau des demandes, grand tableau du hall à la place du salon du rez-de-chaussée). Pour couper une partie : bouton « Réglages » en haut de la vue, section « Avancement des demandes ».
 
 ### Vérifier que ça marche
 1. Clique sur le bouton « Bureau » en bas de la barre latérale : la vue s'ouvre dans un onglet du panneau, sans agent. En secours, tape `/bureau` dans une conversation (il passe par un agent), ou lance la commande `boite bureau` dans un terminal.

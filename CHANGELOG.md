@@ -2,7 +2,7 @@
 
 Chaque version publiée sur GitHub reprend sa section de ce fichier, suivie du tuto d'installation complet.
 
-## Non publié
+## 0.6.0
 
 ### Avancement des demandes
 - Chaque demande qui a un plan de mission a son pourcentage : les lots faits sur tous les lots (6 sur 14 : 43 %). Un plan à valider n'en a pas encore, une mission rendue compte 100 %.
