@@ -512,7 +512,7 @@ describe('cat.js : hygiène', () => {
   });
 
   test('ni tiret long, ni emoji, LF seulement, rien de distant, rien ne tourne au chargement', () => {
-    expect(/[–—]/.test(source)).toBe(false);
+    expect(new RegExp(`[${String.fromCharCode(0x2013)}${String.fromCharCode(0x2014)}]`).test(source)).toBe(false);
     expect(/\p{Extended_Pictographic}/u.test(source)).toBe(false);
     expect(source.includes('\r')).toBe(false);
     expect(/https?:\/\//.test(source)).toBe(false);
