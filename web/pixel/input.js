@@ -13,7 +13,7 @@
  *    (a trackpad pinch) and a two-finger pinch zoom by whole steps only. Drag pans both ways, with no easing, and
  *    moves the scroll target with it (navHold).
  *  - A tap or click on a person calls Pixel.onAgentClick (app.js opens the card, which calls Pixel.select back);
- *    without app.js it selects directly. A click on a bubble opens the dialog box (openDialogFor, talk.js); a click on
+ *    without app.js it selects directly. A second one within 400 ms makes them laugh or jump (moves.js movePlay). A click on a bubble opens the dialog box (openDialogFor, talk.js); a click on
  *    an empty spot of a floor centres that floor.
  *  - A drag that starts on a person of a floor takes them in hand instead of panning (moves.js: moveStart, moveDrag,
  *    moveDrop; the person hangs by the head under the pointer, and is put down on any floor, the one they are on included);
@@ -83,7 +83,7 @@ function inpSelect(id) {
   else if (px) px.select(id);
 }
 
-let inpLastTap = { id: null, t: 0 };   // the last person tapped, for a double tap (follow)
+let inpLastTap = { id: null, t: 0 };   // the last person tapped, for a double tap (a laugh or a jump, moves.js)
 
 function inpClick(sx, sy) {
   const r = pickScene(sx, sy);
@@ -93,7 +93,7 @@ function inpClick(sx, sy) {
   } else if (r.kind === 'person') {
     const now = performance.now(), again = inpLastTap.id === r.id && now - inpLastTap.t < 400;
     inpLastTap = { id: r.id, t: now };
-    if (again) navFollow(r.id);   // a double click or a double tap: the camera follows that person
+    if (again) movePlay(r.id);   // a double click or a double tap: they laugh or jump (the card's « Suivre » follows them)
     else inpSelect(r.id);
   } else if (r.kind === 'floor' && NAV.mode === 'floor') {
     navUnfollow();

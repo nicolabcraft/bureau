@@ -3,6 +3,7 @@
  * states. Pure: two states and the recent log in, the new log out, no clock
  * and no I/O, so tests feed it plain data. The rules are in docs/vue-pixel.md 1.5.
  */
+import type { PullRequestRow, PullRequestWatch, ThreadRow } from './core-types';
 import type { Lot, Mission, OfficeAgent, OfficeEvent, OfficeEventKind, OfficeState } from './model';
 
 /** Events older than this are dropped from the log. */
@@ -13,7 +14,7 @@ export const EVENT_MAX = 40;
 const DEBOUNCE_MS = 30 * 1000;
 
 /** The order events of one pass are listed in. */
-const KIND_ORDER: OfficeEventKind[] = ['arrive', 'delegate', 'plan', 'waiting', 'blocked', 'report', 'answered', 'depart'];
+const KIND_ORDER: OfficeEventKind[] = ['arrive', 'delegate', 'plan', 'waiting', 'blocked', 'report', 'merged', 'answered', 'depart'];
 
 /** An event before the service gives it an id and a time. */
 type Draft = OfficeEvent extends infer E ? (E extends unknown ? Omit<E, 'id' | 'at'> : never) : never;
@@ -138,6 +139,11 @@ export function deriveEvents(prev: OfficeState | null, next: OfficeState, log: r
   }
 
   drafts.sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
+  return append(kept, log, drafts, now);
+}
+
+/** `kept` and the drafts, with ids `<now>-<n>` that no event of `log` has, capped. */
+function append(kept: readonly OfficeEvent[], log: readonly OfficeEvent[], drafts: readonly Draft[], now: number): OfficeEvent[] {
   const used = new Set(log.map((event) => event.id));
   let k = 0;
   const made = drafts.map((draft): OfficeEvent => {
@@ -148,4 +154,24 @@ export function deriveEvents(prev: OfficeState | null, next: OfficeState, log: r
     return { ...draft, id, at: now } as OfficeEvent;
   });
   return [...kept, ...made].slice(-EVENT_MAX);
+}
+
+/** The watches `prev` had that `next` no longer has (by URL): merged, closed, or stopped by hand. */
+export function droppedWatches(prev: ThreadRow | undefined, next: ThreadRow): PullRequestWatch[] {
+  const before = prev?.pullRequestWatches ?? [];
+  if (before.length === 0) return [];
+  const after = new Set((next.pullRequestWatches ?? []).map((watch) => watch.url.toLowerCase()));
+  return before.filter((watch) => !after.has(watch.url.toLowerCase()));
+}
+
+/**
+ * The new log: `log` pruned, then a 'merged' event for the pull request `pr` of thread `agentId`. Nothing new when the
+ * thread is not in the office of `state` or the log already has this merge.
+ */
+export function mergedEvent(state: OfficeState, log: readonly OfficeEvent[], agentId: string, pr: Pick<PullRequestRow, 'number' | 'repository'>, now: number): OfficeEvent[] {
+  const kept = recentEvents(log, now);
+  const seat = seats(state).get(agentId);
+  const played = kept.some((event) => event.kind === 'merged' && event.number === pr.number && event.repository === pr.repository);
+  if (!seat || played) return kept;
+  return append(kept, log, [{ kind: 'merged', teamId: seat.teamId, agentId, title: seat.agent.title, number: pr.number, repository: pr.repository }], now);
 }

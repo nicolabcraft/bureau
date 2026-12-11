@@ -2,6 +2,21 @@
 
 Chaque version publiée sur GitHub reprend sa section de ce fichier, suivie du tuto d'installation complet.
 
+## Non publié
+
+### Petites fêtes du travail fini
+- Quand le chef rend une mission, des confettis tombent sur son étage, l'équipe applaudit et le chef lève les bras sous « Mission finie ».
+- Quand une PR est fusionnée, l'étage de la conversation qui la surveillait applaudit sous « PR #31 fusionnée ». Il faut que la conversation surveille la PR dans Boite (`boite pr link` puis `boite pr watch`) : Bureau voit la surveillance finir et lit la PR fusionnée.
+- Aucun effet sur le travail. « Réglages » a l'interrupteur « Petites fêtes du travail fini », allumé par défaut ; avec `?evenements=test`, deux boutons pour les essayer.
+
+### Plus de jeu en prenant quelqu'un en main
+- Lâché sur un collègue debout, il le fait tomber aussi : le collègue est poussé, tombe, crie « Aïe ! » et se relève.
+- Un double clic (ou double toucher) sur quelqu'un le fait rire, ou sauter les bras en l'air. Le double clic ne suit plus la personne : le bouton « Suivre » de la fiche le fait toujours.
+
+### Corrections
+- La personne qu'on tient passe devant les noms des postes, et les bulles « Aïe ! », « Ha ha ! » aussi.
+- Les étincelles de frappe partent du clavier, à côté de la tête, et plus du dos de la personne.
+
 ## 0.6.0
 
 ### Avancement des demandes

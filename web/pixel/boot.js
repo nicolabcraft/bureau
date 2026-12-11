@@ -111,6 +111,7 @@ function applyOffice(office) {
   syncPeople(shown, !first);
   const t2 = performance.now();
   syncTalk(office);
+  cheersSync(office);   // confetti and applause (cheers.js)
   refreshJournal();
   const t3 = performance.now();
   updateHud(office);
@@ -151,6 +152,7 @@ function booSim(dt) {
   tickPeople(dt);
   tickTalk(dt);
   incidentsTick(dt);
+  cheersTick(dt);
   tickCapsules(dt);
   tickParticles(dt);
 }
@@ -198,7 +200,7 @@ function booRender(T) {
       setFloorTiers(floorCam);
       renderBuilding(g, booTg, floorCam, T);
       tickMarks(floorCam, T);
-      drawMove(g, floorCam, T);
+      drawMove(g, booTg, floorCam, T);
       booTextClear = true;
       presentBuffer(booScene, booBuf, floorCam.zoom);
     }
@@ -250,6 +252,7 @@ function booInit() {
   navBind();
   booSounds();
   incidentsInit();
+  cheersInit();
   progressInit();
   uiInit();
   bindInput(booScene);
@@ -275,7 +278,7 @@ function booCopyPerson(p) {
   return {
     id: p.id, floor: p.floor ? p.floor.index : null, desk: p.desk ? p.desk.id : null, x: p.x, y: p.y, cx: p.cx, cy: p.cy, dir: p.dir,
     tz: p.tz, wx: p.wx, wy: p.wy, pose: p.pose, act: p.act, seated: p.seated, present: p.present, visible: p.visible, alpha: p.alpha,
-    leaving: p.leaving, talking: !!p.conv, state: p.info ? p.info.state : null,
+    leaving: p.leaving, talking: !!p.conv, state: p.info ? p.info.state : null, cheer: p.cheer > 0 ? p.cheerKind : null, fun: p.fun ? p.fun.kind : null, hand: p.hand ? p.hand.phase : null,
   };
 }
 
@@ -336,11 +339,15 @@ window.__pixel = {
   emit(event) {
     const base = booOffice || { teams: [], projects: [], waitingCount: 0, core: 'connected', generatedAt: Date.now(), archives: [], events: [] };
     const ev = Object.assign({ id: 'fake-' + Date.now() + '-' + (++booFakeSeq), at: Date.now() }, event);
-    syncTalk(Object.assign({}, base, { events: (base.events || []).concat([ev]) }));
+    const fake = Object.assign({}, base, { events: (base.events || []).concat([ev]) });
+    syncTalk(fake);
+    cheersSync(fake);
     return ev.id;
   },
   incident(kind) { return incidentsTrigger(kind); },   // plays a small event on the floor in view now: { ok, kind } or { ok: false, why, text }
   incidents() { return incidentsState(); },
+  cheer(kind) { return cheersTrigger(kind); },   // a celebration on the floor in view now, 'mission' or 'pr': { ok, text }
+  cheers() { return CHEERS.list.map((c) => ({ kind: c.kind, t: c.t, text: c.text, heroId: c.heroId, floor: c.fl.index })); },
   perf() { return booLoop ? Object.assign({}, booLoop.stats()) : null; },
   lift() { return { owner: LIFT.owner ? LIFT.owner.id : null, moving: LIFT.moving, fl: LIFT.fl, y: LIFT.y, door: LIFT.door, want: LIFT.want }; },
 };

@@ -157,7 +157,7 @@ export interface ProjectInfo {
 }
 
 /** What happened in the office, for the conversations the view plays. */
-export type OfficeEventKind = 'arrive' | 'depart' | 'delegate' | 'report' | 'blocked' | 'waiting' | 'answered' | 'plan';
+export type OfficeEventKind = 'arrive' | 'depart' | 'delegate' | 'report' | 'blocked' | 'waiting' | 'answered' | 'plan' | 'merged';
 
 export interface OfficeEventBase {
   /**
@@ -193,6 +193,8 @@ export type OfficeEvent = OfficeEventBase &
     | { kind: 'answered' }
     /** A mission changed phase; `agentId` is its chef. */
     | { kind: 'plan'; phase: 'proposed' | 'validated' | 'done'; missionId: string }
+    /** A pull request that `agentId` watched was merged: Boite ended the watch and reads it merged. `repository`: owner/name. */
+    | { kind: 'merged'; number: number; repository: string }
   );
 
 export interface OfficeState {

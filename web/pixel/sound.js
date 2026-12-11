@@ -183,6 +183,14 @@ const sndRecipes = {
   splat: (o, t) => Math.max(sndHiss(o, t, 0.12, 'lowpass', 700, 0.5, 200), sndTone(o, t, 160, 0.1, 'sine', 0.4, 70)),
   coo: (o, t) => Math.max(sndTone(o, t, 420, 0.12, 'sine', 0.35, 330), sndTone(o, t + 0.14, 390, 0.14, 'sine', 0.35, 300)),
   flap: (o, t) => sndHiss(o, t, 0.18, 'bandpass', 1800, 0.3, 900, 0.8),
+  clap: (o, t) => {
+    // Applause: short bursts of band-passed noise, a little irregular, fading over a second and a half.
+    let end = t;
+    for (let i = 0; i < 18; i++) end = Math.max(end, sndHiss(o, t + i * 0.085 + ((i * 7) % 5) * 0.011, 0.03, 'bandpass', 1500 + ((i * 13) % 7) * 170, 0.42 - i * 0.017, 0, 1.6));
+    return end;
+  },
+  laugh: (o, t) => Math.max(sndTone(o, t, 560, 0.07, 'triangle', 0.4, 470), sndTone(o, t + 0.12, 540, 0.07, 'triangle', 0.4, 450), sndTone(o, t + 0.24, 520, 0.09, 'triangle', 0.4, 420)),
+  boing: (o, t) => sndTone(o, t, 260, 0.22, 'sine', 0.55, 720),
   party: (o, t) => Math.max(sndTone(o, t, 523, 0.14, 'triangle', 0.4), sndTone(o, t + 0.12, 659, 0.14, 'triangle', 0.4), sndTone(o, t + 0.24, 784, 0.14, 'triangle', 0.4), sndTone(o, t + 0.36, 1047, 0.3, 'triangle', 0.45)),
 };
 

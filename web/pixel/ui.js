@@ -262,7 +262,8 @@ const uiProgressSwitches = [
 ];
 
 /**
- * « Réglages »: a small panel with the switch of the small events of incidents.js (localStorage bureau.evenements), the four switches
+ * « Réglages »: a small panel with the switch of the small events of incidents.js (localStorage bureau.evenements), the switch of the
+ * celebrations of cheers.js (localStorage bureau.fetes), the four switches
  * of the progress of the requests (progress.js, localStorage bureau.avancement), and, in the demo or with ?evenements=test, the list
  * « Provoquer un événement ». Escape and a click elsewhere close it and give the focus back to the button.
  */
@@ -270,10 +271,12 @@ function uiBindSettings() {
   const btn = uiEl('bReglages'), panel = uiEl('reglages'), sw = uiEl('regEv'), list = uiEl('regListe');
   if (!btn || !panel || !sw) return;
   const demo = uiDemo || uiTestEvents;
-  const buttons = [];
+  const buttons = [], fetes = [], swF = uiEl('regFetes');
   const sync = () => {
     sw.checked = incidentsOn();
     for (const b of buttons) b.disabled = !sw.checked;
+    if (swF) swF.checked = cheersOn();
+    for (const b of fetes) b.disabled = !cheersOn();
     for (const [id, part] of uiProgressSwitches) { const e = uiEl(id); if (e) e.checked = progressOn(part); }
   };
   for (const [id, part, shown, hidden] of uiProgressSwitches) {
@@ -300,6 +303,19 @@ function uiBindSettings() {
       list.appendChild(b);
       buttons.push(b);
     }
+    for (const kind of Object.keys(CHEER_KINDS)) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn';
+      b.textContent = CHEER_KINDS[kind];
+      b.addEventListener('click', () => {
+        const r = cheersTrigger(kind);
+        toast(r.ok ? 'Fête : ' + r.text.toLowerCase() : r.text, 3000);
+        if (r.ok) close(true);
+      });
+      list.appendChild(b);
+      fetes.push(b);
+    }
   }
   const open = () => {
     sync();
@@ -322,6 +338,11 @@ function uiBindSettings() {
     incidentsSetOn(sw.checked);
     sync();
     toast(sw.checked ? 'Petits événements activés' : 'Petits événements coupés', 2200);
+  });
+  if (swF) swF.addEventListener('change', () => {
+    cheersSetOn(swF.checked);
+    sync();
+    toast(swF.checked ? 'Petites fêtes activées' : 'Petites fêtes coupées', 2200);
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || panel.hidden) return;

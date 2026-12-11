@@ -20,6 +20,7 @@ Bureau est un plugin de [Boite](https://github.com/mtsu-dev/boite). Il fait deux
 - L'avancement de chaque demande en pourcentage (lots faits sur lots) : sur le bouton du plan, au pied de chaque étage, sur le panneau de chaque équipe, dans un tableau de toutes les demandes et sur un grand tableau dans le hall. Chaque partie se coupe dans « Réglages ».
 - Des boutons pour ouvrir la bonne conversation ou arrêter le tour d'un agent.
 - Un archivage automatique des conversations inutilisées, qui range pour de vrai les fils au repos, avec journal et passage à blanc. Boite garde la main : jamais un fil épinglé, un fil qui travaille ou un fil qui attend une réponse. Le directeur de chaque équipe est épinglé d'office et jamais archivé. Voir [Archivage automatique](https://github.com/nicolabcraft/bureau/wiki/Archivage-automatique).
+- Des petites fêtes liées au vrai travail, sans effet sur lui : confettis quand une mission finit, applaudissements quand une PR surveillée dans Boite est fusionnée. Et pour rire : attraper quelqu'un, le lâcher sur un collègue, double clic pour le faire rire ou sauter.
 - Respect de « réduire les animations » du système.
 
 ## Installation

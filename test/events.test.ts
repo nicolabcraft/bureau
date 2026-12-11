@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { deriveEvents, EVENT_MAX, EVENT_WINDOW_MS, recentEvents } from '../src/events';
+import { deriveEvents, droppedWatches, EVENT_MAX, EVENT_WINDOW_MS, mergedEvent, recentEvents } from '../src/events';
 import type { AgentState, Lot, Mission, OfficeAgent, OfficeEvent, OfficeState, Team } from '../src/model';
 import { startService } from '../src/service';
 import { cleanTempDirs, fakeCore, tempDir, thread, TOKEN, waitFor } from './helpers';
@@ -256,7 +256,62 @@ describe('the log', () => {
   });
 });
 
+describe('merged pull requests', () => {
+  const watch = (n: number) => ({ url: `https://github.com/o/r/pull/${n}`, number: n });
+
+  test('droppedWatches: the watches that are gone, by URL whatever its case', () => {
+    const before = thread('w1', { pullRequestWatches: [watch(1), watch(2)] });
+    expect(droppedWatches(before, thread('w1', { pullRequestWatches: [watch(1)] }))).toEqual([watch(2)]);
+    expect(droppedWatches(before, thread('w1', { pullRequestWatches: [{ ...watch(1), url: watch(1).url.toUpperCase() }, watch(2)] }))).toEqual([]);
+    expect(droppedWatches(before, thread('w1'))).toEqual([watch(1), watch(2)]);
+    expect(droppedWatches(undefined, thread('w1'))).toEqual([]);
+    expect(droppedWatches(thread('w1'), thread('w1', { pullRequestWatches: [watch(3)] }))).toEqual([]);
+  });
+
+  test('mergedEvent: one event for a thread of the office, once per pull request', () => {
+    const now = T0 + 5_000;
+    const pr = { number: 42, repository: 'o/r' };
+    const log = mergedEvent(office([agent('w1')]), [], 'w1', pr, now);
+    expect(log).toEqual([{ id: `${now}-0`, at: now, kind: 'merged', teamId: 't', agentId: 'w1', title: 'Titre w1', number: 42, repository: 'o/r' }]);
+    expect(mergedEvent(office([agent('w1')]), log, 'w1', pr, now + 1)).toEqual(log);
+    expect(mergedEvent(office([agent('w1')]), log, 'w1', { ...pr, number: 43 }, now)).toHaveLength(2);
+    expect(mergedEvent(office([]), [], 'w1', pr, now)).toEqual([]);   // not in the office
+  });
+});
+
 describe('service', () => {
+  test('a watch that ends on a merged pull request gives a merged event; open, it is read again fresh, once', async () => {
+    const watched = [{ url: 'https://github.com/o/r/pull/7', number: 7 }, { url: 'https://github.com/o/r/pull/8', number: 8 }];
+    const rows = [thread('chef', { status: 'running' }), thread('w1', { parentThreadId: 'chef', status: 'running', pullRequestWatches: watched })];
+    const states: Record<string, string> = { 7: 'MERGED', 8: 'OPEN' };
+    const core = fakeCore({
+      'threads.list': () => rows,
+      'projects.list': () => [],
+      'threads.pullRequests': () => watched.map((w) => ({ url: w.url, repository: 'o/r', number: w.number, state: states[w.number] })),
+    });
+    const service = await startService({ dataDir: tempDir(), page: '', version: 't', coreUrl: core.url, token: TOKEN, port: 0, debounceMs: 5, pollMs: 60_000, archiveEveryMs: 0, prRecheckMs: 30 });
+    try {
+      await waitFor(() => service.snapshot().core === 'connected' && service.snapshot().teams.length === 1, 'connection');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      core.emit('thread.updated', thread('w1', { parentThreadId: 'chef', status: 'running', pullRequestWatches: [] }));
+      const merged = await waitFor(() => service.snapshot().events.find((e) => e.kind === 'merged'), 'the merged event');
+      expect(merged).toMatchObject({ kind: 'merged', agentId: 'w1', teamId: 'chef', number: 7, repository: 'o/r' });
+      // #8 still open: one fresh reading, then nothing more.
+      await waitFor(() => core.calls.some((c) => c.method === 'threads.pullRequests' && (c.params as { refresh?: boolean }).refresh === true), 'the fresh reading');
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      expect(core.calls.filter((c) => c.method === 'threads.pullRequests').map((c) => (c.params as { refresh?: boolean }).refresh)).toEqual([false, false, true]);
+      expect(service.snapshot().events.filter((e) => e.kind === 'merged')).toHaveLength(1);
+      // The same watch dropped again (a reload, a replay): no second event.
+      core.emit('thread.updated', thread('w1', { parentThreadId: 'chef', status: 'running', pullRequestWatches: [watched[0]!] }));
+      core.emit('thread.updated', thread('w1', { parentThreadId: 'chef', status: 'running', pullRequestWatches: [] }));
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      expect(service.snapshot().events.filter((e) => e.kind === 'merged')).toHaveLength(1);
+    } finally {
+      await service.stop();
+      core.stop();
+    }
+  });
+
   test('events reach the state, none right after connecting', async () => {
     const rows = [thread('chef', { status: 'running' }), thread('w1', { parentThreadId: 'chef', status: 'running' })];
     const core = fakeCore({ 'threads.list': () => rows, 'projects.list': () => [] });

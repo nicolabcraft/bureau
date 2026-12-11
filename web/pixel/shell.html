@@ -334,7 +334,7 @@ dd small{display:block;color:var(--doux);font-size:12.5px}
 
 <div class="corps">
   <main id="zone">
-    <canvas id="scene" tabindex="0" aria-label="L’immeuble, étage par étage. Molette ou glisser pour monter et descendre, flèches haut et bas pour changer d’étage, clic sur un personnage pour sa fiche."></canvas>
+    <canvas id="scene" tabindex="0" aria-label="L’immeuble, étage par étage. Molette ou glisser pour monter et descendre, flèches haut et bas pour changer d’étage, clic sur un personnage pour sa fiche, double clic pour le faire rire ou sauter."></canvas>
     <canvas id="texte" aria-hidden="true"></canvas>
     <div class="mini suivi" id="suivi" role="status" hidden><span>Tu suis <b></b></span><button id="bSuivi" type="button">Arrêter de suivre</button></div>
     <div class="mini" id="zoom" role="group" aria-label="Zoom">
@@ -360,6 +360,10 @@ dd small{display:block;color:var(--doux);font-size:12.5px}
         <span class="reg-txt"><b>Petits événements de la vie du bureau</b><small id="regAide">Alarme incendie, café renversé... pour rire, sans effet sur le travail</small></span>
         <input class="reg-sw" id="regEv" type="checkbox" role="switch" aria-describedby="regAide">
       </label>
+      <label class="reg-ligne" for="regFetes">
+        <span class="reg-txt"><b>Petites fêtes du travail fini</b><small id="regFetesAide">Confettis quand une mission finit, applaudissements quand une PR est fusionnée</small></span>
+        <input class="reg-sw" id="regFetes" type="checkbox" role="switch" aria-describedby="regFetesAide">
+      </label>
       <div class="reg-groupe" role="group" aria-labelledby="regAvTitre">
         <h3 id="regAvTitre">Avancement des demandes</h3>
         <label class="reg-ligne" for="regAvPlan">
@@ -380,7 +384,7 @@ dd small{display:block;color:var(--doux);font-size:12.5px}
         </label>
       </div>
       <div class="reg-demo" id="regDemo" hidden>
-        <h3 id="regDemoTitre">Provoquer un événement</h3>
+        <h3 id="regDemoTitre">Provoquer un événement ou une fête</h3>
         <div class="reg-liste" id="regListe" role="group" aria-labelledby="regDemoTitre"></div>
       </div>
     </section>

@@ -1084,6 +1084,7 @@ function flrDrawFloor(g, fl, cam, T, kind, plateSeen) {
     drawParticles(g, fl.index, T);
     if (typeof drawIncidents === 'function') drawIncidents(g, fl, T);   // small events of office life (incidents.js)
     progressDrawFx(g, fl, T);   // « +1 » and bursts of the progress (progress.js)
+    drawCheers(g, fl, T);       // confetti and claps of the celebrations (cheers.js)
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
   if (fl.p >= 1 && plateSeen) {
@@ -1095,6 +1096,11 @@ function flrDrawFloor(g, fl, cam, T, kind, plateSeen) {
       g.setTransform(1, 0, 0, 1, 0, 0);
     }
     drawBubbles(g, fl, cam, T);
+    // over the bubbles and lit like them, the labels keep clear of them (bubbleReserve)
+    g.setTransform(1, 0, 0, 1, ox, oy);
+    drawCheersOver(g, fl, T);   // plates of the celebrations (cheers.js)
+    drawMoveFloor(g, fl, T);    // what the knocked over and the laughing say (moves.js)
+    g.setTransform(1, 0, 0, 1, 0, 0);
   }
 }
 

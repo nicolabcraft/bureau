@@ -28,8 +28,24 @@ export interface ThreadRow {
   /** A council's salon: it runs no agent. */
   councilId?: string;
   incognito?: true;
+  /** The pull requests the thread watches (`boite pr watch`). Boite ends a watch when its pull request is merged or closed. */
+  pullRequestWatches?: PullRequestWatch[];
   createdAt: number;
   updatedAt: number;
+}
+
+/** The fields of a pull request watch that Bureau reads. */
+export interface PullRequestWatch {
+  url: string;
+  number: number;
+}
+
+/** A pull request linked to a thread, as threads.pullRequests gives it (the fields Bureau reads). */
+export interface PullRequestRow {
+  url: string;
+  repository: string;
+  number: number;
+  state: 'OPEN' | 'MERGED' | 'CLOSED';
 }
 
 export interface ProjectRow {
@@ -42,6 +58,8 @@ export interface ProjectRow {
 export interface CoreMethods {
   'threads.list': { params: { includeArchived?: boolean }; result: ThreadRow[] };
   'projects.list': { params: Record<string, never>; result: ProjectRow[] };
+  /** Permission threads.read: the pull requests linked to a thread; `refresh` asks GitHub again instead of the last reading. */
+  'threads.pullRequests': { params: { threadId: string; refresh?: boolean }; result: PullRequestRow[] };
   /** Permission threads.write; for a plugin always a Mark done (see archive.ts). */
   'threads.archive': { params: { threadId: string; archived?: boolean; onlyIfIdle?: boolean }; result: unknown };
   /** Permission threads.write: pins a director once (service.ts). */

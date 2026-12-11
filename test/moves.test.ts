@@ -56,9 +56,11 @@ function load(saved?: string, state: Office = office(), opts: Options = {}) {
   const NAV = { mode: 'floor', ty: 0 };
   const floorCam = { viewH: 800, screenToWorld: (x: number, y: number) => ({ x, y }) };
   const people = new Map<string, Person>();
+  const PEOPLE: Person[] = [];
   const window = { Pixel: { onMove: (id: string) => log.moved.push(id) } };
   const fakes = {
-    localStorage, window, FLOORS, NAV, floorCam,
+    localStorage, window, FLOORS, NAV, floorCam, PEOPLE,
+    FRAME: { str0: 20, squash: 33, laugh0: 39, laugh1: 40 },
     REDUCED: !!opts.reduced,
     getOffice: () => state,
     applyOffice: () => { log.applied++; },
@@ -82,7 +84,7 @@ function load(saved?: string, state: Office = office(), opts: Options = {}) {
     textWidth: (s: string) => s.length * 5, drawText: () => {}, rect: () => {}, FONT_H: 11,
   };
   const names = Object.keys(fakes);
-  const code = `'use strict';\n${floorplan}\n${moves}\nreturn { MOVES, moveApply, moveRealFloor, movedTo, moveBack, moveDrop, moveCancel, moveStart, moveDrag, moveTick, moveCanCarry, movSwingStep, movFallStep, movLandCell, planBuilding };`;
+  const code = `'use strict';\n${floorplan}\n${moves}\nreturn { MOVES, moveApply, moveRealFloor, movedTo, moveBack, moveDrop, moveCancel, moveStart, moveDrag, moveTick, moveCanCarry, movSwingStep, movFallStep, movLandCell, movVictim, movePlay, moveFunPose, planBuilding };`;
   const api = new Function(...names, code)(...names.map((n) => (fakes as Record<string, unknown>)[n]));
   /** A person standing on floor `fl` at plan px (x, y), as people.js leaves them (seated at a desk unless told otherwise). */
   const person = (id: string, fl: Floor, extra: Person = {}): Person => {
@@ -91,6 +93,7 @@ function load(saved?: string, state: Office = office(), opts: Options = {}) {
       hand: null, trip: 0, held: false, floor: fl, x: 60, y: 100, cx: 7, cy: 12, seated: true, seatId: 'd', pose: 'type', dir: 'up', co: null, ...extra,
     };
     people.set(id, p);
+    PEOPLE.push(p);
     return p;
   };
   return { api, store, log, state, FLOORS, NAV, floorCam, person };
@@ -365,6 +368,74 @@ describe('taking in hand and putting down', () => {
     expect(p.trip).toBe(0);
   });
 
+  test('put down on somebody: they are knocked over after the impact, pushed aside, and get up too', () => {
+    const e = load();
+    const { p, c, fl } = grab(e, 'a2');
+    for (let i = 0; i < 20; i++) e.api.moveTick(1 / 60);
+    const cell = e.api.movLandCell(fl.plan, c.gx - SW, c.gy - fl.y);
+    const q = e.person('a1', fl, { x: cell[0] * 8 + 6, y: cell[1] * 8 + 7, seated: false, seatId: null, pose: 'stand', dir: 'down' });
+    const far = e.person('m1', fl, { x: cell[0] * 8 + 30, y: cell[1] * 8 + 7, seated: false, seatId: null, pose: 'stand', dir: 'down' });
+    e.api.moveDrop();
+    expect(e.log.cancelled).toContain('a1');
+    expect(far.hand).toBeNull();                                    // 24 px away: untouched
+    expect(q.hand.phase).toBe('wait');
+    expect(q.trip).toBe(1);
+    expect(q.visible).toBe(true);
+    const { phases } = finish(q);
+    expect(phases).toEqual(['wait', 'fall', 'land', 'flat', 'kneel', 'shake']);
+    expect(q.x).toBeGreaterThan(cell[0] * 8 + 6);                   // pushed away from the one who fell on them
+    expect(q.hand).toBeNull();
+    expect(q.trip).toBe(0);
+    finish(p);
+    expect(p.trip).toBe(0);
+  });
+
+  test('put down by somebody seated at a desk: they stay seated', () => {
+    const e = load();
+    const { c, fl } = grab(e, 'a2');
+    for (let i = 0; i < 20; i++) e.api.moveTick(1 / 60);
+    const cell = e.api.movLandCell(fl.plan, c.gx - SW, c.gy - fl.y);
+    const q = e.person('a1', fl, { x: cell[0] * 8 + 5, y: cell[1] * 8 + 7 });   // seated, typing
+    e.api.moveDrop();
+    expect(q.hand).toBeNull();
+    expect(q.seated).toBe(true);
+    expect(e.log.cancelled).not.toContain('a1');
+  });
+
+  test('movVictim: the nearest within 7 px across and 8 deep, never the one who falls, only who can be taken', () => {
+    const fl = { id: 'f' }, other = { id: 'g' };
+    const at = (id: string, x: number, y: number, f: unknown = fl) => ({ id, x, y, floor: f });
+    const who = at('me', 50, 50);
+    const list = [who, at('a', 56, 50), at('b', 52, 53), at('c', 58, 50), at('d', 50, 59), at('e', 50, 50, other)];
+    const e = load();
+    expect(e.api.movVictim(list, fl, 50, 50, who, () => true).id).toBe('b');
+    expect(e.api.movVictim(list, fl, 50, 50, who, (q: { id: string }) => q.id !== 'b').id).toBe('a');
+    expect(e.api.movVictim(list, fl, 50, 50, who, (q: { id: string }) => q.id === 'c' || q.id === 'd')).toBeNull();
+  });
+
+  test('a double click: a laugh, or a jump with the arms up, then back to normal', () => {
+    const e = load();
+    const fl = e.FLOORS[1]!;
+    const sitter = e.person('a1', fl);
+    const stander = e.person('a2', fl, { seated: false, seatId: null, pose: 'stand', dir: 'down' });
+    expect(e.api.movePlay('a1', 'jump')).toBe('');                  // seated: no jump
+    expect(e.api.movePlay('a1')).toBe('laugh');
+    expect(sitter.fun.say).toBe('Ha ha !');
+    expect(e.api.movePlay('a2', 'jump')).toBe('jump');
+    expect(e.log.at).toEqual(['laugh', 'boing']);
+    for (let i = 0; i < 24; i++) e.api.moveTick(1 / 60);
+    const pose = e.api.moveFunPose(stander);
+    expect(pose.frame).toBe(20);                                    // arms up in the air
+    expect(pose.lift).toBeGreaterThan(5);
+    for (let i = 0; i < 90; i++) e.api.moveTick(1 / 60);
+    expect(stander.fun).toBeNull();
+    expect(sitter.fun).toBeNull();
+    expect(e.api.MOVES.fun).toEqual([]);
+    const held = e.person('m1', fl, { hand: { phase: 'held' } });
+    expect(e.api.movePlay('m1')).toBe('');
+    void held;
+  });
+
   test('on another floor: the place is kept, said, and they land there', () => {
     const e = load();
     const { p } = grab(e, 'a2');
@@ -526,7 +597,7 @@ describe('the frames of a person in hand (sprites.js)', () => {
 
   test('the table of frames matches the specs, the new ones are last', () => {
     expect(api.sprSpecs.length).toBe(api.FRAME.count);
-    expect(api.FRAME.count).toBe(35);
+    expect(api.FRAME.count).toBe(41);
     expect(api.FRAME.handUp1).toBe(29);
     expect([api.FRAME.dang0, api.FRAME.dang1, api.FRAME.dang2, api.FRAME.squash, api.FRAME.kneel]).toEqual([30, 31, 32, 33, 34]);
   });
