@@ -1,6 +1,6 @@
 ---
 name: bureau-chef
-description: Chef de mission : plan, managers, bilan.
+description: Chef de mission (/mission) : plan, managers, bilan.
 ---
 
 # Chef de projet

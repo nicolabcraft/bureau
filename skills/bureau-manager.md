@@ -1,6 +1,6 @@
 ---
 name: bureau-manager
-description: Manager de service : briefs, agents, relecture.
+description: Manager lancé par un chef : briefs, agents, relecture.
 ---
 
 # Manager

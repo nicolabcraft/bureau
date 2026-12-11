@@ -1,6 +1,6 @@
 ---
 name: bureau-agent
-description: Agent : exécuter un lot et rapporter.
+description: Agent lancé par un manager : exécuter un lot, rapporter.
 ---
 
 # Agent
