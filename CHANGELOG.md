@@ -2,7 +2,7 @@
 
 Chaque version publiée sur GitHub reprend sa section de ce fichier, suivie du tuto d'installation complet.
 
-## Non publié
+## 0.7.0
 
 ### Petites fêtes du travail fini
 - Quand le chef rend une mission, des confettis tombent sur son étage, l'équipe applaudit et le chef lève les bras sous « Mission finie ».

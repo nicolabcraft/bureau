@@ -22,6 +22,7 @@ Bureau est un plugin de Boite. Boite télécharge lui-même le fichier `bureau.j
 6. Depuis la 0.4.0 ou avant : Bureau épingle une fois le directeur de chaque équipe (le chef en haut de l'équipe) et ne l'archive plus jamais. Si tu le désépingles, il le reste. Un chef que la 0.4.0 a déjà archivé le reste : restaure-le toi-même dans Boite.
 7. Depuis la 0.4.1 ou avant : les petits événements de la vie du bureau (alarme incendie, café renversé...) sont actifs par défaut. Pour les couper : bouton « Réglages » en haut de la vue, interrupteur « Petits événements de la vie du bureau ».
 8. Depuis la 0.5.0 ou avant : l'avancement des demandes est affiché par défaut (pourcentage du plan, panneau d'équipe, tableau des demandes, grand tableau du hall à la place du salon du rez-de-chaussée). Pour couper une partie : bouton « Réglages » en haut de la vue, section « Avancement des demandes ».
+9. Depuis la 0.6.0 ou avant : les petites fêtes du travail fini et le chat de bureau sont actifs par défaut. Pour couper les fêtes : bouton « Réglages » en haut de la vue, interrupteur « Petites fêtes du travail fini ». Pour choisir le chat ou ne plus en avoir : même endroit, choix « Chat de bureau » (« Pas de chat »). Le double clic sur quelqu'un ne le suit plus : le bouton « Suivre » de sa fiche le fait.
 
 ### Vérifier que ça marche
 1. Clique sur le bouton « Bureau » en bas de la barre latérale : la vue s'ouvre dans un onglet du panneau, sans agent. En secours, tape `/bureau` dans une conversation (il passe par un agent), ou lance la commande `boite bureau` dans un terminal.
