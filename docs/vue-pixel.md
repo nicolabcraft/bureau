@@ -454,19 +454,20 @@ Ordre de `PIXEL_FILES` (aussi l'ordre de chargement). Un lot ne touche que ses f
 | 15 | `web/pixel/janitors.js` | nettoyage | `jan` | bazar des étages, agents de nettoyage, cartons d'archives |
 | 16 | `web/pixel/incidents.js` | événements | `inc` | petits événements de la vie du bureau (`localStorage` `bureau.evenements`) |
 | 17 | `web/pixel/cheers.js` | fêtes | `chr` | petites fêtes du travail fini : confettis d'une mission rendue, applaudissements d'une PR fusionnée (`localStorage` `bureau.fetes`) |
-| 18 | `web/pixel/dialogues.js` | L5 | `dlg` | **pur** : catalogue (section 1) et choix des répliques |
-| 19 | `web/pixel/talk.js` | L5 | `tlk` | discussions, bulles, papotage, journal des échanges |
-| 20 | `web/pixel/dialog.js` | L5 | `dbx` | boîte de dialogue à portraits |
-| 21 | `web/pixel/nav.js` | L6 | `nav` | vue affichée, défilement entre étages, règle de zoom, suivre une personne |
-| 22 | `web/pixel/facade.js` | L6 | `fac` | barre d'étages à droite |
-| 23 | `web/pixel/input.js` | L6 | `inp` | souris, toucher, clavier, désignation d'un objet |
-| 24 | `web/pixel/moves.js` | déplacer | `mov` | prendre quelqu'un en main et le poser, d'un étage à l'autre ou sur un collègue, double clic pour rire ou sauter, pour l'oeil seulement (`localStorage` `bureau.places`) |
-| 25 | `web/pixel/ui.js` | L6 | `ui` | en-tête, compteurs, infobulle, horloge, fiche (aide), mobile |
-| 26 | `web/pixel/advanced.js` | L9 | `adv` | vue avancée : géométrie de la coupe et rendu |
-| 27 | `web/pixel/tubes.js` | L9 | `tub` | tubes, capsules, grue de la coupe |
-| 28 | `web/pixel/journal.js` | L10 | `jrn` | journal des échanges (DOM) |
-| 29 | `web/pixel/techplan.js` | L10 | `tec` | plan technique (rendu sur le canevas) |
-| 30 | `web/pixel/boot.js` | L6 | `boo` | applyOffice, boucle, `window.Pixel`, `window.__pixel` |
+| 18 | `web/pixel/cat.js` | chat | `kit` | le chat de bureau, pour l'oeil seulement : trois chats (roux, noir, gris), sieste sur un clavier libre, un clic pour qu'il réponde, le gris se prend en main (`localStorage` `bureau.chat`) |
+| 19 | `web/pixel/dialogues.js` | L5 | `dlg` | **pur** : catalogue (section 1) et choix des répliques |
+| 20 | `web/pixel/talk.js` | L5 | `tlk` | discussions, bulles, papotage, journal des échanges |
+| 21 | `web/pixel/dialog.js` | L5 | `dbx` | boîte de dialogue à portraits |
+| 22 | `web/pixel/nav.js` | L6 | `nav` | vue affichée, défilement entre étages, règle de zoom, suivre une personne |
+| 23 | `web/pixel/facade.js` | L6 | `fac` | barre d'étages à droite |
+| 24 | `web/pixel/input.js` | L6 | `inp` | souris, toucher, clavier, désignation d'un objet |
+| 25 | `web/pixel/moves.js` | déplacer | `mov` | prendre quelqu'un en main et le poser, d'un étage à l'autre ou sur un collègue, double clic pour rire ou sauter, pour l'oeil seulement (`localStorage` `bureau.places`) |
+| 26 | `web/pixel/ui.js` | L6 | `ui` | en-tête, compteurs, infobulle, horloge, fiche (aide), mobile |
+| 27 | `web/pixel/advanced.js` | L9 | `adv` | vue avancée : géométrie de la coupe et rendu |
+| 28 | `web/pixel/tubes.js` | L9 | `tub` | tubes, capsules, grue de la coupe |
+| 29 | `web/pixel/journal.js` | L10 | `jrn` | journal des échanges (DOM) |
+| 30 | `web/pixel/techplan.js` | L10 | `tec` | plan technique (rendu sur le canevas) |
+| 31 | `web/pixel/boot.js` | L6 | `boo` | applyOffice, boucle, `window.Pixel`, `window.__pixel` |
 
 Hors portée commune : `web/pixel/shell.html` (balisage et CSS, marque `<!-- scripts -->`) et `web/pixel/app.js` (liaison avec le service), tous deux L6.
 
@@ -482,7 +483,7 @@ Fichiers hors `web/pixel/`, un seul propriétaire chacun :
 | `scripts/mesure-pixel.js`, `README.md`, `wiki/`, `CHANGELOG.md`, `boite-plugin.json` (par `bun run pack`) | L8 |
 | `docs/vue-pixel.md` | A2 (sections 1 et 2) ; L8 ajoute une section 3 (vérification) sans toucher aux deux premières |
 
-**Étape 0, faite par le manager Développement avant de lancer L3 :** créer les 22 fichiers vides (30 aujourd'hui : `sound.js`, `works.js`, `moves.js`, `season.js`, `janitors.js`, `incidents.js`, `progress.js` et `cheers.js` sont venus après) avec leur en-tête (`/* web/pixel/<nom>.js : lot Lx, voir docs/vue-pixel.md */`), écrire `PIXEL_FILES` et `readPage` / `readIsoPage` dans `src/page.ts`, un `shell.html` minimal (un canevas `#scene`, les ids de 2.10), un `app.js` minimal et le **squelette de `boot.js`** (`applyOffice`, boucle, `window.Pixel`, `window.__pixel` dans l'ordre de 2.10, appels aux fonctions des autres lots protégés par `typeof fn === 'function'` tant qu'elles n'existent pas ; L6 retire ces gardes à la fin), et faire passer les contrôles actuels de `test/page.test.ts` sur `readIsoPage()` (la vue isométrique) pour que `bun test` reste vert. Ainsi `bun run demo` sert la page dès le premier lot, et `src/page.ts` et `test/page.test.ts` ne sont plus édités avant L8.
+**Étape 0, faite par le manager Développement avant de lancer L3 :** créer les 22 fichiers vides (31 aujourd'hui : `sound.js`, `works.js`, `moves.js`, `season.js`, `janitors.js`, `incidents.js`, `progress.js`, `cheers.js` et `cat.js` sont venus après) avec leur en-tête (`/* web/pixel/<nom>.js : lot Lx, voir docs/vue-pixel.md */`), écrire `PIXEL_FILES` et `readPage` / `readIsoPage` dans `src/page.ts`, un `shell.html` minimal (un canevas `#scene`, les ids de 2.10), un `app.js` minimal et le **squelette de `boot.js`** (`applyOffice`, boucle, `window.Pixel`, `window.__pixel` dans l'ordre de 2.10, appels aux fonctions des autres lots protégés par `typeof fn === 'function'` tant qu'elles n'existent pas ; L6 retire ces gardes à la fin), et faire passer les contrôles actuels de `test/page.test.ts` sur `readIsoPage()` (la vue isométrique) pour que `bun test` reste vert. Ainsi `bun run demo` sert la page dès le premier lot, et `src/page.ts` et `test/page.test.ts` ne sont plus édités avant L8.
 
 ### 2.3 Moteur (L2) : `palette.js`, `font.js`, `engine.js`
 
@@ -829,8 +830,8 @@ function updateFloorBar(T)                       // every frame, cheap: frame of
 function bindInput(canvas)
 //   wheel: scrolls the building vertically (sets NAV.ty); drag: pans both ways, no easing; pinch and + / - / 0: zoom (navZoomBy, navFitZoom)
 //   keys: PageUp, ArrowUp: floor above; PageDown, ArrowDown: floor below; Home: top floor; End: ground floor; ArrowLeft, ArrowRight: pan sideways; Escape: navBack
-//   click: a bubble opens the dialog, a person opens the card, an empty spot of a floor centres that floor (navGoto)
-function pickScene(sx, sy) -> { kind: 'person' | 'bubble' | 'floor' | null, id }   // floor view: floorAtY, towerPersonAt, personAt, bubbleAt (screen px to world, world to plan px of that floor); id = person id, conversation id or floor index; advanced view: advPick
+//   click: a bubble opens the dialog, a person opens the card, the cat answers (catPoke, 2.22), an empty spot of a floor centres that floor (navGoto)
+function pickScene(sx, sy) -> { kind: 'person' | 'bubble' | 'cat' | 'floor' | null, id }   // floor view: floorAtY, towerPersonAt, bubbleAt, catAt, personAt (screen px to world, world to plan px of that floor); id = person id, conversation id or floor index; advanced view: advPick
 
 // ui.js
 function updateHud(office)                       // counters, summary and clock; it does not write the banner nor the plan button (app.js writes « Qui m'attend » and its count, the plan button, the banner and the empty state)
@@ -922,10 +923,11 @@ function applyOffice(office)     // boot.js. First state: everything placed with
                                  // syncFloors and syncPeople read moveApply(office): the people carried to another floor stand there (moves.js).
                                  // An empty state received while the core is not 'connected' is ignored (as in the isometric view).
 function getOffice() -> OfficeState | null   // the last state applied
-// Frame, in this order (boot.js): update: setFloorTiers, tickFloors (worksTick, janitorsTick, seasonTick), tickBuild, tickPeople, tickTalk, incidentsTick, cheersTick, tickCapsules, tickParticles, moveTick, navTick.
-// render: renderBuilding (each floor: its pieces, particles, incidents, progress, drawCheers; the light; drawBubbles, then drawCheersOver and
-// drawMoveFloor, which reserve their boxes with bubbleReserve; then it clears #texte and draws the labels, which keep clear of every reserved box)
-// then tickMarks and drawMove(g, #texte) in the floor view, or renderAdvanced (then drawTechPlan if NAV.plan); presentBuffer; updateFloorBar.
+// Frame, in this order (boot.js): update: setFloorTiers, tickFloors (worksTick, janitorsTick, seasonTick), tickBuild, tickPeople, tickTalk, incidentsTick, cheersTick, catTick, tickCapsules, tickParticles, moveTick, navTick.
+// render: renderBuilding (each floor: its pieces, the cat among them, particles, incidents, progress, drawCheers; the light; drawBubbles, then
+// drawCheersOver, drawMoveFloor and drawCatOver, which reserve their boxes with bubbleReserve; then it clears #texte and draws the labels, which keep
+// clear of every reserved box) then tickMarks, drawMove(g, #texte) and drawCatHeld(g, #texte) in the floor view, or renderAdvanced (then drawTechPlan
+// if NAV.plan); presentBuffer; updateFloorBar.
 ```
 
 Points d'accroche pour les tests et les captures : `window.__pixel` (boot.js, toujours présent, sans effet sur la page) :
@@ -941,6 +943,7 @@ window.__pixel = {
   lift(),                                                   // the cab: owner id, moving, floor, y, door
   incident(kind), incidents(),                              // a small event on the floor in view (2.18)
   cheer(kind), cheers(),                                    // a celebration on the floor in view, 'mission' or 'pr'; the ones playing (2.21)
+  cat(kind?), pokeCat(),                                    // the office cat now (a copy, or null); with 'roux', 'noir' or 'gris' it comes now; a click on it (2.22)
   // stats() also details applyOffice (per step)
 };
 ```
@@ -1188,11 +1191,27 @@ Des fêtes liées au vrai travail, sans effet sur lui : rien n'est envoyé à Bo
 - **Qui applaudit.** Les 12 plus proches du héros qui sont là, visibles, immobiles, pas en main, pas en discussion, ni en train de rire ou de sauter (`p.fun`), chacun après un petit délai (0,08 à 0,5 s), pendant 2,6 s. Debout : il se tourne vers nous et tape des mains devant la poitrine (`clap0`, `clap1`, deux tirets blancs quand les mains se touchent). Assis à un poste, vu de dos : les bras levés de chaque côté de la tête (`clapUp0`, `clapUp1`). Assis face à nous ailleurs : il n'applaudit pas. Le héros lève les deux bras (`str0`, ou `clapUp0` assis). Un son : `party` pour une mission, `clap` (18 claquements filtrés) pour une PR.
 - **Les confettis.** 220 carrés de 2 px qui tournent (2 x 2, puis 2 x 1 vus de côté) tombent du plafond sur tout l'étage pendant 5,5 s en se balançant, aux couleurs des lampes, de l'écran, du verre, des feuilles. Chaque morceau est une fonction de (graine, indice, temps) : rien n'est alloué par image (2.12).
 - **La plaque.** Encre, un filet de lampe (mission) ou d'écran (PR), le texte en clair ; elle monte de 6 px en 0,7 s au-dessus du héros et le suit, s'efface à la fin. Elle est dessinée après les bulles (`drawCheersOver`) et réserve sa boîte (`bubbleReserve`) : les noms des postes s'effacent dessous.
-- **Réglage.** « Réglages » : « Petites fêtes du travail fini » (`localStorage` `bureau.fetes`, `'0'` coupé, allumé par défaut). Coupé, ce qui joue s'arrête tout de suite et les boutons d'essai sont grisés. Avec `?evenements=test`, « Provoquer un événement ou une fête » a « Mission finie (confettis) » et « PR fusionnée (applaudissements) », sur l'étage affiché (`cheersTrigger`, le chef de l'étage en héros).
+- **Réglage.** « Réglages » : « Petites fêtes du travail fini » (`localStorage` `bureau.fetes`, `'0'` coupé, allumé par défaut). Coupé, ce qui joue s'arrête tout de suite et les boutons d'essai sont grisés. Avec `?evenements=test`, « Provoquer un événement, une fête, le chat » a « Mission finie (confettis) » et « PR fusionnée (applaudissements) », sur l'étage affiché (`cheersTrigger`, le chef de l'étage en héros).
 - **`prefers-reduced-motion`.** Pas de confettis, la plaque ne monte pas ; les applaudissements restent, plus lents.
 - **Police.** Le `#` s'ajoute au jeu de caractères (2.3) pour « PR #31 ».
 - **Noms publics.** `CHEERS`, `CHEER_KINDS`, `cheersInit`, `cheersOn`, `cheersSetOn`, `cheersSync` (boot.js, après `syncTalk`), `cheersTick`, `cheersFrame` (people.js `pplFrame`), `drawCheers` (après les personnes), `drawCheersOver` (après les bulles), `cheersTrigger`. `talk.js` : `bubbleReserve(fl, x, y, w, h)`.
 - **Limites.** La PR n'est fêtée que si le fil la surveillait dans Boite (`boite pr link` puis `boite pr watch`) et qu'il est dans le bureau du jour. Une mission rendue avant l'ouverture de la vue, ou une PR fusionnée pendant que Bureau était coupé, ne fait pas de fête.
+
+### 2.22 Le chat de bureau : `cat.js`, `input.js`, `floor.js`, `boot.js`, `sound.js`, `ui.js`, `shell.html`
+
+Un chat pour l'oeil seulement : rien n'est envoyé à Boite. Ce n'est pas une personne : ni dans `PEOPLE`, ni fiche, ni compteur.
+
+- **Les trois chats** (maquettes du 11 décembre 2026, toutes gardées). Roux : tigré roux, dort en boule, répond « Miaou ? ». Noir : pattes blanches, dort en pain, et l'écran éteint du poste libre se rallume et tape des « z » tout seul (jusqu'à six). Gris, le voyageur : tigré gris, se frotte une fois en chemin aux jambes de quelqu'un debout près de lui (56 px ; quelqu'un en discussion ou occupé d'abord ; il le suit deux fois s'il se décale ; « Rrrr... », trois petites ondes au-dessus du dos), dort étiré de tout son long, la queue qui pend du bureau, et se prend en main. Formes de 6 à 14 rangées, tournées vers la droite et leur miroir, cuites à la première utilisation (`makeBuffer`), lettres coloriées par chat dans la palette fermée.
+- **Une visite.** Une seule à la fois dans tout l'immeuble, sur l'étage affiché quand elle commence (vue des étages, étage construit). La première 4 à 10 s après l'ouverture, la suivante 20 à 60 s après la fin de la précédente. Il entre par l'escalier ou l'ascenseur en fondu (14 px), marche à 24 px/s (`findPath`), choisit un clavier libre au hasard, s'assoit 1,1 s à gauche de la chaise, saute sur le clavier (0,45 s, arc de 9 px), tourne sur lui-même 0,9 s, dort 30 à 70 s (« z z Z » qui montent, la queue ou l'oreille qui bouge), se réveille en s'étirant (1,1 s), saute de l'autre côté de la chaise et repart par la porte la plus proche en fondu.
+- **Un clavier libre.** Un poste où personne n'est assis, sans travaux, hors bureau du chef : d'abord un poste sans agent, sinon celui d'un agent absent (au café, en discussion...). Aucun : il va s'asseoir 4 à 8 s sur une case libre et repart. Quelqu'un s'assoit au poste ou des travaux y commencent : il se réveille et s'en va. Un nouveau plan de l'étage le garde sur le même poste (même id, même place).
+- **Profondeur.** Dans la liste triée de l'étage (`catDrawables`) : au sol à son `y`, sur le bureau juste après lui (`desk.y + 13`, avant la chaise), et dans un saut il change de côté au sommet de l'arc.
+- **Un clic** (`pickScene` le trouve après les bulles, avant les personnes ; curseur main au survol) : il répond 1,4 s, une bulle et un son `meow`. Endormi il ouvre un oeil, en marche il s'arrête et s'assoit pour miauler. La bulle est dessinée après les bulles de l'étage (`drawCatOver`) et réserve sa boîte : les noms lui cèdent la place.
+- **Le gris en main.** Un glisser qui part de lui le prend par la peau du cou (« Mrrraou ! ») : il pend sous le pointeur (`dangle`), dessiné sur `#texte` comme `drawMove`, son ombre au sol. Lâché sur son étage, il retombe sur ses pattes sur la case libre la plus proche (`freeCellNear`), s'assoit 0,9 s et repart. Lâché ailleurs, Échap ou un second doigt : il retombe où il était (à côté du bureau s'il dormait). Un glisser sur le roux ou le noir déplace la vue.
+- **Réglage.** « Réglages », « Chat de bureau » : Au hasard (par défaut, un des trois à chaque visite), Roux, Noir, Gris (chacun avec sa vignette assise sur un carreau de parquet, `catPreview`), Pas de chat (`localStorage` `bureau.chat` : `hasard`, `roux`, `noir`, `gris`, `non`). Un chat qui ne convient plus s'efface sur place et le bon arrive 1,5 s après. Avec `?demo=1` ou `?evenements=test`, « Faire venir le chat » (`catTrigger`) le fait entrer tout de suite sur l'étage affiché.
+- **Sons.** `meow` (deux notes qui montent puis descendent) et `purr` (un bourdon grave sur un souffle), seulement sur l'étage affiché (`soundAt`).
+- **`prefers-reduced-motion`.** Pas d'arc au saut, pas de « z » qui montent (l'écran du noir affiche ses six « z » d'un coup), pas de queue qui bouge, pas de frottement qui tremble, pas d'image de pas, pas de balancement en main.
+- **Budget (2.12).** Rien n'est alloué par image : les chemins sont calculés à chaque changement d'état seulement, `catDrawables` rend toujours le même tableau.
+- **Noms publics.** `CAT`, `CAT_CHOICES`, `catInit`, `catChoice`, `catSetChoice`, `catTick`, `catDrawables`, `drawCatOver`, `catAt`, `catPoke`, `catCanCarry`, `catHeld`, `catGrab`, `catDrag`, `catDrop`, `catCancel`, `drawCatHeld`, `catTrigger`, `catState`, `catPreview` ; le reste porte `kit`. Tests : `test/cat.test.ts` (vrais plans d'étage de `floorplan.js`).
 
 ## 3. Vérification
 

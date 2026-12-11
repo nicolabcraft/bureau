@@ -263,16 +263,21 @@ const uiProgressSwitches = [
 
 /**
  * « Réglages »: a small panel with the switch of the small events of incidents.js (localStorage bureau.evenements), the switch of the
- * celebrations of cheers.js (localStorage bureau.fetes), the four switches
- * of the progress of the requests (progress.js, localStorage bureau.avancement), and, in the demo or with ?evenements=test, the list
- * « Provoquer un événement ». Escape and a click elsewhere close it and give the focus back to the button.
+ * celebrations of cheers.js (localStorage bureau.fetes), the choice of the office cat of cat.js (localStorage bureau.chat, a picture
+ * of each cat), the four switches of the progress of the requests (progress.js, localStorage bureau.avancement), and, in the demo or
+ * with ?evenements=test, the list « Provoquer un événement » (with « Faire venir le chat »). Escape and a click elsewhere close it and
+ * give the focus back to the button.
  */
 function uiBindSettings() {
   const btn = uiEl('bReglages'), panel = uiEl('reglages'), sw = uiEl('regEv'), list = uiEl('regListe');
   if (!btn || !panel || !sw) return;
   const demo = uiDemo || uiTestEvents;
-  const buttons = [], fetes = [], swF = uiEl('regFetes');
+  const buttons = [], fetes = [], swF = uiEl('regFetes'), chats = document.querySelectorAll('input[name="regChat"]');
+  let catButton = null;
   const sync = () => {
+    const choice = catChoice();
+    for (const r of chats) r.checked = r.value === choice;
+    if (catButton) catButton.disabled = choice === 'non';
     sw.checked = incidentsOn();
     for (const b of buttons) b.disabled = !sw.checked;
     if (swF) swF.checked = cheersOn();
@@ -316,6 +321,25 @@ function uiBindSettings() {
       list.appendChild(b);
       fetes.push(b);
     }
+    catButton = document.createElement('button');
+    catButton.type = 'button';
+    catButton.className = 'btn';
+    catButton.textContent = 'Faire venir le chat';
+    catButton.addEventListener('click', () => {
+      const r = catTrigger();
+      toast(r.text, 3000);
+      if (r.ok) close(true);
+    });
+    list.appendChild(catButton);
+  }
+  for (const c of document.querySelectorAll('#regChat canvas[data-chat]')) catPreview(c.getAttribute('data-chat'), c);
+  for (const r of chats) {
+    r.addEventListener('change', () => {
+      if (!r.checked) return;
+      const choice = catSetChoice(r.value);
+      sync();
+      toast(choice === 'non' ? 'Pas de chat dans le bureau' : 'Chat de bureau : ' + CAT_CHOICES[choice].toLowerCase(), 2200);
+    });
   }
   const open = () => {
     sync();

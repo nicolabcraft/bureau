@@ -248,6 +248,14 @@ dd small{display:block;color:var(--doux);font-size:12.5px}
 .reg-groupe{display:grid;gap:6px;margin-top:14px;padding-top:12px;border-top:1px solid var(--ligne)}
 .reg-groupe h3{margin:0 0 2px}
 .reg-liste{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.reg-aide{margin:-2px 0 4px;color:var(--doux);font-size:12.5px;line-height:1.4}
+.reg-choix{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.reg-choix label{display:flex;align-items:center;gap:8px;min-height:34px;padding:6px 10px;border:1px solid var(--ligne);border-radius:4px;background:var(--panneau2);font-size:13px;line-height:1.25;cursor:pointer}
+.reg-choix label:hover{border-color:var(--ligne2)}
+.reg-choix label:has(input:checked){border-color:var(--ecran);box-shadow:inset 0 0 0 1px var(--ecran)}
+.reg-choix .large{grid-column:1/-1}
+.reg-choix input{flex:none;margin:0;accent-color:var(--ecran)}
+.reg-choix canvas{flex:none;width:22px;height:18px;padding:2px 3px;border-radius:2px;background:#A97C52;image-rendering:pixelated}
 .reg-liste .btn{justify-content:flex-start;padding:6px 10px;font-size:13px;white-space:normal;text-align:left;line-height:1.25}
 .alerte-inc{position:absolute;right:10px;top:10px;z-index:6;max-width:min(60%,420px);padding:6px 12px;border:1px solid #6A4143;border-radius:4px;background:#3A2A32;color:#F4A39B;font-size:12.5px;pointer-events:none}
 @media (max-width:720px){
@@ -334,7 +342,7 @@ dd small{display:block;color:var(--doux);font-size:12.5px}
 
 <div class="corps">
   <main id="zone">
-    <canvas id="scene" tabindex="0" aria-label="L’immeuble, étage par étage. Molette ou glisser pour monter et descendre, flèches haut et bas pour changer d’étage, clic sur un personnage pour sa fiche, double clic pour le faire rire ou sauter."></canvas>
+    <canvas id="scene" tabindex="0" aria-label="L’immeuble, étage par étage. Molette ou glisser pour monter et descendre, flèches haut et bas pour changer d’étage, clic sur un personnage pour sa fiche, double clic pour le faire rire ou sauter, clic sur le chat pour qu’il réponde."></canvas>
     <canvas id="texte" aria-hidden="true"></canvas>
     <div class="mini suivi" id="suivi" role="status" hidden><span>Tu suis <b></b></span><button id="bSuivi" type="button">Arrêter de suivre</button></div>
     <div class="mini" id="zoom" role="group" aria-label="Zoom">
@@ -364,6 +372,17 @@ dd small{display:block;color:var(--doux);font-size:12.5px}
         <span class="reg-txt"><b>Petites fêtes du travail fini</b><small id="regFetesAide">Confettis quand une mission finit, applaudissements quand une PR est fusionnée</small></span>
         <input class="reg-sw" id="regFetes" type="checkbox" role="switch" aria-describedby="regFetesAide">
       </label>
+      <div class="reg-groupe" role="radiogroup" aria-labelledby="regChatTitre" aria-describedby="regChatAide">
+        <h3 id="regChatTitre">Chat de bureau</h3>
+        <small class="reg-aide" id="regChatAide">Il passe de temps en temps et dort sur un clavier libre. Un clic : il répond. Le gris se prend en main.</small>
+        <div class="reg-choix" id="regChat">
+          <label class="large"><input type="radio" name="regChat" value="hasard"><span>Au hasard, un des trois à chaque visite</span></label>
+          <label><input type="radio" name="regChat" value="roux"><canvas data-chat="roux" aria-hidden="true"></canvas><span>Roux, en boule</span></label>
+          <label><input type="radio" name="regChat" value="noir"><canvas data-chat="noir" aria-hidden="true"></canvas><span>Noir, en pain</span></label>
+          <label><input type="radio" name="regChat" value="gris"><canvas data-chat="gris" aria-hidden="true"></canvas><span>Gris, le voyageur</span></label>
+          <label><input type="radio" name="regChat" value="non"><span>Pas de chat</span></label>
+        </div>
+      </div>
       <div class="reg-groupe" role="group" aria-labelledby="regAvTitre">
         <h3 id="regAvTitre">Avancement des demandes</h3>
         <label class="reg-ligne" for="regAvPlan">
@@ -384,7 +403,7 @@ dd small{display:block;color:var(--doux);font-size:12.5px}
         </label>
       </div>
       <div class="reg-demo" id="regDemo" hidden>
-        <h3 id="regDemoTitre">Provoquer un événement ou une fête</h3>
+        <h3 id="regDemoTitre">Provoquer un événement, une fête, le chat</h3>
         <div class="reg-liste" id="regListe" role="group" aria-labelledby="regDemoTitre"></div>
       </div>
     </section>

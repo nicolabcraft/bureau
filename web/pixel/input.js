@@ -7,17 +7,18 @@
  * Choices recorded here:
  *  - pickScene returns one reused object { kind, id }: read it at once, do not keep it. In the floor view it tests, in
  *    this order, the people in the towers (towerPersonAt), then on the floor under the point the speech bubbles
- *    (bubbleAt), the people (personAt), and last the floor itself; id is the person id, the conversation id or the
- *    floor index. In the advanced view it is advPick (lot L9), guarded.
+ *    (bubbleAt), the office cat (catAt, kind 'cat'), the people (personAt), and last the floor itself; id is the person
+ *    id, the conversation id or the floor index. In the advanced view it is advPick (lot L9), guarded.
  *  - Wheel scrolls the building (NAV.ty, in logical px); shift or a horizontal wheel moves it sideways; ctrl + wheel
  *    (a trackpad pinch) and a two-finger pinch zoom by whole steps only. Drag pans both ways, with no easing, and
  *    moves the scroll target with it (navHold).
  *  - A tap or click on a person calls Pixel.onAgentClick (app.js opens the card, which calls Pixel.select back);
  *    without app.js it selects directly. A second one within 400 ms makes them laugh or jump (moves.js movePlay). A click on a bubble opens the dialog box (openDialogFor, talk.js); a click on
- *    an empty spot of a floor centres that floor.
+ *    the cat makes it answer (cat.js catPoke); a click on an empty spot of a floor centres that floor.
  *  - A drag that starts on a person of a floor takes them in hand instead of panning (moves.js: moveStart, moveDrag,
  *    moveDrop; the person hangs by the head under the pointer, and is put down on any floor, the one they are on included);
- *    a second finger, pointercancel or Escape cancels the carry (the person falls back where they were).
+ *    a second finger, pointercancel or Escape cancels the carry (the person falls back where they were). The grey cat is
+ *    taken in hand the same way (cat.js: catGrab, catDrag, catDrop, catCancel); a drag on the other cats pans.
  *  - Keys act on the document, never while a field, the card, the dialog box or the journal has the focus (they scroll
  *    themselves); Escape goes to navBack except in a field. inpTick(), every frame, re-reads what is under a resting
  *    mouse so the tip follows someone who walks away.
@@ -26,7 +27,7 @@
 const inpPick = { kind: null, id: null };
 const inpPointers = new Map();     // pointer id -> { x, y } in canvas CSS px
 let inpCanvas = null;
-let inpDrag = null;                // { id, sx, sy, lx, ly, moved, carry: person id or null, carrying }
+let inpDrag = null;                // { id, sx, sy, lx, ly, moved, carry: person id or null, cat: the cat can be taken, carrying }
 let inpPinch = null;               // { d0 }
 let inpWheelAcc = 0;
 let inpHover = { x: 0, y: 0, on: false };
@@ -40,7 +41,7 @@ function inpSet(kind, id) {
   return inpPick;
 }
 
-/** What is under the point (sx, sy), CSS px on the canvas: { kind: 'person' | 'bubble' | 'floor' | null, id }. A reused object. */
+/** What is under the point (sx, sy), CSS px on the canvas: { kind: 'person' | 'bubble' | 'cat' | 'floor' | null, id }. A reused object. */
 function pickScene(sx, sy) {
   inpSet(null, null);
   if (NAV.mode === 'advanced') {
@@ -60,6 +61,7 @@ function pickScene(sx, sy) {
     if (px >= 0 && px < fl.plan.width && py < PLATE_H && fl.p >= 1) {
       const conv = bubbleAt(fl, px, py);
       if (conv) return inpSet('bubble', conv.id);
+      if (catAt(fl, px, py)) return inpSet('cat', fl.index);
       const p = personAt(fl, px, py);
       if (p) return inpSet('person', p.id);
     }
@@ -95,6 +97,8 @@ function inpClick(sx, sy) {
     inpLastTap = { id: r.id, t: now };
     if (again) movePlay(r.id);   // a double click or a double tap: they laugh or jump (the card's « Suivre » follows them)
     else inpSelect(r.id);
+  } else if (r.kind === 'cat') {
+    catPoke();
   } else if (r.kind === 'floor' && NAV.mode === 'floor') {
     navUnfollow();
     navGoto(r.id);
@@ -113,12 +117,18 @@ function inpDown(e) {
   if (inpPointers.size === 1) {
     const r = NAV.mode === 'floor' ? pickScene(p.x, p.y) : null;
     const carry = r && r.kind === 'person' && moveCanCarry(r.id) ? r.id : null;
-    inpDrag = { id: e.pointerId, sx: p.x, sy: p.y, lx: p.x, ly: p.y, moved: false, carry, carrying: false };
+    const cat = !!(r && r.kind === 'cat' && catCanCarry());
+    inpDrag = { id: e.pointerId, sx: p.x, sy: p.y, lx: p.x, ly: p.y, moved: false, carry, cat, carrying: false };
     inpPinch = null;
   } else if (inpPointers.size === 2) {
     const [a, b] = Array.from(inpPointers.values());
     inpPinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
-    if (inpDrag) { inpDrag.moved = true; inpDrag.carry = null; if (inpDrag.carrying) { inpDrag.carrying = false; moveCancel(); } }
+    if (inpDrag) {
+      inpDrag.moved = true;
+      inpDrag.carry = null;
+      if (inpDrag.carrying) { inpDrag.carrying = false; if (inpDrag.cat) catCancel(); else moveCancel(); }
+      inpDrag.cat = false;
+    }
   }
 }
 
@@ -141,12 +151,13 @@ function inpMove(e) {
   if (!d.moved && Math.abs(p.x - d.sx) + Math.abs(p.y - d.sy) > inpSlop) {
     d.moved = true;
     inpCanvas.classList.add('drag');
-    if (d.carry && !inpPinch) { d.carrying = moveStart(d.carry, d.sx, d.sy); if (!d.carrying) d.carry = null; }
+    if (d.cat && !inpPinch) { d.carrying = catGrab(d.sx, d.sy); if (!d.carrying) d.cat = false; }
+    else if (d.carry && !inpPinch) { d.carrying = moveStart(d.carry, d.sx, d.sy); if (!d.carrying) d.carry = null; }
   }
   if (d.carrying) {
-    if (MOVES.carry) moveDrag(p.x, p.y);
+    if (d.cat ? catHeld() : MOVES.carry) { if (d.cat) catDrag(p.x, p.y); else moveDrag(p.x, p.y); }
     else d.carrying = false;   // Escape let go: the rest of this press does nothing
-  } else if (d.moved && !d.carry) {
+  } else if (d.moved && !d.carry && !d.cat) {
     inpCamera().panBy(d.lx - p.x, d.ly - p.y);
     if (NAV.mode === 'floor') navHold();
   }
@@ -162,7 +173,8 @@ function inpEnd(e, click) {
   if (inpPointers.size === 0) {
     inpCanvas.classList.remove('drag');
     inpDrag = null;
-    if (d && d.carrying) { if (click) moveDrop(); else moveCancel(); }
+    if (d && d.carrying && d.cat) { if (click) catDrop(); else catCancel(); }
+    else if (d && d.carrying) { if (click) moveDrop(); else moveCancel(); }
     else if (click && d && !d.moved && d.id === e.pointerId) inpClick(d.lx, d.ly);
     if (e.pointerType === 'mouse') { const p = inpCanvasPoint(e); inpHover.x = p.x; inpHover.y = p.y; inpHover.on = true; }
   }
@@ -182,7 +194,7 @@ function inpTick() {
   const h = inpHover;
   if (!h.on || inpDrag) return;
   const r = pickScene(h.x, h.y);
-  const hand = r.kind === 'person' || r.kind === 'bubble';
+  const hand = r.kind === 'person' || r.kind === 'bubble' || r.kind === 'cat';
   if (hand !== inpHand) { inpHand = hand; inpCanvas.classList.toggle('hand', hand); }
   if (r.kind === 'person') {
     const p = personById(r.id);
@@ -229,6 +241,7 @@ function inpKey(e) {
   if (field) return;
   if (e.key === 'Escape') {
     if (MOVES.carry) { moveCancel(); e.preventDefault(); return; }
+    if (catHeld()) { catCancel(); e.preventDefault(); return; }
     if (navBack()) e.preventDefault();
     return;
   }

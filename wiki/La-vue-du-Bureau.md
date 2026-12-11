@@ -54,6 +54,8 @@ Règles complètes de dérivation : voir [Développement](Developpement), sectio
 | Glisser | déplace la vue |
 | Glisser un agent | le prend en main : il pend sous la souris et gigote ; lâché, il tombe et se relève (voir « Pour rire ») |
 | Double clic sur un agent | il rit, ou saute les bras en l'air |
+| Cliquer le chat | il répond : « Miaou ? », et ouvre un oeil s'il dort |
+| Glisser le chat gris | le prend par la peau du cou ; lâché, il retombe sur ses pattes et s'en va |
 | Survoler un agent | bulle : nom, rôle et service, état et depuis quand, lot de mission |
 | Cliquer un agent | ouvre sa fiche : portrait, état, service, supérieur, modèle, fichiers attribués, dernier rapport |
 | Cliquer une bulle | ouvre la boîte de dialogue des deux agents |
@@ -110,8 +112,14 @@ Rien de ce qui suit n'est envoyé à Boite : c'est pour l'oeil, le travail des a
 - **Double clic** sur un agent : il rit, ou saute les bras en l'air. Pour suivre un agent, c'est le bouton « Suivre » de sa fiche.
 - **Petits événements de la vie du bureau** : alarme incendie, café renversé, imprimante en furie, anniversaire, pizzas, pigeon.
 - **Petites fêtes du travail fini** : quand le chef rend une mission, des confettis tombent sur son étage et l'équipe applaudit sous « Mission finie ». Quand une PR est fusionnée, l'étage applaudit sous « PR #31 fusionnée ». Seulement pour une PR que la conversation surveille dans Boite (`boite pr link`, puis `boite pr watch`).
+- **Le chat de bureau** : de temps en temps, un chat monte par l'escalier ou sort de l'ascenseur de l'étage affiché, se promène, trouve un clavier libre (personne n'est assis au poste), saute dessus, tourne sur lui-même et fait la sieste, puis s'étire et repart. Trois chats :
+  - **Roux, en boule** : il dort roulé en boule, la queue qui bouge un peu.
+  - **Noir, en pain** : il dort en pain sur les touches, et l'écran du poste libre se rallume et tape des « z » tout seul.
+  - **Gris, le voyageur** : en chemin, il va se frotter aux jambes de quelqu'un debout, dort étiré de tout son long, la queue qui pend du bureau, et se prend en main comme un agent.
 
-« Réglages » (l'engrenage de l'en-tête) coupe les petits événements et les petites fêtes, chacun par son interrupteur. Avec `?evenements=test` dans l'adresse de la vue, la section « Provoquer un événement ou une fête » permet de les essayer sur l'étage affiché.
+  Un clic sur le chat : il répond. Si quelqu'un s'assoit au poste où il dort, il se réveille et s'en va.
+
+« Réglages » (l'engrenage de l'en-tête) coupe les petits événements et les petites fêtes, chacun par son interrupteur, et choisit le chat : au hasard (par défaut, un des trois à chaque visite), le roux, le noir, le gris, ou pas de chat. Avec `?evenements=test` dans l'adresse de la vue, la section « Provoquer un événement, une fête, le chat » permet de les essayer sur l'étage affiché.
 
 ## En-tête et messages
 
