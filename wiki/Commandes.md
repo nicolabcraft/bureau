@@ -39,7 +39,7 @@ Dans l'application Boite de l'ordinateur, le bouton Bureau en bas de la barre la
 Déclare le rôle du fil appelant, ou celui d'un autre fil avec `--thread`.
 
 ```
-boite bureau-role <chef|manager|agent> [--service <nom>] [--files <a,b,c>] [--thread <id>] [--chef <id-du-chef>]
+boite bureau-role <chef|manager|agent> [--service <nom>] [--files <a,b,c>] [--thread <id>] [--chef <id-du-chef>] [--lot <mission>:<lot>]
 ```
 
 | Option | Sens |
@@ -48,13 +48,14 @@ boite bureau-role <chef|manager|agent> [--service <nom>] [--files <a,b,c>] [--th
 | `--files <a,b,c>` | fichiers attribués, séparés par des virgules ; la fiche de l'agent les affiche |
 | `--thread <id>` | déclare le rôle de ce fil, par exemple un agent que le responsable vient de lancer |
 | `--chef <id-du-chef>` | rôle `manager` seulement : rattache un responsable lancé avec `boite thread new` à son chef |
+| `--lot <mission>:<lot>` | rôle `agent` avec `--thread` : passe aussi ce lot en `running` avec cet agent (mêmes contrôles que `bureau-plan lot`) |
 
 Exemples :
 
 ```
 boite bureau-role chef
 boite bureau-role manager --service Développement --chef <id du chef>
-boite bureau-role agent --service Développement --files src/a.ts,src/b.ts --thread <id de l'agent>
+boite bureau-role agent --service Développement --files src/a.ts,src/b.ts --thread <id de l'agent> --lot <mission>:<lot>
 ```
 
 `--chef` avec un autre rôle que `manager` : code 2. Une déclaration suivante du même fil, toujours manager, garde le lien au chef ; un autre rôle l'efface.
@@ -90,11 +91,13 @@ Format de `plan.json` : voir [Missions](Missions). Un id de mission inconnu donn
 
 ## boite bureau-mission
 
-Affiche l'organigramme de l'équipe du fil appelant : rôle, service, état et modèle de chacun, plan et état des lots, rapports reçus. Le chef, un responsable et un agent voient la même équipe entière.
+Affiche l'équipe du fil appelant : une ligne d'avancement (`Avancement : 6 lots faits sur 14 (43 %), 3 en cours, 5 à faire`), puis rôle, service, état et modèle de chacun, lots, rapports reçus. Par défaut, seuls les agents pas terminés et les lots pas faits sont listés, avec une ligne de compte pour le reste. Le chef, un responsable et un agent voient la même équipe entière.
 
 ```
-boite bureau-mission [--json]
+boite bureau-mission [--tout] [--json]
 ```
+
+`--tout` affiche aussi les agents terminés et les lots faits ; `--json` donne toujours tout.
 
 À relancer quand un message arrive, pas en boucle.
 

@@ -227,6 +227,56 @@ describe('bureau-role', () => {
   });
 });
 
+describe('bureau-role --lot', () => {
+  test('declares the agent and moves its lot to running in one call', async () => {
+    const { run, as, dataDir } = setup('chef', floors);
+    const id = missionId((await run('bureau-plan', writePlan(dataDir))).out[0]);
+    await run('bureau-plan', 'valider', id, '--chat');
+    as('resp');
+    const result = await run('bureau-role', 'agent', '--service', 'Développement', '--files', 'src/a.ts', '--thread', 'ag1', '--lot', `${id}:L1`);
+    expect(result.code).toBe(0);
+    expect(result.out).toContain(`Lot L1 : running (mission ${id})`);
+    const registry = readRegistry(dataDir);
+    expect(registry.roles.ag1).toMatchObject({ role: 'agent', service: 'Développement', files: ['src/a.ts'] });
+    expect(registry.missions[id]!.lots[0]).toMatchObject({ state: 'running', agentId: 'ag1' });
+  });
+
+  test('refuses an unvalidated plan, an unknown lot or mission, and writes nothing', async () => {
+    const { run, as, dataDir } = setup('chef', floors);
+    const id = missionId((await run('bureau-plan', writePlan(dataDir))).out[0]);
+    as('resp');
+    const early = await run('bureau-role', 'agent', '--thread', 'ag1', '--lot', `${id}:L1`);
+    expect(early.code).toBe(1);
+    expect(early.err[0]).toContain("n'est pas validé");
+    expect(readRegistry(dataDir).roles.ag1).toBeUndefined();
+    as('chef');
+    await run('bureau-plan', 'valider', id, '--chat');
+    as('resp');
+    expect((await run('bureau-role', 'agent', '--thread', 'ag1', '--lot', `${id}:L9`)).err[0]).toContain('Lot inconnu : L9');
+    expect((await run('bureau-role', 'agent', '--thread', 'ag1', '--lot', 'm-none:L1')).err[0]).toContain('Mission inconnue');
+    expect(readRegistry(dataDir).roles.ag1).toBeUndefined();
+  });
+
+  test('refuses a caller that is an agent', async () => {
+    const { run, as, dataDir } = setup('chef', floors);
+    const id = missionId((await run('bureau-plan', writePlan(dataDir))).out[0]);
+    await run('bureau-plan', 'valider', id, '--chat');
+    as('ag2');
+    await run('bureau-role', 'agent');
+    const refused = await run('bureau-role', 'agent', '--thread', 'ag1', '--lot', `${id}:L1`);
+    expect(refused.code).toBe(1);
+    expect(refused.err[0]).toContain('Seuls le chef et les managers');
+    expect(readRegistry(dataDir).missions[id]!.lots[0]!.state).toBe('todo');
+  });
+
+  test('is a usage error without the agent role, without --thread or with a bad value', async () => {
+    const { run } = setup('chef', floors);
+    expect((await run('bureau-role', 'manager', '--thread', 'resp', '--lot', 'm-a:L1')).code).toBe(2);
+    expect((await run('bureau-role', 'agent', '--lot', 'm-a:L1')).code).toBe(2);
+    expect((await run('bureau-role', 'agent', '--thread', 'ag1', '--lot', 'L1')).code).toBe(2);
+  });
+});
+
 describe('bureau-plan', () => {
   test('submits a plan: a proposed mission, its id and the wait for validation', async () => {
     const { run, dataDir } = setup();
@@ -375,6 +425,7 @@ describe('bureau-mission', () => {
       'Équipe : Mission Boutique (projet Boutique)',
       'Fil appelant : chef',
       `Mission ${id} : Refonte Boutique (validée)`,
+      'Avancement : 0 lot fait sur 2 (0 %), 2 à faire',
       "Résumé : Refaire l'espace client.",
       'Budget : 4 agents au plus ; modèles : claude/claude-sonnet-5-5',
       'Organigramme :',
@@ -407,16 +458,17 @@ describe('bureau-mission', () => {
       'Équipe : Mission Boutique (projet Boutique)',
       'Fil appelant : chef',
       `Mission ${id} : Refonte Boutique (validée)`,
+      'Avancement : 0 lot fait sur 2 (0 %), 2 à faire',
       "Résumé : Refaire l'espace client.",
       'Budget : 4 agents au plus ; modèles : claude/claude-sonnet-5-5',
       'Organigramme :',
       'chef | Mission Boutique | au repos | modèle : claude-sonnet-5-5 | id : chef',
       '  manager Développement | Développement : webhook | au travail | modèle : claude-sonnet-5-5 | id : resp',
       '    agent Développement | Agent webhook | au travail | modèle : claude-haiku-5-5 | id : ag1',
-      '    agent Développement | Agent tests | terminé | modèle : claude-haiku-5-5 | id : ag2',
       'Lots :',
       'L1 | todo | Développement | Webhook | claude/claude-sonnet-5-5 | agent : aucun',
       'L2 | todo | Qualité | Relecture | claude/claude-opus-5-5 | agent : aucun',
+      'Masqués : 1 agent terminé (--tout pour tout voir).',
       'Rapports : aucun',
     ]);
     // Same team, same lines; only the caller line changes.
@@ -434,6 +486,28 @@ describe('bureau-mission', () => {
       ['ag1', 'resp', 'agent'],
       ['ag2', 'resp', 'agent'],
     ]);
+  });
+
+  test('shows progress and hides what is finished; --tout shows everything', async () => {
+    const { run, as, dataDir } = setup('resp', floors);
+    await run('bureau-role', 'manager', '--service', 'Développement', '--chef', 'chef');
+    as('chef');
+    const id = missionId((await run('bureau-plan', writePlan(dataDir))).out[0]);
+    await run('bureau-plan', 'valider', id, '--chat');
+    await run('bureau-plan', 'lot', id, 'L1', 'done', '--agent', 'ag2');
+    await run('bureau-plan', 'lot', id, 'L2', 'running', '--agent', 'ag1');
+    const short = (await run('bureau-mission')).out;
+    expect(short).toContain('Avancement : 1 lot fait sur 2 (50 %), 1 en cours');
+    expect(short.some((line) => line.startsWith('L1 |'))).toBe(false);
+    expect(short.some((line) => line.startsWith('L2 |'))).toBe(true);
+    expect(short.some((line) => line.includes('id : ag2'))).toBe(false);
+    expect(short).toContain('Masqués : 1 agent terminé, 1 lot fait (--tout pour tout voir).');
+    const full = (await run('bureau-mission', '--tout')).out;
+    expect(full.some((line) => line.startsWith('L1 | done'))).toBe(true);
+    expect(full.some((line) => line.includes('id : ag2'))).toBe(true);
+    expect(full.some((line) => line.startsWith('Masqués'))).toBe(false);
+    await run('bureau-plan', 'lot', id, 'L2', 'done');
+    expect((await run('bureau-mission')).out).toContain('Avancement : 2 lots faits sur 2 (100 %)');
   });
 
   test('before the link, the responsable is a team of its own', async () => {

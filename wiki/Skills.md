@@ -15,7 +15,7 @@ Chargé quand l'utilisateur lance `/mission` ou nomme un chef.
 5. Déposer le plan avec `boite bureau-plan`, puis finir son tour et attendre.
 6. Attendre la validation : bouton « Valider le plan » ou « valide » dans le chat. Jamais de validation par soi-même.
 7. Nommer les responsables utiles et les lancer avec `boite thread new`, avec un brief de 30 lignes au plus.
-8. Suivre avec `boite bureau-mission`, sans sonder en boucle.
+8. Suivre avec `boite bureau-mission` (avancement, lots en cours ; `--tout` pour les finis), sans sonder en boucle ; les responsables préviennent le chef à chaque lot fini et à chaque question, et peuvent se parler entre eux.
 9. Faire relire l'ensemble par le responsable Qualité avant le bilan.
 10. Rendre le bilan en quatre blocs (fait, vérifié, reste, questions), puis `boite bureau-plan fini`.
 
@@ -28,8 +28,8 @@ Chargé quand un chef confie un lot, ou quand on est responsable de service.
 1. Se déclarer : `boite bureau-role manager --service <nom> --chef <id du chef>`.
 2. Découper le lot en briefs de 30 lignes au plus, un par agent, avec fichiers autorisés, lecture seule, interdits, étapes et vérification attendue.
 3. Choisir le modèle le moins cher qui suffit, dans le budget du plan.
-4. Lancer chaque agent avec `boite delegate spawn`, le déclarer avec `boite bureau-role agent ... --thread <id>`, marquer le lot `running`.
-5. Suivre sans sonder : les résultats arrivent en message.
+4. Lancer chaque agent avec `boite delegate spawn`, puis le déclarer et passer son lot en `running` d'un appel : `boite bureau-role agent ... --thread <id> --lot <mission>:<lot>`.
+5. Suivre sans sonder : les résultats arrivent en message. Répondre vite aux agents, prévenir le chef à chaque lot fini et à chaque question, s'entraider avec les autres responsables.
 6. Relire chaque rendu soi-même : diff, commande de vérification relancée, capture pour un visuel, règles du projet. Un lot conforme passe `done`.
 7. Corriger une seule fois par message précis ; au deuxième échec, corriger soi-même ou remonter au chef.
 8. Rapporter au chef avec `boite bureau-rapport --file <chemin>` quand tous les agents ont rendu.
@@ -65,7 +65,8 @@ Chargé quand on exécute un lot délégué par un responsable.
 ```
 
 7. Déposer le même texte pour la vue : `boite bureau-rapport --file <chemin>`, puis répondre avec le rapport.
-8. Bloqué : `boite delegate send <id parent> "<blocage>"` et continuer sur ce qui est faisable.
+8. Communiquer : prévenir le responsable à chaque tâche finie et à chaque question (`boite delegate send <id parent>`), sans attendre la fin du lot ; écrire aux autres agents avec `boite threads send <fil>` pour s'entraider, sans toucher à leurs fichiers ; tout accord qui change un fichier, une interface ou le plan remonte au responsable.
+9. Bloqué : même commande, et continuer sur ce qui est faisable.
 
 Interdits : toucher un fichier hors liste, commit, push, merge, suppression sans ordre, contourner un test qui échoue, rendre un rapport sans la sortie réelle de la vérification, sonder le parent.
 
