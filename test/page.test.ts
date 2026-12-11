@@ -61,8 +61,8 @@ describe('the assembled pixel page (readPage)', () => {
     expect(missing).toEqual([]);
   });
 
-  test('PIXEL_FILES lists 28 distinct modules, each one present', () => {
-    expect(PIXEL_FILES.length).toBe(28);
+  test('PIXEL_FILES lists 29 distinct modules, each one present', () => {
+    expect(PIXEL_FILES.length).toBe(29);
     expect(new Set(PIXEL_FILES).size).toBe(PIXEL_FILES.length);
     for (const name of PIXEL_FILES) expect(read(`web/pixel/${name}`).length).toBeGreaterThan(0);
   });

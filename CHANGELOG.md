@@ -4,6 +4,15 @@ Chaque version publiée sur GitHub reprend sa section de ce fichier, suivie du t
 
 ## Non publié
 
+### Avancement des demandes
+- Chaque demande qui a un plan de mission a son pourcentage : les lots faits sur tous les lots (6 sur 14 : 43 %). Un plan à valider n'en a pas encore, une mission rendue compte 100 %.
+- Pourcentage du plan : « 43 % » sur le bouton « Plan de mission » ; le plan s'ouvre sur un grand nombre, « 6 lots faits sur 14 », « 3 en cours, 5 à faire » et une case par lot à la couleur de son service ; une ligne au pied de chaque étage dans la barre d'étages (tirets ambre pour un plan à valider).
+- Panneau d'équipe : le panneau jaune du bureau du chef montre une case par lot, « 6 faits sur 14 » et le pourcentage ; chaque salle a un onglet avec ses lots. Un lot fini fait monter un « +1 » au-dessus de sa salle, une mission à 100 % lance une gerbe de pixels.
+- Tableau des demandes : un bouton à jauge dans l'en-tête liste toutes les demandes, étage par étage, le pourcentage sur des volets qui basculent ; un clic va à l'étage et ouvre son plan.
+- Grand tableau du hall : au rez-de-chaussée, un grand tableau sur pieds remplace le salon et montre toutes les demandes, 5 à la fois, avec une page toutes les 8 secondes s'il y en a plus.
+- « Réglages » a une section « Avancement des demandes » : un interrupteur par partie, tout affiché par défaut, le choix gardé dans le navigateur.
+- La démo a quatre missions : une qui avance jusqu'à 100 %, une à moitié faite, une à valider, une qui démarre.
+
 ### Équipes qui se parlent
 - Les skills portent une règle « Communiquer » : l'agent prévient son manager à chaque tâche finie et à chaque question, le manager prévient le chef de même, sans attendre le rapport final. Agents entre eux et managers entre eux peuvent s'écrire pour s'entraider ; tout accord qui change un fichier, une interface ou le plan remonte au supérieur.
 

@@ -11,6 +11,8 @@
  *    floor the street. The bar is scaled to its own height, so any number of floors fits.
  *  - updateFloorBar rebuilds the buttons by itself when the floors changed (count, ids, names, construction) or when the
  *    bar was resized, and otherwise writes the DOM only on change (frame and cab through transform, classes by a cached key).
+ *  - A line at the foot of a band says the progress of the plans of the floor (progress.js): full width at 100 %, dashed amber for a
+ *    plan that waits; the switch « Pourcentage du plan » hides it.
  *  - Every button is a real <button>, in reading order from the top floor down, with an aria-label that says the floor,
  *    the project and who waits; the current floor carries aria-current.
  */
@@ -20,7 +22,7 @@ let facFrame = null;
 let facCab = null;
 let facH = 0;                      // bar height in CSS px
 let facScale = 0;                  // bar px per world px
-let facBands = [];                 // { el, i, wait, err, cons, on, label, cnt, cr, cw, ce }
+let facBands = [];                 // { el, i, wait, err, cons, on, label, cnt, cr, cw, ce, pg, pk }
 let facIds = [];                   // ids of the floors the bands were built for
 let facNames = [];
 let facCons = [];
@@ -99,10 +101,14 @@ function buildFloorBar() {
       b.style.height = bandH + 'px';
       const lines = clamp(Math.floor((bandH - 22) / 12), 0, 3);   // lines of the name under the number and its counts (0: none)
       if (lines) b.style.setProperty('--l', String(lines)); else b.classList.add('court');
-      b.append(facEl('span', 'no', i === 0 ? 'Rez' : String(i)), facEl('span', 'na', facShortName(fl)), facEl('span', 'dot'));
+      const pg = facEl('span', 'pg');   // progress of the plans of the floor (progress.js): a line at the foot of the band
+      pg.setAttribute('aria-hidden', 'true');
+      pg.hidden = true;
+      pg.appendChild(facEl('i'));
+      b.append(facEl('span', 'no', i === 0 ? 'Rez' : String(i)), facEl('span', 'na', facShortName(fl)), facEl('span', 'dot'), pg);
       b.addEventListener('click', () => { navUnfollow(); navGoto(i); });
       kids.push(b);
-      facBands.push({ el: b, i, wait: -1, cons: fl.p < 1, on: false, label: '', err: -1, cnt: null, cr: -1, cw: -1, ce: -1 });
+      facBands.push({ el: b, i, wait: -1, cons: fl.p < 1, on: false, label: '', err: -1, cnt: null, cr: -1, cw: -1, ce: -1, pg, pk: '' });
       facIds.push(fl.id);
       facNames.push(fl.name);
       facCons.push(fl.p < 1);
@@ -158,6 +164,13 @@ function facMarks() {
     const cons = fl.p < 1;
     const err = st ? st.error || 0 : 0;
     facCounts(band, st);
+    const ps = progressOn('plan') ? progressOfFloor(fl.id) : null, pk = ps ? ps.key : '';
+    if (pk !== band.pk) {
+      band.pk = pk;
+      band.label = '';
+      band.pg.hidden = !ps;
+      if (ps) { band.pg.className = 'pg ' + ps.state; band.pg.firstChild.style.width = ps.pct + '%'; }
+    }
     if (wait !== band.wait || err !== band.err || on !== band.on || cons !== band.cons || !band.label) {
       band.err = err;
       band.wait = wait;
@@ -171,7 +184,8 @@ function facMarks() {
       const label = fl.title + ' : ' + fl.name
         + (cons ? ', chantier en cours' : ', ' + total + (total > 1 ? ' agents' : ' agent'))
         + (wait ? ', ' + wait + (wait > 1 ? ' attendent' : ' attend') : '')
-        + (err ? ', ' + err + (err > 1 ? ' bloqués' : ' bloqué') : '');
+        + (err ? ', ' + err + (err > 1 ? ' bloqués' : ' bloqué') : '')
+        + (ps ? ', ' + ps.text : '');
       band.label = label;
       band.el.setAttribute('aria-label', label);
     }

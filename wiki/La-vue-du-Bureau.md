@@ -59,7 +59,8 @@ Règles complètes de dérivation : voir [Développement](Developpement), sectio
 | Répondre | même chose : la réponse à une permission ou à une question se fait dans Boite |
 | Arrêter | arrête le tour de l'agent, après une confirmation |
 | Qui m'attend | liste les agents qui attendent une réponse et atténue les autres ; un clic ouvre l'étage et la fiche de l'agent |
-| Plan de mission | le plan de l'étage ouvert, sinon le plus récent à valider ; « Valider le plan » tant qu'il est proposé |
+| Plan de mission | le plan de l'étage ouvert, sinon le plus récent à valider ; « Valider le plan » tant qu'il est proposé ; une fois validé, son pourcentage |
+| Avancement des demandes | toutes les demandes, étage par étage, avec leur pourcentage ; un clic va à l'étage et ouvre le plan |
 
 ### Étages et clavier
 
@@ -87,6 +88,17 @@ Le bouton « Vue avancée » affiche une coupe de l'immeuble : chaque étage est
 ## Plan technique
 
 Le bouton « Plan technique », visible dans la vue avancée, dessine l'arbre de délégation de bureau en bureau, avec le modèle écrit sous chaque bureau. Les étiquettes ne se recouvrent pas.
+
+## Avancement des demandes
+
+Chaque demande qui a un plan de mission a un pourcentage : les lots faits sur tous les lots (6 sur 14 : 43 %). Un plan à valider n'en a pas encore ; une mission rendue par le chef compte 100 %.
+
+- **Pourcentage du plan** : sur le bouton « Plan de mission », en grand en haut du plan (une case par lot, à la couleur de son service), et une ligne au pied de chaque étage dans la barre d'étages (tirets ambre : plan à valider).
+- **Panneau d'équipe** : le panneau jaune du bureau du chef montre une case par lot, « 6 faits sur 14 » et « 43 % » ; chaque salle a un onglet avec ses propres lots. Un lot fini fait monter un « +1 », une mission à 100 % lance une gerbe de pixels.
+- **Tableau des demandes** : le bouton à jauge de l'en-tête liste toutes les demandes, du dernier étage au rez-de-chaussée, avec le pourcentage sur des volets qui basculent.
+- **Grand tableau du hall** : au rez-de-chaussée, à la place du salon, un grand tableau montre toutes les demandes, 5 à la fois (il change de page toutes les 8 secondes s'il y en a plus).
+
+Chacune des quatre parties a son interrupteur dans « Réglages » (l'engrenage de l'en-tête), section « Avancement des demandes ». Le choix est gardé dans le navigateur.
 
 ## En-tête et messages
 

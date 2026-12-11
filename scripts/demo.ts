@@ -7,12 +7,16 @@
  * Otherwise : 3 projects and loose conversations, a 4th project with no conversation (an empty floor),
  * then a 5th project at about 30 s (its floor is built). A council of three members sits in the council room of the Boutique from
  * about 5 s and finishes at about 70, 76 and 82 s.
+ * Missions (the progress of the requests): the Boutique proposes a plan of 10 lots at 12 s, validated at 26 s, then one lot is done every
+ * 5 s (100 % at about 76 s, handed in at 84 s); the Atelier works on a validated plan from the start; the Application mobile has a plan
+ * that waits for its validation; the Portail partenaires proposes one at 56 s, validated at 62 s.
  */
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readPage } from '../src/page';
 import { createMission, declareRole, markValidated, setLotState, updateRegistry, validatePlan } from '../src/registry';
+import type { Registry } from '../src/registry';
 import { startService } from '../src/service';
 import { fakeCore, thread, TOKEN } from '../test/helpers';
 import type { ProjectRow, ThreadRow } from '../src/core-types';
@@ -165,32 +169,48 @@ console.log(`Démo Bureau : http://127.0.0.1:${service.port}/${gros ? ' (mode gr
 // ---- Scripted life: a timeline, then a loop that keeps the floors busy -------------------
 const at = (seconds: number, action: () => void | Promise<void>) => setTimeout(() => void action(), seconds * 1000);
 
-/** The chef proposes a plan; a few seconds later it is validated, and its lots start. */
-async function missionLife(chefId: string, firstAgent: string, proposeAt: number, validateAt: number): Promise<void> {
-  const plan = validatePlan({
-    title: 'Refonte du parcours client',
-    summary: 'Reprendre l’inscription, le panier et la facturation, avec une recette complète avant la mise en ligne.',
-    budget: { maxAgents: 6, models: ['claude/claude-sonnet-5-5'] },
-    lots: [
-      { id: 'L1', title: 'Comptes et authentification', service: 'Développement', model: 'claude/claude-sonnet-5-5' },
-      { id: 'L2', title: 'Recette du portail', service: 'Qualité', model: 'claude/claude-haiku-5-5' },
-    ],
-  });
+const SONNET = 'claude/claude-sonnet-5-5', HAIKU = 'claude/claude-haiku-5-5';
+/** A lot of a demo plan: id, title, service, model. */
+const lot = (id: string, title: string, service: string, model = SONNET) => ({ id, title, service, model });
+/** A step of a demo mission: at that second, that lot takes that state (and that agent, when one is given). */
+type LotStep = [seconds: number, lotId: string, state: 'todo' | 'running' | 'done', agentId?: string];
+
+/**
+ * A mission of the demo: the chef proposes the plan at `proposeAt`, it is validated at `validateAt` (never when null), then its lots move
+ * as `steps` say; `doneAt`: the chef hands it in.
+ */
+function missionLife(chefId: string, raw: unknown, proposeAt: number, validateAt: number | null, steps: LotStep[], doneAt?: number): void {
+  const plan = validatePlan(raw);
   if (!plan.ok) throw new Error(plan.errors.join(' '));
   let missionId = '';
-  at(proposeAt, () => updateRegistry(dataDir, (registry) => void (missionId = createMission(registry, chefId, plan.plan).id)));
-  at(validateAt, () =>
+  const change = (edit: (mission: Registry['missions'][string]) => void) =>
     updateRegistry(dataDir, (registry) => {
       const mission = registry.missions[missionId];
-      if (!mission || mission.status !== 'proposed') return;
-      markValidated(mission, 'bureau');
-      setLotState(mission, 'L1', 'running', firstAgent);
-    })
-  );
+      if (mission) edit(mission);
+    });
+  at(proposeAt, () => updateRegistry(dataDir, (registry) => void (missionId = createMission(registry, chefId, plan.plan).id)));
+  if (validateAt === null) return;
+  at(validateAt, () => change((mission) => { if (mission.status === 'proposed') markValidated(mission, 'bureau'); }));
+  for (const [seconds, lotId, state, agentId] of steps) at(seconds, () => change((mission) => void setLotState(mission, lotId, state, agentId)));
+  if (doneAt !== undefined) at(doneAt, () => change((mission) => { mission.status = 'done'; }));
 }
 
+/** The plan of the Boutique: ten lots over five services. */
+const refonte = {
+  title: 'Refonte de l’espace client',
+  summary: 'Reprendre l’inscription, le panier et la facturation, avec une recette complète avant la mise en ligne.',
+  budget: { maxAgents: 8, models: [SONNET, HAIKU] },
+  lots: [
+    lot('L1', 'Critères d’acceptation', 'Produit', HAIKU), lot('L2', 'Schéma des services', 'Architecture'),
+    lot('L3', 'Maquettes accueil', 'Design'), lot('L4', 'Comptes et authentification', 'Développement'),
+    lot('L5', 'Paiement Stripe', 'Développement'), lot('L6', 'Export des factures', 'Développement', HAIKU),
+    lot('L7', 'Écrans du tunnel', 'Design'), lot('L8', 'Recette du portail', 'Qualité', HAIKU),
+    lot('L9', 'Relecture sécurité', 'Qualité'), lot('L10', 'Notes de version', 'Produit', HAIKU),
+  ],
+};
+
 if (gros) {
-  await missionLife('dh-chef', 'dh-a00', 12, 26);
+  missionLife('dh-chef', refonte, 12, 26, [[26, 'L4', 'running', 'dh-a00'], [26, 'L8', 'running', 'dh-a10'], [40, 'L4', 'done'], [40, 'L5', 'running', 'dh-a01']]);
   // Every few seconds one agent of the building changes: at rest, at work, waiting for the user.
   const agentsIds = [...byId.values()].filter((row) => row.parentThreadId && !row.id.includes('-m')).map((row) => row.id);
   const flips: (() => void)[] = [];
@@ -220,7 +240,28 @@ if (gros) {
   at(3, () => run('a-tests'));
   at(6, () => rest('a-comptes'));
   at(9, () => run('m-qa'));
-  await missionLife('chef', 'a-comptes', 12, 26);
+  // The Boutique: one lot done every 5 s after the validation, three at work at most; 100 % at about 76 s, handed in at 84 s.
+  missionLife('chef', refonte, 12, 26, [
+    [26, 'L1', 'running', 'm-prod'], [26, 'L2', 'running', 'a-schema'], [26, 'L4', 'running', 'a-comptes'],
+    [31, 'L1', 'done'], [31, 'L3', 'running', 'a-maquettes'], [36, 'L2', 'done'], [36, 'L5', 'running', 'a-stripe'],
+    [41, 'L4', 'done'], [41, 'L6', 'running', 'a-export'], [46, 'L3', 'done'], [46, 'L7', 'running', 'a-maquettes'],
+    [51, 'L5', 'done'], [51, 'L8', 'running', 'a-tests'], [56, 'L6', 'done'], [56, 'L9', 'running', 'a-tests'],
+    [61, 'L7', 'done'], [61, 'L10', 'running', 'm-prod'], [66, 'L8', 'done'], [71, 'L9', 'done'], [76, 'L10', 'done'],
+  ], 84);
+  // The Atelier: a validated plan from the start, half done.
+  missionLife('atelier', {
+    title: 'Correctif du panier',
+    summary: 'Corriger le calcul des remises et la synchronisation du stock, puis remettre en ligne.',
+    budget: { maxAgents: 3, models: [SONNET, HAIKU] },
+    lots: [lot('L1', 'Synchronisation du stock', 'Développement', HAIKU), lot('L2', 'Calcul des remises', 'Développement'), lot('L3', 'Tests des remises', 'Qualité', HAIKU), lot('L4', 'Mise en ligne', 'Développement', HAIKU)],
+  }, 0.5, 1, [[1, 'L1', 'done', 'a-stock'], [1, 'L2', 'running', 'a-panier'], [42, 'L2', 'done'], [42, 'L3', 'running'], [72, 'L3', 'done'], [72, 'L4', 'running']]);
+  // The Application mobile: its plan waits for the user.
+  missionLife('mobile', {
+    title: 'Version mobile',
+    summary: 'Une première version de l’application : connexion, notifications, mode hors ligne.',
+    budget: { maxAgents: 4, models: [SONNET, HAIKU] },
+    lots: [lot('L1', 'Écrans de connexion', 'Design'), lot('L2', 'Notifications', 'Développement', HAIKU), lot('L3', 'Mode hors ligne', 'Développement'), lot('L4', 'Tests sur appareils', 'Qualité', HAIKU), lot('L5', 'Publication', 'Produit', HAIKU)],
+  }, 2, null, []);
   at(14, () => ask('a-tests'));
   // An agent fails, then is restarted: a "blocked" scene.
   at(20, () => update('a-ecrans', { status: 'error', runningSince: null }));
@@ -253,6 +294,12 @@ if (gros) {
   at(48, () => arrive('a-doc', 'Documentation', 'm-portail', 'pa'));
   at(50, () => run('a-api'));
   at(52, () => run('a-doc'));
+  missionLife('portail', {
+    title: 'Ouverture aux partenaires',
+    summary: 'Une API pour les partenaires, sa documentation et sa recette.',
+    budget: { maxAgents: 4, models: [SONNET] },
+    lots: [lot('L1', 'API partenaires', 'Développement'), lot('L2', 'Documentation', 'Développement'), lot('L3', 'Recette de l’API', 'Qualité'), lot('L4', 'Annonce aux partenaires', 'Produit')],
+  }, 56, 62, [[62, 'L1', 'running', 'a-api'], [62, 'L2', 'running', 'a-doc'], [75, 'L2', 'done'], [90, 'L1', 'done'], [90, 'L3', 'running']]);
   // Then it goes on: one change every 4 seconds.
   const loop: (() => void)[] = [
     () => ask('a-stripe'),

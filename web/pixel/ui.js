@@ -253,9 +253,18 @@ function uiBindDemo() {
 
 const uiTestEvents = typeof location !== 'undefined' && /[?&]evenements=test(&|$)/.test(location.search);
 
+/** The switches of the progress of the requests (progress.js): id of the input, part, toast when shown, when hidden. */
+const uiProgressSwitches = [
+  ['regAvPlan', 'plan', 'Pourcentage du plan affiché', 'Pourcentage du plan masqué'],
+  ['regAvPanneau', 'panneau', 'Panneaux d’équipe affichés', 'Panneaux d’équipe masqués'],
+  ['regAvTableau', 'tableau', 'Tableau des demandes affiché', 'Tableau des demandes masqué'],
+  ['regAvHall', 'hall', 'Grand tableau du hall affiché', 'Grand tableau du hall masqué'],
+];
+
 /**
- * « Réglages »: a small panel with the switch of the small events of incidents.js (localStorage bureau.evenements), and, in the demo
- * or with ?evenements=test, the list « Provoquer un événement ». Escape and a click elsewhere close it and give the focus back to the button.
+ * « Réglages »: a small panel with the switch of the small events of incidents.js (localStorage bureau.evenements), the four switches
+ * of the progress of the requests (progress.js, localStorage bureau.avancement), and, in the demo or with ?evenements=test, the list
+ * « Provoquer un événement ». Escape and a click elsewhere close it and give the focus back to the button.
  */
 function uiBindSettings() {
   const btn = uiEl('bReglages'), panel = uiEl('reglages'), sw = uiEl('regEv'), list = uiEl('regListe');
@@ -265,7 +274,17 @@ function uiBindSettings() {
   const sync = () => {
     sw.checked = incidentsOn();
     for (const b of buttons) b.disabled = !sw.checked;
+    for (const [id, part] of uiProgressSwitches) { const e = uiEl(id); if (e) e.checked = progressOn(part); }
   };
+  for (const [id, part, shown, hidden] of uiProgressSwitches) {
+    const e = uiEl(id);
+    if (!e) continue;
+    e.addEventListener('change', () => {
+      progressSetOn(part, e.checked);
+      toast(e.checked ? shown : hidden, 2200);
+      if (typeof Pixel.onAvancement === 'function') Pixel.onAvancement(part);
+    });
+  }
   if (demo && list) {
     uiEl('regDemo').hidden = false;
     for (const kind of Object.keys(INCIDENT_NAMES)) {
