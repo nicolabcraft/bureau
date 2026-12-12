@@ -393,7 +393,7 @@ function uiBindAddress() {
   const field = uiEl('regAdresse'), copy = uiEl('regCopier'), link = uiEl('regOuvrir'), note = uiEl('regNavEtat');
   if (!field || !copy) return;
   const url = location.origin + '/';
-  let framed = true;
+  let framed;
   try { framed = window.top !== window; } catch (e) { framed = true; }
   field.value = url;
   if (link) {

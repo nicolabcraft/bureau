@@ -25,7 +25,6 @@ function load(seed = 1) {
   };
   const PEOPLE: Person[] = [];
   const FLOORS: Floor[] = [{ index: 0, id: 'f0', p: 1, plan: { spots: {}, council: null } }, { index: 1, id: 'f1', p: 1, plan: { spots: {}, council: null } }];
-  const visits: { id: string; of: string }[] = [];
   const fakes = {
     PEOPLE, FLOORS, rnd, REDUCED: false,
     hash: (s: string) => s.length,
