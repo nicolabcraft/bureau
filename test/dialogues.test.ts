@@ -38,7 +38,7 @@ const CHAT_MAX: Record<string, number> = {
 const COUNCIL_MAX: Record<string, number> = { ...CHAT_MAX, sujet: 28 };
 const ALWAYS = ['agent', 'toi', 'heure'];
 const GENRES = Object.keys(CATALOG);
-const CHAT_GENRES = ['chatter', 'reply'];
+const CHAT_GENRES = ['chatter', 'reply', 'desk'];
 const maxOf = (genre: string) => (genre === 'council' ? COUNCIL_MAX : CHAT_GENRES.includes(genre) ? CHAT_MAX : EVENT_MAX);
 const cellsOf = (e: Entry) => [e.a, e.b, e.c].filter((t) => t !== '');
 const varsIn = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!);
@@ -68,8 +68,8 @@ describe('the file stands alone', () => {
     expect(source).not.toMatch(/[\ud800-\udfff]/);
   });
 
-  test('declares the ten genres of 2.6 and the council genre', () => {
-    expect(GENRES.sort()).toEqual(['answered', 'arrive', 'blocked', 'chatter', 'council', 'delegate', 'depart', 'plan', 'reply', 'report', 'waiting'].sort());
+  test('declares the ten genres of 2.6, the council genre and the desk genre', () => {
+    expect(GENRES.sort()).toEqual(['answered', 'arrive', 'blocked', 'chatter', 'council', 'delegate', 'depart', 'desk', 'plan', 'reply', 'report', 'waiting'].sort());
   });
 });
 
@@ -134,7 +134,7 @@ describe('catalogue checks of 1.12', () => {
     expect(ids.length).toBe(new Set(ids).size);
   });
 
-  test('shape: si is known, a speaks (b for a reply), c only in a plan, an answer has no b', () => {
+  test('shape: si is known, a speaks (b for a reply), c only in a plan or a desk exchange, an answer has no b', () => {
     const SI = new Set(['*', 'permission', 'question', 'proposed', 'validated', 'done', 'archived', 'gone', 'running', 'waiting', 'error', 'queued', 'idle']);
     for (const genre of GENRES) {
       for (const e of CATALOG[genre]!) {
@@ -143,7 +143,8 @@ describe('catalogue checks of 1.12', () => {
         if (genre === 'reply') expect(e.b).not.toBe('');
         else expect(e.a).not.toBe('');
         if (genre === 'council') { expect(e.b).not.toBe(''); expect(e.si).toBe('*'); }
-        if (genre !== 'plan') expect(e.c).toBe('');
+        if (genre !== 'plan' && genre !== 'desk') expect(e.c).toBe('');
+        if (genre === 'desk') { expect(e.b).not.toBe(''); expect(['*', 'running', 'idle', 'done']).toContain(e.si); }
         if (['waiting', 'answered', 'chatter'].includes(genre)) expect(e.b).toBe('');
         if (genre === 'plan' && e.si === 'proposed') expect(e.b).toBe('');
       }
@@ -164,7 +165,7 @@ describe('catalogue checks of 1.12', () => {
     expect(byId('k03').a).toBe('Je ne vois pas pareil.');
     expect(byId('k04').a).toBe('Bon point.');
     expect(byId('k05').a).toBe('Je note.');
-    expect(GENRES.flatMap((g) => CATALOG[g]!).length).toBe(10 + 8 + 8 + 9 + 20 + 8 + 9 + 6 + 30 + 17 + 18);
+    expect(GENRES.flatMap((g) => CATALOG[g]!).length).toBe(10 + 8 + 8 + 9 + 20 + 8 + 9 + 6 + 30 + 17 + 18 + 26);
   });
 });
 
@@ -806,6 +807,61 @@ describe('pickLines', () => {
       }
       expect(A.pickLines('council', { ...ctx, other: null }, 3, [])!.map((l) => l.who)).toEqual(['a']);
       expect(A.pickLines('council', { ...ctx, agent: null }, 3, [])).toBeNull();
+    });
+  });
+
+  describe('desk: two people seated at neighbouring desks', () => {
+    const ctx = { event: null, agent: worker, other: worker2, team, lot: null, now: NOW };
+
+    test('an exchange is a, b, then a again when the line has a c cell: two or three lines, filled, short, no dash, font characters only', () => {
+      const recent: string[] = [];
+      const shapes = new Set<string>();
+      for (let seed = 0; seed < 400; seed++) {
+        const lines = A.pickLines('desk', ctx, seed, recent)!;
+        shapes.add(lines.map((l) => l.who).join(''));
+        for (const l of lines) {
+          expect(l.text).not.toMatch(/[{}]/);
+          expect(l.text.length).toBeLessThanOrEqual(59);
+          expect(l.text).not.toMatch(/[\u2013\u2014]/);
+          for (const ch of l.text) expect(ALLOWED.has(ch)).toBe(true);
+        }
+      }
+      expect([...shapes].sort()).toEqual(['ab', 'aba']);
+    });
+
+    test('is deterministic, never repeats one of the last 8 lines and draws only from the desk set', () => {
+      expect(A.pickLines('desk', ctx, 11, [])).toEqual(A.pickLines('desk', ctx, 11, []));
+      const recent: string[] = [];
+      for (let i = 0; i < 100; i++) {
+        const before = recent.slice(-8);
+        A.pickLines('desk', ctx, i * 31, recent);
+        const id = recent[recent.length - 1]!;
+        expect(id).toMatch(/^g\d\d$/);
+        expect(before).not.toContain(id);
+        expect(recent.length).toBeLessThanOrEqual(8);
+      }
+    });
+
+    test('si is the state of the one who answers; without an interlocutor only a plays; without an agent nothing', () => {
+      const texts = (other: OfficeAgent) => {
+        const set = new Set<string>();
+        for (let seed = 0; seed < 300; seed++) for (const l of A.pickLines('desk', { ...ctx, other }, seed, [])!) set.add(l.text);
+        return set;
+      };
+      expect(texts({ ...worker2, state: 'running' }).has('Je suis dans le dur, laisse-moi.')).toBe(true);
+      expect(texts({ ...worker2, state: 'idle' }).has('Je suis dans le dur, laisse-moi.')).toBe(false);
+      expect(texts({ ...worker2, state: 'idle' }).has('Je réfléchis, c\'est du travail.')).toBe(true);
+      expect(texts({ ...worker2, state: 'running' }).has('Je réfléchis, c\'est du travail.')).toBe(false);
+      expect(texts({ ...worker2, state: 'done' }).has('Oui, rapport rendu.')).toBe(true);
+      expect(A.pickLines('desk', { ...ctx, other: null }, 3, [])!.map((l) => l.who)).toEqual(['a']);
+      expect(A.pickLines('desk', { ...ctx, agent: null }, 3, [])).toBeNull();
+    });
+
+    test('the variables come from each speaker', () => {
+      const texts = new Set<string>();
+      for (let seed = 0; seed < 600; seed++) for (const l of A.pickLines('desk', ctx, seed, [])!) texts.add(l.text);
+      expect([...texts].some((t) => /^Tu tournes sous .+ \?$/.test(t))).toBe(true);
+      expect([...texts].some((t) => /^Moi, c'est .+\.$/.test(t))).toBe(true);
     });
   });
 
