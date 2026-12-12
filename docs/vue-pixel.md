@@ -1253,6 +1253,16 @@ Un chat pour l'oeil seulement : rien n'est envoyé à Boite. Ce n'est pas une pe
 - **Budget (2.12).** Rien n'est alloué par image : les chemins sont calculés à chaque changement d'état seulement, `catDrawables` rend toujours le même tableau.
 - **Noms publics.** `CAT`, `CAT_CHOICES`, `catInit`, `catChoice`, `catSetChoice`, `catTick`, `catDrawables`, `drawCatOver`, `catAt`, `catPoke`, `catCanCarry`, `catHeld`, `catGrab`, `catDrag`, `catDrop`, `catCancel`, `drawCatHeld`, `catTrigger`, `catState`, `catPreview` ; le reste porte `kit`. Tests : `test/cat.test.ts` (vrais plans d'étage de `floorplan.js`).
 
+### 2.23 Ouvrir dans le navigateur : `ui.js`, `shell.html`
+
+La dernière section de « Réglages » (avant la liste d'essais de `?evenements=test`), pour sortir la vue du cadre de Boite : dans le panneau, elle tourne dans un `iframe` ; dans Chrome ou Edge sur le même PC elle a toute la place et la prise en main à la souris. Rien n'est envoyé à Boite, aucune permission de plus.
+
+- **L'adresse.** `location.origin + '/'` dans un champ en lecture seule (`#regAdresse`), sélectionné d'un clic ou quand il prend le focus.
+- **Copier.** Le cadre de Boite est en `sandbox` sans `clipboard-write` : `uiBindAddress` sélectionne le champ, essaie `navigator.clipboard.writeText`, puis `document.execCommand('copy')`, puis laisse le champ sélectionné. Le message d'état (`#regNavEtat`, une région `status`, effacé après 4 s) dit « Adresse copiée », ou « Adresse sélectionnée : Ctrl+C pour copier » quand rien n'a marché.
+- **Le lien.** « Ouvrir dans un nouvel onglet » (`target="_blank" rel="noopener"`, vers l'adresse) n'est montré que si la page n'est pas dans un cadre (`window.top === window`, accès refusé compté comme un cadre) : le cadre n'a pas `allow-popups`, le lien n'y ouvrirait rien.
+- **Rappel.** « La commande `boite bureau` donne aussi cette adresse. »
+- **Style.** Celui des autres sections (`reg-groupe`, `reg-aide`, `btn`), un champ `reg-champ`.
+
 ## 3. Vérification
 
 ### 3.1 Commandes

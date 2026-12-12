@@ -256,6 +256,13 @@ dd small{display:block;color:var(--doux);font-size:12.5px}
 .reg-choix .large{grid-column:1/-1}
 .reg-choix input{flex:none;margin:0;accent-color:var(--ecran)}
 .reg-choix canvas{flex:none;width:22px;height:18px;padding:2px 3px;border-radius:2px;background:#A97C52;image-rendering:pixelated}
+.reg-adresse{display:flex;gap:6px}
+.reg-champ{flex:1 1 auto;min-width:0;min-height:34px;padding:6px 10px;border:1px solid var(--ligne2);border-radius:4px;background:var(--fond);color:var(--texte);font:inherit;font-size:13px;font-variant-numeric:tabular-nums;text-overflow:ellipsis}
+.reg-champ::selection{background:var(--ecran);color:#10231F}
+.reg-groupe a.btn{justify-self:start;text-decoration:none;color:var(--texte)}
+.reg-groupe a.btn[hidden]{display:none}
+.reg-etat{min-height:1.4em;margin:0;color:var(--ecran);font-size:12.5px;line-height:1.4}
+.reg-aide code{padding:1px 5px;border-radius:3px;background:var(--panneau2);color:var(--texte);font-size:12px}
 .reg-liste .btn{justify-content:flex-start;padding:6px 10px;font-size:13px;white-space:normal;text-align:left;line-height:1.25}
 .alerte-inc{position:absolute;right:10px;top:10px;z-index:6;max-width:min(60%,420px);padding:6px 12px;border:1px solid #6A4143;border-radius:4px;background:#3A2A32;color:#F4A39B;font-size:12.5px;pointer-events:none}
 @media (max-width:720px){
@@ -401,6 +408,17 @@ dd small{display:block;color:var(--doux);font-size:12.5px}
           <span class="reg-txt"><b>Grand tableau du hall</b><small id="regAvHallAide">Au rez-de-chaussée, toutes les demandes en grand</small></span>
           <input class="reg-sw" id="regAvHall" type="checkbox" role="switch" aria-describedby="regAvHallAide">
         </label>
+      </div>
+      <div class="reg-groupe" role="group" aria-labelledby="regNavTitre">
+        <h3 id="regNavTitre">Ouvrir dans le navigateur</h3>
+        <small class="reg-aide" id="regNavAide">Dans Boite, la vue tourne dans un cadre du panneau. Dans Chrome ou Edge sur ce PC, elle a toute la place et la prise en main à la souris.</small>
+        <div class="reg-adresse">
+          <input class="reg-champ" id="regAdresse" type="text" readonly spellcheck="false" autocomplete="off" aria-label="Adresse de la vue" aria-describedby="regNavAide">
+          <button class="btn" id="regCopier" type="button">Copier</button>
+        </div>
+        <a class="btn" id="regOuvrir" href="/" target="_blank" rel="noopener" hidden>Ouvrir dans un nouvel onglet</a>
+        <p class="reg-etat" id="regNavEtat" role="status" aria-live="polite"></p>
+        <small class="reg-aide">La commande <code>boite bureau</code> donne aussi cette adresse.</small>
       </div>
       <div class="reg-demo" id="regDemo" hidden>
         <h3 id="regDemoTitre">Provoquer un événement, une fête, le chat</h3>
