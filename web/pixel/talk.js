@@ -17,7 +17,10 @@
  *    (people.js `personArrive`) and a colleague of the ground floor comes to the entry. depart: the leaver is
  *    taken over on the ground floor when it reaches the entry, a colleague comes; people.js then finishes the exit.
  *    chat: two people at rest at the same break place keep their cup and their spot (props, pose and spots restored
- *    after personAssign) and talk.
+ *    after personAssign) and talk. Two more kinds of chat (kind 'chat' too, same cap of 2 and same cool-down of 25 s): a person at a break
+ *    place with nobody to meet walks to a colleague at rest of its floor (idle or done, on a break or seated at a desk) and talks to it
+ *    (that one keeps its cup, its spot or its seat); and two people seated at neighbouring desks (running, idle or done) swap two or three
+ *    lines of the `desk` set of dialogues.js without getting up, about every 25 to 60 s per floor (`desk: true` on the recipe).
  *  - An event waits (75 s at most) until the people it needs are at rest, then plays; one that can no longer play
  *    (person gone, newcomer already inside) is dropped. 8 events wait at most, 4 conversations play at most; chatter
  *    gives way to an event.
@@ -343,7 +346,7 @@ function tlkLines(rec) {
   }
   if (rec.kind === 'chat') {
     const ctx = { agent: tlkAgent(rec.parts[0].id), other: tlkAgent(rec.parts[1].id), team: tlkTeam(rec.parts[0].id), lot: null, now };
-    return pickLines('chat', ctx, Math.floor(rnd(0, 4294967296)), tlkRecent);
+    return pickLines(rec.desk ? 'desk' : 'chat', ctx, Math.floor(rnd(0, 4294967296)), tlkRecent);
   }
   const ev = rec.event;
   const ctx = { event: ev, agent: tlkAgent(ev.agentId), other: rec.otherId ? tlkAgent(rec.otherId) : null, team: tlkTeam(ev.agentId), lot: null, now };
@@ -578,9 +581,19 @@ function tlkStep(conv, dt) {
 /* ------------------------------------------ chatter ------------------------------------------ */
 
 const tlkChatActs = { coffee: 1, fountain: 1, window: 1, rail: 1, smoke: 1, sofa: 1 };
-const tlkRest = new WeakMap();    // Person -> { act, since }: since when the person does that at rest
+const tlkDeskActs = { type: 1, stretch: 1, read: 1 };   // what a person seated at a desk does without leaving it (act null between two)
+// what a colleague at rest can be doing when somebody comes to talk to it: a break of any kind but sleep, or nothing in between two
+const tlkHostActs = { coffee: 1, fountain: 1, window: 1, rail: 1, smoke: 1, sofa: 1, bench: 1, read: 1, stretch: 1, printer: 1, micro: 1, board: 1, plants: 1 };
+const tlkMaxChats = 2;           // chatter at once, all floors
+const tlkCoolSecs = 25;          // a person that chatted does not start or take part in another for this long
+const tlkJoinChance = 0.9;       // a break that has nobody to meet at its place turns into a visit to a colleague this often
+const tlkJoinReach = 120;        // cells (Manhattan) to a colleague worth a visit: anywhere on the floor
+const tlkDeskReach = 12;         // cells (Manhattan) between two desks that swap a few lines
+const tlkRest = new WeakMap();    // Person -> { act, since, join }: since when the person does that at rest, and whether it goes to a colleague
 const tlkCool = new WeakMap();    // Person -> tlkClock until which it does not start another chat
+const tlkDeskNext = new WeakMap();   // Floor -> tlkClock of the next exchange between neighbouring desks
 const tlkCands = [];
+const tlkPairs = [];
 let tlkLastChat = -100;          // tlkClock of the last chat start
 
 function tlkChatCount() {
@@ -589,34 +602,86 @@ function tlkChatCount() {
   return n;
 }
 
-/** Two people at rest on the same floor and the same break place start to chat (1.11). Runs twice a second. */
+/**
+ * Free for a chat: at rest and owned by nothing else (hand, laugh, celebration, small event, council room, a folder to carry), not
+ * in the cool-down of a chat. People in a trip, an arrival or a departure are not at rest (tlkAtRest).
+ */
+function tlkChatFree(p) {
+  return tlkAtRest(p) && !p.hand && !p.held && !p.fun && !(p.cheer > 0) && !p.incOut && !p.inCouncil && !p.deliverPending && !p.dirty
+    && (tlkCool.get(p) || 0) <= tlkClock;
+}
+
+/** The state of a person for the chat rules: 'running', 'idle', 'done'... */
+function tlkStateOf(p) {
+  return p.info ? p.info.state : '';
+}
+
+/** Seated at its own desk, doing nothing that takes it away from it. */
+function tlkAtDesk(p) {
+  return p.seated && !!p.desk && p.seatId === p.desk.id && (p.act === null || !!tlkDeskActs[p.act]);
+}
+
+/**
+ * Chatter, three ways (1.11), one start per scan at most: two people at rest at the same break place; a person at a break place
+ * with nobody to meet who walks to a colleague at rest; two people seated at neighbouring desks who swap a few lines. Runs twice a second.
+ */
 function tlkScan() {
-  if (CONVERSATIONS.length >= tlkMaxConv - 1 || tlkChatCount() >= 2 || tlkClock - tlkLastChat < 3) return;
+  if (CONVERSATIONS.length >= tlkMaxConv - 1 || tlkChatCount() >= tlkMaxChats || tlkClock - tlkLastChat < 2) return;
   const c = tlkCands;
   c.length = 0;
   for (let i = 0; i < PEOPLE.length; i++) {
     const p = PEOPLE[i];
-    if (!p.floor || !tlkAtRest(p) || !tlkChatActs[p.act]) continue;
+    if (!p.floor || !tlkAtRest(p) || !tlkHostActs[p.act]) continue;
     let r = tlkRest.get(p);
-    if (!r || r.act !== p.act) { r = { act: p.act, since: tlkClock }; tlkRest.set(p, r); }
-    if (tlkClock - r.since < 1.5 || (tlkCool.get(p) || 0) > tlkClock) continue;
+    if (!r || r.act !== p.act) { r = { act: p.act, since: tlkClock, join: rnd(0, 1) < tlkJoinChance }; tlkRest.set(p, r); }
+    if (tlkClock - r.since < 1.5 || !tlkChatFree(p)) continue;
     c.push(p);
   }
   for (let i = 0; i < c.length; i++) {
     for (let j = i + 1; j < c.length; j++) {
       const a = c[i];
       const b = c[j];
-      if (a.floor !== b.floor || a.act !== b.act || Math.abs(a.cx - b.cx) + Math.abs(a.cy - b.cy) > 7) continue;
+      if (a.floor !== b.floor || a.act !== b.act || !tlkChatActs[a.act] || Math.abs(a.cx - b.cx) + Math.abs(a.cy - b.cy) > 7) continue;
       if (rnd(0, 1) > 0.55) continue;
       const first = tlkRest.get(a).since <= tlkRest.get(b).since ? a : b;
       tlkStartChat(first, first === a ? b : a);
       return;
     }
   }
+  for (let i = 0; i < c.length; i++) {
+    const p = c[i];
+    const r = tlkRest.get(p);
+    if (!r.join) continue;
+    const q = tlkColleague(p);
+    if (q && tlkStartVisit(p, q)) { r.join = false; return; }
+  }
+  tlkDeskScan();
+}
+
+/** The nearest colleague on the floor of p worth a visit: at rest on a break or seated at a desk, idle or done, free for a chat. */
+function tlkColleague(p) {
+  let best = null;
+  let bd = tlkJoinReach;
+  for (let i = 0; i < PEOPLE.length; i++) {
+    const q = PEOPLE[i];
+    if (q === p || q.floor !== p.floor || !tlkChatFree(q)) continue;
+    const st = tlkStateOf(q);
+    if (st !== 'idle' && st !== 'done') continue;
+    if (!tlkHostActs[q.act] && !tlkAtDesk(q) && !(q.act === null && !q.seated)) continue;
+    const d = Math.abs(q.cx - p.cx) + Math.abs(q.cy - p.cy);
+    if (d < bd) { bd = d; best = q; }
+  }
+  return best;
 }
 
 function tlkSnap(p) {
   return { prop: p.prop, pose: p.pose, dir: p.dir, res: p.res.slice() };
+}
+
+function tlkChatStarted(a, b) {
+  tlkLastChat = tlkClock;
+  tlkCool.set(a, tlkClock + tlkCoolSecs);
+  tlkCool.set(b, tlkClock + tlkCoolSecs);
 }
 
 function tlkStartChat(a, b) {
@@ -624,11 +689,66 @@ function tlkStartChat(a, b) {
     kind: 'chat', event: null, fl: a.floor, parts: [a, b], stage: [null, null], assign: [1, 1],
     otherId: null, thirdId: null, keep: [tlkSnap(a), tlkSnap(b)], limit: tlkGatherMax,
   };
-  if (tlkStart(rec)) {
-    tlkLastChat = tlkClock;
-    tlkCool.set(a, tlkClock + 40);
-    tlkCool.set(b, tlkClock + 40);
+  if (tlkStart(rec)) tlkChatStarted(a, b);
+}
+
+/** `p` walks to the place where one stands to talk to `q` (who keeps its cup, its spot or its seat) and they chat; `p` speaks first. */
+function tlkStartVisit(p, q) {
+  const v = personVisitCell(q);
+  const rec = {
+    kind: 'chat', event: null, fl: p.floor, parts: [p, q], stage: [{ x: v.x, y: v.y, f: v.f }, null], assign: [1, 1],
+    otherId: null, thirdId: null, keep: [null, tlkSnap(q)], limit: tlkGatherMax,
+  };
+  if (!tlkStart(rec)) return false;
+  tlkChatStarted(p, q);
+  return true;
+}
+
+/**
+ * Every 25 to 60 s per floor (the first one 8 to 25 s after the floor is first looked at), two people seated at desks not more than
+ * tlkDeskReach cells apart, running, idle or done, swap two or three lines of the `desk` set without getting up (the person at work
+ * keeps its typing pose and starts typing again afterwards). Without a pair the floor looks again 3 s later.
+ */
+function tlkDeskScan() {
+  for (let i = 0; i < FLOORS.length; i++) {
+    const fl = FLOORS[i];
+    if (!fl.plan || (fl.p !== undefined && fl.p < 1)) continue;
+    const t = tlkDeskNext.get(fl);
+    if (t === undefined) { tlkDeskNext.set(fl, tlkClock + rnd(8, 25)); continue; }
+    if (tlkClock < t) continue;
+    if (tlkStartDesk(fl)) { tlkDeskNext.set(fl, tlkClock + rnd(25, 60)); return; }
+    tlkDeskNext.set(fl, tlkClock + 3);
   }
+}
+
+function tlkStartDesk(fl) {
+  const c = tlkCands;
+  c.length = 0;
+  for (let i = 0; i < PEOPLE.length; i++) {
+    const p = PEOPLE[i];
+    if (p.floor !== fl || !tlkChatFree(p) || !tlkAtDesk(p)) continue;
+    const st = tlkStateOf(p);
+    if (st === 'running' || st === 'idle' || st === 'done') c.push(p);
+  }
+  const pairs = tlkPairs;
+  pairs.length = 0;
+  for (let i = 0; i < c.length; i++) {
+    for (let j = i + 1; j < c.length; j++) {
+      if (Math.abs(c[i].cx - c[j].cx) + Math.abs(c[i].cy - c[j].cy) <= tlkDeskReach) pairs.push(c[i], c[j]);
+    }
+  }
+  if (!pairs.length) return false;
+  const k = Math.floor(rnd(0, pairs.length / 2)) * 2;
+  const flip = rnd(0, 1) < 0.5;
+  const a = pairs[flip ? k + 1 : k];
+  const b = pairs[flip ? k : k + 1];
+  const rec = {
+    kind: 'chat', desk: true, event: null, fl, parts: [a, b], stage: [null, null], assign: [1, 1],
+    otherId: null, thirdId: null, keep: [tlkSnap(a), tlkSnap(b)], limit: tlkGatherMax,
+  };
+  if (!tlkStart(rec)) return false;
+  tlkChatStarted(a, b);
+  return true;
 }
 
 /* ------------------------------------------ council room ------------------------------------------ */

@@ -345,7 +345,15 @@ Papotage, relatives à celui qui parle (`moi`) et à son interlocuteur (`toi`) :
 
 ### 1.11 Papotage
 
-Le papotage ne vient d'aucun événement : la vue le déclenche quand deux personnages au repos se trouvent au même endroit de pause (machine à café, fenêtre, garde-corps de l'entrée, canapé). Celui qui arrive le premier ouvre (`a`), l'autre répond (`b`). `si` de l'ouverture : l'état de l'interlocuteur (`running`, `waiting`, `error`, `done`, `queued`, `idle`) ; `si` de la réponse : l'état de celui qui répond. Les variables sont relatives à celui qui parle (1.8).
+Le papotage ne vient d'aucun événement : la vue le déclenche de trois façons. Dans les trois, au plus 2 papotages à la fois dans tout l'immeuble, 25 s de repos par personne après un papotage, et un papotage cède la place à un événement.
+
+1. **Au même endroit de pause.** Deux personnages au repos se trouvent au même endroit de pause (machine à café, fenêtre, garde-corps de l'entrée, canapé), à 7 cases au plus, et un tirage à 55 % réussit. Celui qui arrive le premier ouvre (`a`), l'autre répond (`b`).
+2. **Rejoindre un collègue.** Un personnage en pause (n'importe quelle pause sauf le sommeil et le téléphone) qui n'a personne à son endroit va, 9 fois sur 10, voir le collègue le plus proche de son étage qui est au repos (idle ou done), en pause ou assis à son poste, même loin : il marche jusqu'à la case à côté de son poste (`personVisitCell`, comme une délégation), ouvre (`a`), l'autre répond (`b`). Le collègue ne bouge pas, garde sa tasse, sa pose et sa place. Un seul départ par pause.
+3. **Entre postes voisins.** Pour chaque étage, toutes les 25 à 60 s (la première 8 à 25 s après que l'étage est vu), deux personnages assis à leur poste à 12 cases au plus l'un de l'autre, en cours, idle ou done (jamais waiting, error ni queued), échangent deux ou trois répliques de l'ensemble `desk` sans se lever : `a` ouvre, `b` répond, `c` (quand la réplique en a une) est encore `a`. Celui qui travaille garde sa pose de frappe et retape ensuite. Sans paire, l'étage regarde de nouveau 3 s plus tard.
+
+Jamais de papotage pour quelqu'un qui est pris en main (`p.hand`), qui rit ou saute (`p.fun`), qui fête (`p.cheer`), dans un petit événement (`p.incOut`), en trajet, qui arrive ou part, ni pour les membres du conseil (la salle du conseil a ses propres échanges, 2.16).
+
+`si` de l'ouverture : l'état de l'interlocuteur (`running`, `waiting`, `error`, `done`, `queued`, `idle`) ; `si` de la réponse : l'état de celui qui répond. Les variables sont relatives à celui qui parle (1.8).
 
 **Ouvertures (30)**
 
@@ -403,6 +411,37 @@ Le papotage ne vient d'aucun événement : la vue le déclenche quand deux perso
 | y15 | idle | Je recharge, comme toi. |
 | y16 | queued | Mon tour arrive, j'ai hâte. |
 | y17 | * | On en reparle autour d'un café. |
+
+**Échanges entre postes voisins (26, ensemble `desk`)** : `si` est l'état de celui qui répond (`*`, `running`, `idle`, `done`), variables de papotage (1.8), au plus 59 caractères.
+
+| id | si | a | b | c |
+|---|---|---|---|---|
+| g01 | * | Tu as un stylo ? Le mien est mort. | Regarde dans le tiroir du haut. | Merci, tu me sauves. |
+| g02 | * | On déjeune à quelle heure ? | Quand le café sera fini. | Alors jamais, c'est ça. |
+| g03 | * | Il est déjà {heure}, tu as vu ? | Ne m'en parle pas, ça file. | |
+| g04 | running | Ça tape fort de ton côté. | Je suis dans le dur, laisse-moi. | Pardon, je te laisse. |
+| g05 | * | Tu as une minute pour {projet} ? | Oui, vas-y, j'écoute. | Je te montre ça tout à l'heure. |
+| g06 | * | Tu peux relire mon message ? | Envoie, je regarde ça. | Merci, c'est gentil. |
+| g07 | * | Quelqu'un a fermé la fenêtre ? | Non, il fait juste chaud ici. | |
+| g08 | * | Mon écran fait un bruit bizarre. | Moi, c'est le clavier qui grince. | Il faut tout changer, alors. |
+| g09 | * | Tu as testé la dernière version ? | Pas encore, je m'y mets après. | |
+| g10 | * | Tu m'envoies ton fichier ? | Je te le passe dans une minute. | Parfait, pas de rush. |
+| g11 | * | Il y a du café, si tu en veux. | Je n'ai pas bougé depuis ce matin. | Je t'en ramène un, alors. |
+| g12 | * | Tu as vu la lumière, dehors ? | Oui, belle journée pour taper. | |
+| g13 | * | Tu travailles sur {lot_toi} ? | Oui, ça avance doucement. | Dis-moi si tu bloques. |
+| g14 | * | Ça fait {duree_moi} que je suis dessus. | Courage, la fin approche. | |
+| g15 | * | Tu tournes sous {modele_toi} ? | Oui, et ça se passe bien. | Moi, c'est {modele_moi}. |
+| g16 | * | Tu es dans l'équipe {service_toi} ? | Oui, depuis le début. | |
+| g17 | idle | Tu ne fais rien, toi ? | Je réfléchis, c'est du travail. | Ça se discute, mais bon. |
+| g18 | done | Tu as déjà fini ? | Oui, rapport rendu. | Quelle efficacité ! |
+| g19 | * | Tu fais quoi ce soir ? | Rien, je finis cette tâche. | Même programme pour moi. |
+| g20 | * | Chut, je me concentre. | Désolé, je ne dis plus rien. | |
+| g21 | * | Tu peux taper moins fort ? | Désolé, je tape fort quand j'y crois. | |
+| g22 | * | Il fait frais, non ? | Je mets mon pull, ça ira. | |
+| g23 | * | Tu as vu le plan de la mission ? | Je le relis ce soir. | |
+| g24 | * | On se fait un point plus tard ? | D'accord, appelle-moi. | Je passe à ton poste. |
+| g25 | * | Mon bureau est trop en désordre. | Le mien aussi, c'est normal. | |
+| g26 | * | Tu entends la machine à café ? | Elle râle, comme tous les jours. | |
 
 ### 1.12 Vérification du catalogue
 
@@ -742,7 +781,7 @@ function* personRideStairs(p, toIndex)           // walks stairPoints(index, cou
 
 ```js
 // dialogues.js : pure; the catalogue of section 1 and its rules, no DOM, no other file
-const CATALOG = { delegate: [...], report: [...], blocked: [...], waiting: [...], plan: [...], arrive: [...], depart: [...], answered: [...], chatter: [...], reply: [...] };
+const CATALOG = { delegate: [...], report: [...], blocked: [...], waiting: [...], plan: [...], arrive: [...], depart: [...], answered: [...], chatter: [...], reply: [...], council: [...], desk: [...] };
 function cleanValue(text, max) -> string         // « motSur » of 1.8
 function modelShort(model) -> string | null      // 'claude-sonnet-5-5' -> 'Sonnet 5.5'
 function formatDuration(ms) -> string            // '45 s', '12 min', '2 h 05'
@@ -750,6 +789,7 @@ function buildVars(kind, ctx) -> { [name]: string | null }   // ctx = { event, a
 function pickLines(kind, ctx, seed, recent) -> [{ who: 'a' | 'b' | 'c', text }] | null
   // 1.7 : condition si, variables present, seeded draw; only the last 8 ids of recent count, recent is trimmed to 8 after the draw (the caller keeps the array); null when nothing is eligible
   // kind 'chat' draws an opener (CATALOG.chatter, si = state of other) and a reply (CATALOG.reply); without other, only the opener
+  // kind 'desk' draws one exchange of CATALOG.desk (si = state of other): a, b, and a again when the line has a c cell; without other, only a
   // ctx: agent = the thread of the event (a departed one: the last OfficeAgent kept, null tolerated), other = the interlocutor (null alone), third = plan only: the second manager who speaks the c cells (without it c is not played), otherLot = chat only, lot null: searched in team.mission.lots (lotId, then agentId)
   // {agent} falls back to « Agent »; {rapport} has no value when the event has hasReport false
 ```
@@ -765,7 +805,7 @@ Conversation = {
 }
 const CONVERSATIONS = [];
 function syncTalk(office)                        // plays the unseen events of office.events (1.7); the first state only marks them seen; keeps 8 pending events at most, ignores those older than 30 s; 4 conversations at once
-function tickTalk(dt)                            // chatter starts here: two people at rest on the same floor and the same break spot
+function tickTalk(dt)                            // chatter starts here (1.11): two people at rest at the same break spot, a person on a break who walks to a colleague at rest, two people at neighbouring desks
 function drawBubbles(g, fl, cam, T)              // state bubbles (« ? » or key and how long, « ! » and how long, hourglass, tick; 2.17) and speech bubbles of floor fl, in buffer px via floorToScreen, placed without overlap, kept inside the plate and above the dialog box; a state bubble with no room is omitted, a speech bubble with no room is omitted for that frame (the dialog box keeps the line)
 function bubbleRects(fl) -> [[x, y, w, h, conv | null]]   // plan px of the bubbles drawn this frame on fl (reused array), so that drawFloorLabels leaves a bubble uncovered
 function bubbleAt(fl, px, py) -> Conversation | null   // plan px of floor fl
@@ -1212,6 +1252,16 @@ Un chat pour l'oeil seulement : rien n'est envoyé à Boite. Ce n'est pas une pe
 - **`prefers-reduced-motion`.** Pas d'arc au saut, pas de « z » qui montent (l'écran du noir affiche ses six « z » d'un coup), pas de queue qui bouge, pas de frottement qui tremble, pas d'image de pas, pas de balancement en main.
 - **Budget (2.12).** Rien n'est alloué par image : les chemins sont calculés à chaque changement d'état seulement, `catDrawables` rend toujours le même tableau.
 - **Noms publics.** `CAT`, `CAT_CHOICES`, `catInit`, `catChoice`, `catSetChoice`, `catTick`, `catDrawables`, `drawCatOver`, `catAt`, `catPoke`, `catCanCarry`, `catHeld`, `catGrab`, `catDrag`, `catDrop`, `catCancel`, `drawCatHeld`, `catTrigger`, `catState`, `catPreview` ; le reste porte `kit`. Tests : `test/cat.test.ts` (vrais plans d'étage de `floorplan.js`).
+
+### 2.23 Ouvrir dans le navigateur : `ui.js`, `shell.html`
+
+La dernière section de « Réglages » (avant la liste d'essais de `?evenements=test`), pour sortir la vue du cadre de Boite : dans le panneau, elle tourne dans un `iframe` ; dans Chrome ou Edge sur le même PC elle a toute la place et la prise en main à la souris. Rien n'est envoyé à Boite, aucune permission de plus.
+
+- **L'adresse.** `location.origin + '/'` dans un champ en lecture seule (`#regAdresse`), sélectionné d'un clic ou quand il prend le focus.
+- **Copier.** Le cadre de Boite est en `sandbox` sans `clipboard-write` : `uiBindAddress` sélectionne le champ, essaie `navigator.clipboard.writeText`, puis `document.execCommand('copy')`, puis laisse le champ sélectionné. Le message d'état (`#regNavEtat`, une région `status`, effacé après 4 s) dit « Adresse copiée », ou « Adresse sélectionnée : Ctrl+C pour copier » quand rien n'a marché.
+- **Le lien.** « Ouvrir dans un nouvel onglet » (`target="_blank" rel="noopener"`, vers l'adresse) n'est montré que si la page n'est pas dans un cadre (`window.top === window`, accès refusé compté comme un cadre) : le cadre n'a pas `allow-popups`, le lien n'y ouvrirait rien.
+- **Rappel.** « La commande `boite bureau` donne aussi cette adresse. »
+- **Style.** Celui des autres sections (`reg-groupe`, `reg-aide`, `btn`), un champ `reg-champ`.
 
 ## 3. Vérification
 

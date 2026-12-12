@@ -33,6 +33,9 @@
  *  - Council (additive): `pickLines('council', ...)` draws one exchange from CATALOG.council, `a` for `agent` then `b` for `other`
  *    (two members of a council sitting in the council room), with the chat variables of each speaker plus `sujet` (the topic of the
  *    speaker's council, 28 characters at most). Without `other`, only `a`.
+ *  - Desk (additive): `pickLines('desk', ...)` draws one exchange from CATALOG.desk (two people seated at neighbouring desks, who do not
+ *    get up): `a` for `agent`, `b` for `other`, and the `c` cell, when the line has one, is `agent` again (who 'a'), so an exchange is two or
+ *    three lines. `si` is the state of `other`. Chat variables. Without `other`, only `a`.
  *  - `recent`: only its last 8 ids count and it is trimmed to 8 after the draw. When nothing is eligible
  *    (all excluded or recent) the answer is null: the posture alone tells the story.
  *  - A value that ends with punctuation and sits before `.,:;!?` in the text loses its own end, so a
@@ -212,6 +215,36 @@ const CATALOG = {
     dlgE('k16', '*', 'Merci pour ta relecture.', 'Avec plaisir, c\'était utile.'),
     dlgE('k17', '*', 'Qui parle en premier ?', 'Moi, mon avis est déjà écrit.'),
     dlgE('k18', '*', 'Je compare {modele_moi} et {modele_toi}.', 'Et alors, qui l\'emporte ?'),
+  ],
+  // Desk exchanges: two people seated at neighbouring desks swap two or three lines without getting up. `a` opens, `b` answers, `c`
+  // (when there is one) is `a` again. `si` is the state of the one who answers. Chat variables, from the speaker's side.
+  desk: [
+    dlgE('g01', '*', 'Tu as un stylo ? Le mien est mort.', 'Regarde dans le tiroir du haut.', 'Merci, tu me sauves.'),
+    dlgE('g02', '*', 'On déjeune à quelle heure ?', 'Quand le café sera fini.', 'Alors jamais, c\'est ça.'),
+    dlgE('g03', '*', 'Il est déjà {heure}, tu as vu ?', 'Ne m\'en parle pas, ça file.'),
+    dlgE('g04', 'running', 'Ça tape fort de ton côté.', 'Je suis dans le dur, laisse-moi.', 'Pardon, je te laisse.'),
+    dlgE('g05', '*', 'Tu as une minute pour {projet} ?', 'Oui, vas-y, j\'écoute.', 'Je te montre ça tout à l\'heure.'),
+    dlgE('g06', '*', 'Tu peux relire mon message ?', 'Envoie, je regarde ça.', 'Merci, c\'est gentil.'),
+    dlgE('g07', '*', 'Quelqu\'un a fermé la fenêtre ?', 'Non, il fait juste chaud ici.'),
+    dlgE('g08', '*', 'Mon écran fait un bruit bizarre.', 'Moi, c\'est le clavier qui grince.', 'Il faut tout changer, alors.'),
+    dlgE('g09', '*', 'Tu as testé la dernière version ?', 'Pas encore, je m\'y mets après.'),
+    dlgE('g10', '*', 'Tu m\'envoies ton fichier ?', 'Je te le passe dans une minute.', 'Parfait, pas de rush.'),
+    dlgE('g11', '*', 'Il y a du café, si tu en veux.', 'Je n\'ai pas bougé depuis ce matin.', 'Je t\'en ramène un, alors.'),
+    dlgE('g12', '*', 'Tu as vu la lumière, dehors ?', 'Oui, belle journée pour taper.'),
+    dlgE('g13', '*', 'Tu travailles sur {lot_toi} ?', 'Oui, ça avance doucement.', 'Dis-moi si tu bloques.'),
+    dlgE('g14', '*', 'Ça fait {duree_moi} que je suis dessus.', 'Courage, la fin approche.'),
+    dlgE('g15', '*', 'Tu tournes sous {modele_toi} ?', 'Oui, et ça se passe bien.', 'Moi, c\'est {modele_moi}.'),
+    dlgE('g16', '*', 'Tu es dans l\'équipe {service_toi} ?', 'Oui, depuis le début.'),
+    dlgE('g17', 'idle', 'Tu ne fais rien, toi ?', 'Je réfléchis, c\'est du travail.', 'Ça se discute, mais bon.'),
+    dlgE('g18', 'done', 'Tu as déjà fini ?', 'Oui, rapport rendu.', 'Quelle efficacité !'),
+    dlgE('g19', '*', 'Tu fais quoi ce soir ?', 'Rien, je finis cette tâche.', 'Même programme pour moi.'),
+    dlgE('g20', '*', 'Chut, je me concentre.', 'Désolé, je ne dis plus rien.'),
+    dlgE('g21', '*', 'Tu peux taper moins fort ?', 'Désolé, je tape fort quand j\'y crois.'),
+    dlgE('g22', '*', 'Il fait frais, non ?', 'Je mets mon pull, ça ira.'),
+    dlgE('g23', '*', 'Tu as vu le plan de la mission ?', 'Je le relis ce soir.'),
+    dlgE('g24', '*', 'On se fait un point plus tard ?', 'D\'accord, appelle-moi.', 'Je passe à ton poste.'),
+    dlgE('g25', '*', 'Mon bureau est trop en désordre.', 'Le mien aussi, c\'est normal.'),
+    dlgE('g26', '*', 'Tu entends la machine à café ?', 'Elle râle, comme tous les jours.'),
   ],
 };
 
@@ -560,6 +593,16 @@ function pickLines(kind, ctx, seed, recent) {
     const theirs = c.other ? dlgCouncilVars({ ...c, agent: c.other, other: c.agent, lot: c.otherLot, otherLot: c.lot }) : mine;
     const hit = dlgDraw(CATALOG.council, '', c.other ? ['a', 'b'] : ['a'], (who) => (who === 'a' ? mine : theirs), n, 0, log);
     return hit ? finish([hit]) : null;
+  }
+
+  if (kind === 'desk') {   // two people seated at neighbouring desks: `a` opens, `b` answers, `c` is `a` again
+    if (!c.agent) return null;
+    const mine = dlgChatVars(c);
+    const theirs = c.other ? dlgChatVars({ ...c, agent: c.other, other: c.agent, lot: c.otherLot, otherLot: c.lot }) : mine;
+    const hit = dlgDraw(CATALOG.desk, (c.other && c.other.state) || '', c.other ? ['a', 'b', 'c'] : ['a'], (who) => (who === 'b' ? theirs : mine), n, 0, log);
+    if (!hit) return null;
+    hit.lines = hit.lines.map((l) => (l.who === 'c' ? { who: 'a', text: l.text } : l));
+    return finish([hit]);
   }
 
   if (!dlgEventKinds.includes(kind)) return null;

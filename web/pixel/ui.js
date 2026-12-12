@@ -15,6 +15,8 @@
  *    then a sheet under the scene (the two stack: the card sits above the dialog box through the --dh variable of #zone).
  *  - The DOM is written only on change: the clock once a minute, the chip when its numbers change, the tip when its
  *    content changes (it moves with the pointer through transform).
+ *  - « Réglages » ends with « Ouvrir dans le navigateur » (uiBindAddress): the address of the view, a « Copier » button that falls back to
+ *    execCommand and then to a selected field, and a link to the address when the page is not in a frame.
  *  - ?demo=1 shows a « Démo » button in the header that opens #pied (folded by default, a panel under the header, never over a
  *    control): a slider for the hour of the scene, « Heure réelle » and « Jour en 30 s » (setHourOverride).
  */
@@ -381,6 +383,51 @@ function uiBindSettings() {
   sync();
 }
 
+/**
+ * « Réglages », « Ouvrir dans le navigateur »: the address of the view (location.origin + '/') in a read-only field that a click selects,
+ * a « Copier » button, and a link that opens it in a new tab, shown only when the page is not in a frame (in the frame of Boite there is
+ * no allow-popups, it would not open). The frame of Boite has no clipboard-write either: copying tries navigator.clipboard, then
+ * document.execCommand('copy') on the selected field, and when neither works the address stays selected and the note says Ctrl+C.
+ */
+function uiBindAddress() {
+  const field = uiEl('regAdresse'), copy = uiEl('regCopier'), link = uiEl('regOuvrir'), note = uiEl('regNavEtat');
+  if (!field || !copy) return;
+  const url = location.origin + '/';
+  let framed;
+  try { framed = window.top !== window; } catch (e) { framed = true; }
+  field.value = url;
+  if (link) {
+    link.href = url;
+    link.hidden = framed;
+  }
+  let timer = 0;
+  const say = (text) => {
+    if (!note) return;
+    note.textContent = text;
+    clearTimeout(timer);
+    timer = setTimeout(() => { note.textContent = ''; }, 4000);
+  };
+  const select = () => {
+    field.focus({ preventScroll: true });
+    field.select();
+  };
+  field.addEventListener('click', select);
+  field.addEventListener('focus', () => field.select());
+  copy.addEventListener('click', async () => {
+    select();   // selected whatever happens next: the last resort is the user's own Ctrl+C
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(url);
+        say('Adresse copiée');
+        return;
+      }
+    } catch (e) { /* no clipboard-write in a sandboxed frame: the old way below */ }
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    say(ok ? 'Adresse copiée' : 'Adresse sélectionnée : Ctrl+C pour copier');
+  });
+}
+
 /** Wires the page (demo clock, card measure). */
 function uiInit() {
   uiPhoneQuery = typeof matchMedia === 'function' ? matchMedia('(max-width: 720px)') : null;
@@ -389,6 +436,7 @@ function uiInit() {
   if (uiPhoneQuery && uiPhoneQuery.addEventListener) uiPhoneQuery.addEventListener('change', uiMeasureSheet);
   uiBindDemo();
   uiBindSettings();
+  uiBindAddress();
   uiViewState();
 }
 
