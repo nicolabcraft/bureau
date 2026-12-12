@@ -2,6 +2,16 @@
 
 Chaque version publiée sur GitHub reprend sa section de ce fichier, suivie du tuto d'installation complet.
 
+## 0.8.0
+
+### Les gens discutent plus souvent
+- Quelqu'un en pause qui n'a personne à côté va voir un collègue libre de son étage, en pause ou assis à son poste, et bavarde avec lui.
+- Deux voisins de bureau échangent deux ou trois répliques sans se lever, environ toutes les 25 à 60 secondes par étage, même en plein travail : ils se remettent à taper après.
+- Chacun peut rebavarder après 25 secondes au lieu de 40. Un vrai événement (délégation, rapport...) passe toujours avant un bavardage.
+
+### Ouvrir la vue dans le navigateur
+- « Réglages » se termine par « Ouvrir dans le navigateur » : l'adresse de la vue et un bouton « Copier ». Colle-la dans Chrome ou Edge pour avoir la vue en grand. Hors de Boite, un lien l'ouvre directement dans un nouvel onglet.
+
 ## 0.7.0
 
 ### Petites fêtes du travail fini
