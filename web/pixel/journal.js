@@ -151,7 +151,7 @@ function jrnHot(li) {
   jrnHover = li;
   if (typeof advHighlight !== 'function') return;
   const rec = li ? jrnRecOf.get(li) : null;
-  advHighlight(rec ? [rec.e.fromId, rec.e.toId] : null);
+  advHighlight(rec ? (rec.e.ids && rec.e.ids.length ? rec.e.ids : [rec.e.fromId, rec.e.toId]) : null);   // everybody in a talk of three or four
 }
 
 const jrnRecOf = new WeakMap();   // li -> record
@@ -163,7 +163,7 @@ function jrnReachable(id) {
 
 function jrnGo(rec) {
   const e = rec.e;
-  const ids = [e.who, e.fromId, e.toId];
+  const ids = [e.who, ...(e.ids || []), e.fromId, e.toId];
   for (const id of ids) {
     if (jrnReachable(id)) {
       if (typeof advFocus === 'function') advFocus(id);

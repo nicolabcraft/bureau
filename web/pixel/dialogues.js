@@ -35,16 +35,21 @@
  *    speaker's council, 28 characters at most). Without `other`, only `a`.
  *  - Desk (additive): `pickLines('desk', ...)` draws one exchange from CATALOG.desk (two people seated at neighbouring desks, who do not
  *    get up): `a` for `agent`, `b` for `other`, and the `c` cell, when the line has one, is `agent` again (who 'a'), so an exchange is two or
- *    three lines. `si` is the state of `other`. Chat variables. Without `other`, only `a`.
+ *    three lines. `si` is the state of `other`. Chat variables. Without `other`, only `a`. With `ctx.third` (a third person seated within
+ *    reach) the third adds one line of CATALOG.reply (who 'c') at the end.
+ *  - Group (additive): `pickLines('group', ...)` draws one exchange from CATALOG.group for three or four people on a break or in a visit:
+ *    `a` for `agent` starts, `b` for `other` answers, `c` for `ctx.third` adds, `d` (only with `ctx.fourth`) closes. A line without `d`
+ *    gives the fourth person one line of CATALOG.reply (who 'd'); without `third` only `a` and `b` play. Chat variables, each speaker
+ *    from its own side (`other` of a is b, of b is a, of c is b, of d is c). `si` is always '*'.
  *  - `recent`: only its last 8 ids count and it is trimmed to 8 after the draw. When nothing is eligible
  *    (all excluded or recent) the answer is null: the posture alone tells the story.
  *  - A value that ends with punctuation and sits before `.,:;!?` in the text loses its own end, so a
  *    lot titled "Fix bug." does not give "Fix bug..".
  */
 
-/** One catalogue line: `si` is '*' or a state, phase or reason; a, b, c are the texts of the speakers ('' = silent). */
-function dlgE(id, si, a, b = '', c = '') {
-  return { id, si, a, b, c };
+/** One catalogue line: `si` is '*' or a state, phase or reason; a, b, c, d are the texts of the speakers ('' = silent; `d` only in `group`). */
+function dlgE(id, si, a, b = '', c = '', d = '') {
+  return { id, si, a, b, c, d };
 }
 
 const CATALOG = {
@@ -245,6 +250,35 @@ const CATALOG = {
     dlgE('g24', '*', 'On se fait un point plus tard ?', 'D\'accord, appelle-moi.', 'Je passe à ton poste.'),
     dlgE('g25', '*', 'Mon bureau est trop en désordre.', 'Le mien aussi, c\'est normal.'),
     dlgE('g26', '*', 'Tu entends la machine à café ?', 'Elle râle, comme tous les jours.'),
+  ],
+  // Group exchanges: three people (four with `d`) on a break or in a visit. `a` starts, `b` answers, `c` adds, `d` closes. Chat variables, from
+  // the side of each speaker. A line without `d` gets a line of `reply` for a fourth person.
+  group: [
+    dlgE('h01', '*', 'Qui veut un café ?', 'Moi, mais un petit.', 'Moi aussi, merci.', 'Je vous accompagne.'),
+    dlgE('h02', '*', 'Il est déjà {heure}, vous avez vu ?', 'Déjà ? Le temps file.', 'Moi, je n\'ai rien vu passer.'),
+    dlgE('h03', '*', 'On fait un point rapide ici ?', 'Vas-y, je t\'écoute.', 'Moi aussi, je suis là.'),
+    dlgE('h04', '*', 'Qui a laissé la fenêtre ouverte ?', 'Pas moi, j\'ai trop chaud.', 'Moi non plus, je gèle.', 'Alors on la laisse.'),
+    dlgE('h05', '*', 'Vous avez goûté le café de la machine ?', 'Oui, il réveille un mort.', 'Moi, je préfère le thé.', 'Et moi, je préfère l\'eau.'),
+    dlgE('h06', '*', 'Sur {projet}, ça avance bien ?', 'Plutôt, les lots tombent vite.', 'Moi, je suis dans les temps.'),
+    dlgE('h07', '*', 'On déjeune ensemble tout à l\'heure ?', 'Bonne idée, je viens.', 'Je suis partant aussi.', 'Gardez-moi une place.'),
+    dlgE('h08', '*', 'Quelqu\'un a lu le dernier rapport ?', 'Je l\'ai survolé.', 'Moi, ligne à ligne.'),
+    dlgE('h09', '*', 'Cette plante a besoin d\'eau, non ?', 'Je l\'arrose demain, promis.', 'Tu dis ça chaque semaine.'),
+    dlgE('h10', '*', 'On est nombreux à la pause, aujourd\'hui.', 'Ça fait plaisir de se croiser.', 'On devrait le faire plus souvent.'),
+    dlgE('h11', '*', 'Vous voyez la ville par la fenêtre ?', 'Oui, elle ne s\'arrête jamais.', 'Ça change de nos écrans.'),
+    dlgE('h12', '*', 'Moi, je tourne sur {modele_moi}.', 'Moi, sur {modele_moi}, et ça va.', 'Et moi sur {modele_moi}, ça roule.'),
+    dlgE('h13', '*', 'Cette imprimante nous déteste.', 'Elle bloque dès que je passe.', 'Donne-lui un coup, ça marche.', 'Ou débranche-la, c\'est radical.'),
+    dlgE('h14', '*', 'Un tableau blanc, ça nous aiderait.', 'Oui, on pourrait tout noter.', 'Alors faisons-le tout à l\'heure.'),
+    dlgE('h15', '*', 'Qui reprend du café ?', 'Moi, il est bon aujourd\'hui.', 'Pas moi, j\'ai assez de nerfs.'),
+    dlgE('h16', '*', 'On a bien travaillé, non ?', 'Oui, la journée est bonne.', 'Encore un effort et on souffle.'),
+    dlgE('h17', '*', 'Chut, je crois que le chef passe.', 'Fais semblant de bosser.', 'Trop tard, il nous a vus.', 'On a l\'air occupés, au moins.'),
+    dlgE('h18', '*', 'Quelqu\'un a vu mon badge ?', 'Il est sur ta chaise.', 'Cherche dans ta poche.', 'Non, il est autour de ton cou.'),
+    dlgE('h19', '*', 'On se retrouve plus tard au tableau ?', 'Oui, j\'apporte les notes.', 'Moi, j\'apporte les idées.'),
+    dlgE('h20', '*', 'Vous vous souvenez du dernier bug ?', 'Ne m\'en parle pas.', 'Il m\'a coûté une soirée.', 'Et à moi, un café froid.'),
+    dlgE('h21', '*', 'Un téléphone vibre, c\'est à qui ?', 'Pas à moi, je le jure.', 'À moi, pardon, je coupe.'),
+    dlgE('h22', '*', 'Vous croyez qu\'on aura une prime ?', 'Seulement des félicitations.', 'Je me contente d\'un café offert.'),
+    dlgE('h23', '*', 'Ça sent le café brûlé, non ?', 'C\'est la machine, comme d\'hab.', 'Quelqu\'un doit la nettoyer.'),
+    dlgE('h24', '*', 'Bravo à tous pour le travail du jour.', 'Merci, c\'était un effort commun.', 'Mérité, on mérite un café.'),
+    dlgE('h25', '*', 'Alors {toi}, tu bosses sur quoi ?', 'Je finis ma tâche, rien de grave.', 'Moi aussi, je boucle.'),
   ],
 };
 
@@ -554,8 +588,14 @@ function dlgDraw(list, si, whos, varsOf, seed, salt, recent) {
   return fit[dlgHash(seed, salt) % fit.length];
 }
 
+/** One line of CATALOG.reply said by `who` (an OfficeAgent) to `to`, matched on the state of `who`; { entry, lines } or null. */
+function dlgReplyOf(who, to, ctx, seed, recent) {
+  const vars = dlgChatVars({ ...ctx, agent: who, other: to, lot: null, otherLot: null });
+  return dlgDraw(CATALOG.reply, (who && who.state) || '', ['b'], () => vars, seed, 1, recent);
+}
+
 /**
- * 1.7: the lines of one conversation, [{ who: 'a' | 'b' | 'c', text }], or null when nothing fits.
+ * 1.7: the lines of one conversation, [{ who: 'a' | 'b' | 'c' | 'd', text }], or null when nothing fits.
  * `seed`: an integer (the hash of the event id) or a string; the same seed, context and `recent` give the
  * same lines. `recent`: ids of the last lines played, kept by the caller; the ids drawn are pushed onto it
  * and it is trimmed to 8.
@@ -602,7 +642,31 @@ function pickLines(kind, ctx, seed, recent) {
     const hit = dlgDraw(CATALOG.desk, (c.other && c.other.state) || '', c.other ? ['a', 'b', 'c'] : ['a'], (who) => (who === 'b' ? theirs : mine), n, 0, log);
     if (!hit) return null;
     hit.lines = hit.lines.map((l) => (l.who === 'c' ? { who: 'a', text: l.text } : l));
-    return finish([hit]);
+    const picked = [hit];
+    if (c.other && c.third) {   // a third person seated within reach adds one line
+      const add = dlgReplyOf(c.third, c.other, c, n, log);
+      if (add) picked.push({ ...add, lines: add.lines.map((l) => ({ who: 'c', text: l.text })) });
+    }
+    return finish(picked);
+  }
+
+  if (kind === 'group') {   // three or four people on a break or in a visit: a starts, b answers, c adds, d closes (or a line of reply)
+    if (!c.agent) return null;
+    const crew = { a: [c.agent, c.other], b: [c.other, c.agent], c: [c.third, c.other], d: [c.fourth, c.third] };
+    const cache = {};
+    const varsOf = (who) => cache[who] || (cache[who] = dlgChatVars({ ...c, agent: crew[who][0], other: crew[who][1], lot: null, otherLot: null }));
+    const whos = ['a'];
+    if (c.other) whos.push('b');
+    if (c.other && c.third) whos.push('c');
+    if (c.other && c.third && c.fourth) whos.push('d');
+    const hit = dlgDraw(CATALOG.group, '', whos, varsOf, n, 0, log);
+    if (!hit) return null;
+    const picked = [hit];
+    if (whos.length === 4 && !hit.lines.some((l) => l.who === 'd')) {   // no closing cell: the fourth person answers with a line of reply
+      const add = dlgReplyOf(c.fourth, c.third, c, n, log);
+      if (add) picked.push({ ...add, lines: add.lines.map((l) => ({ who: 'd', text: l.text })) });
+    }
+    return finish(picked);
   }
 
   if (!dlgEventKinds.includes(kind)) return null;

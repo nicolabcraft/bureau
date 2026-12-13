@@ -8,8 +8,8 @@ const source = readFileSync(join(import.meta.dir, '..', 'web', 'pixel', 'dialogu
 // docs/vue-pixel.md 2.6: the public names; every other top-level name wears the prefix `dlg`.
 const PUBLIC = ['CATALOG', 'cleanValue', 'modelShort', 'formatDuration', 'buildVars', 'pickLines'];
 
-type Line = { who: 'a' | 'b' | 'c'; text: string };
-type Entry = { id: string; si: string; a: string; b: string; c: string };
+type Line = { who: 'a' | 'b' | 'c' | 'd'; text: string };
+type Entry = { id: string; si: string; a: string; b: string; c: string; d: string };
 type Api = {
   CATALOG: Record<string, Entry[]>;
   cleanValue(text: unknown, max?: number): string;
@@ -38,9 +38,9 @@ const CHAT_MAX: Record<string, number> = {
 const COUNCIL_MAX: Record<string, number> = { ...CHAT_MAX, sujet: 28 };
 const ALWAYS = ['agent', 'toi', 'heure'];
 const GENRES = Object.keys(CATALOG);
-const CHAT_GENRES = ['chatter', 'reply', 'desk'];
+const CHAT_GENRES = ['chatter', 'reply', 'desk', 'group'];
 const maxOf = (genre: string) => (genre === 'council' ? COUNCIL_MAX : CHAT_GENRES.includes(genre) ? CHAT_MAX : EVENT_MAX);
-const cellsOf = (e: Entry) => [e.a, e.b, e.c].filter((t) => t !== '');
+const cellsOf = (e: Entry) => [e.a, e.b, e.c, e.d].filter((t) => t !== '');
 const varsIn = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!);
 
 // 1.9: A-Z a-z 0-9, the accents of the brief, . , : ; ! ? ' ( ) / + - %, space.
@@ -68,8 +68,8 @@ describe('the file stands alone', () => {
     expect(source).not.toMatch(/[\ud800-\udfff]/);
   });
 
-  test('declares the ten genres of 2.6, the council genre and the desk genre', () => {
-    expect(GENRES.sort()).toEqual(['answered', 'arrive', 'blocked', 'chatter', 'council', 'delegate', 'depart', 'desk', 'plan', 'reply', 'report', 'waiting'].sort());
+  test('declares the ten genres of 2.6, the council genre, the desk genre and the group genre', () => {
+    expect(GENRES.sort()).toEqual(['answered', 'arrive', 'blocked', 'chatter', 'council', 'delegate', 'depart', 'desk', 'group', 'plan', 'reply', 'report', 'waiting'].sort());
   });
 });
 
@@ -124,9 +124,10 @@ describe('catalogue checks of 1.12', () => {
     }
   });
 
-  test('5. at least 6 lines per genre and 30 chatter openers', () => {
+  test('5. at least 6 lines per genre, 30 chatter openers and 20 group exchanges', () => {
     for (const genre of GENRES) expect(CATALOG[genre]!.length).toBeGreaterThanOrEqual(6);
     expect(CATALOG.chatter!.length).toBeGreaterThanOrEqual(30);
+    expect(CATALOG.group!.length).toBeGreaterThanOrEqual(20);
   });
 
   test('6. ids are unique', () => {
@@ -134,16 +135,18 @@ describe('catalogue checks of 1.12', () => {
     expect(ids.length).toBe(new Set(ids).size);
   });
 
-  test('shape: si is known, a speaks (b for a reply), c only in a plan or a desk exchange, an answer has no b', () => {
+  test('shape: si is known, a speaks (b for a reply), c only in a plan, a desk or a group exchange, d only in a group, an answer has no b', () => {
     const SI = new Set(['*', 'permission', 'question', 'proposed', 'validated', 'done', 'archived', 'gone', 'running', 'waiting', 'error', 'queued', 'idle']);
     for (const genre of GENRES) {
       for (const e of CATALOG[genre]!) {
         expect(SI.has(e.si)).toBe(true);
-        expect(Object.keys(e).sort()).toEqual(['a', 'b', 'c', 'id', 'si']);
+        expect(Object.keys(e).sort()).toEqual(['a', 'b', 'c', 'd', 'id', 'si']);
         if (genre === 'reply') expect(e.b).not.toBe('');
         else expect(e.a).not.toBe('');
         if (genre === 'council') { expect(e.b).not.toBe(''); expect(e.si).toBe('*'); }
-        if (genre !== 'plan' && genre !== 'desk') expect(e.c).toBe('');
+        if (genre !== 'plan' && genre !== 'desk' && genre !== 'group') expect(e.c).toBe('');
+        if (genre !== 'group') expect(e.d).toBe('');
+        if (genre === 'group') { expect(e.si).toBe('*'); expect(e.b).not.toBe(''); expect(e.c).not.toBe(''); }
         if (genre === 'desk') { expect(e.b).not.toBe(''); expect(['*', 'running', 'idle', 'done']).toContain(e.si); }
         if (['waiting', 'answered', 'chatter'].includes(genre)) expect(e.b).toBe('');
         if (genre === 'plan' && e.si === 'proposed') expect(e.b).toBe('');
@@ -165,7 +168,7 @@ describe('catalogue checks of 1.12', () => {
     expect(byId('k03').a).toBe('Je ne vois pas pareil.');
     expect(byId('k04').a).toBe('Bon point.');
     expect(byId('k05').a).toBe('Je note.');
-    expect(GENRES.flatMap((g) => CATALOG[g]!).length).toBe(10 + 8 + 8 + 9 + 20 + 8 + 9 + 6 + 30 + 17 + 18 + 26);
+    expect(GENRES.flatMap((g) => CATALOG[g]!).length).toBe(10 + 8 + 8 + 9 + 20 + 8 + 9 + 6 + 30 + 17 + 18 + 26 + 25);
   });
 });
 
@@ -862,6 +865,95 @@ describe('pickLines', () => {
       for (let seed = 0; seed < 600; seed++) for (const l of A.pickLines('desk', ctx, seed, [])!) texts.add(l.text);
       expect([...texts].some((t) => /^Tu tournes sous .+ \?$/.test(t))).toBe(true);
       expect([...texts].some((t) => /^Moi, c'est .+\.$/.test(t))).toBe(true);
+    });
+  });
+
+  describe('desk with a third person', () => {
+    const third = agent('ag3', { title: 'Tests', parentId: 'mgr2', model: 'claude-haiku-5-5', state: 'running', since: NOW - 60_000 });
+    const ctx = { event: null, agent: worker, other: worker2, third, team, lot: null, now: NOW };
+
+    test('the exchange of two ends with one line of the reply set said by the third (who c)', () => {
+      const shapes = new Set<string>();
+      for (let seed = 0; seed < 300; seed++) {
+        const lines = A.pickLines('desk', ctx, seed, [])!;
+        shapes.add(lines.map((l) => l.who).join(''));
+        const last = lines[lines.length - 1]!;
+        expect(last.who).toBe('c');
+        expect(CATALOG.reply!.some((e) => e.b === last.text)).toBe(true);
+        expect(last.text.length).toBeLessThanOrEqual(59);
+      }
+      expect([...shapes].sort()).toEqual(['abac', 'abc']);
+    });
+  });
+
+  describe('group: three or four people on a break or in a visit', () => {
+    const w3 = agent('ag3', { title: 'Tests', parentId: 'mgr2', model: 'claude-haiku-5-5', state: 'running', since: NOW - 60_000 });
+    const w4 = agent('ag4', { title: 'Revue', parentId: 'mgr2', model: 'claude-opus-5-5', state: 'idle', since: NOW - 30_000 });
+    const three = { event: null, agent: worker, other: worker2, third: w3, team, lot: null, now: NOW };
+    const four = { ...three, fourth: w4 };
+
+    test('there are at least 20 exchanges written for three, and some for four', () => {
+      expect(CATALOG.group!.length).toBeGreaterThanOrEqual(20);
+      for (const e of CATALOG.group!) { expect(e.a).not.toBe(''); expect(e.b).not.toBe(''); expect(e.c).not.toBe(''); }
+      expect(CATALOG.group!.filter((e) => e.d !== '').length).toBeGreaterThanOrEqual(6);
+    });
+
+    test('three people play a, b, c; four play a, b, c, d; every text filled, short, no dash, font characters only', () => {
+      const shapes3 = new Set<string>();
+      const shapes4 = new Set<string>();
+      for (let seed = 0; seed < 400; seed++) {
+        for (const [ctx, shapes] of [[three, shapes3], [four, shapes4]] as const) {
+          const lines = A.pickLines('group', ctx, seed, [])!;
+          shapes.add(lines.map((l) => l.who).join(''));
+          for (const l of lines) {
+            expect(l.text).not.toMatch(/[{}]/);
+            expect(l.text.length).toBeLessThanOrEqual(59);
+            expect(l.text).not.toMatch(/[\u2013\u2014]/);
+            for (const ch of l.text) expect(ALLOWED.has(ch)).toBe(true);
+          }
+        }
+      }
+      expect([...shapes3]).toEqual(['abc']);
+      expect([...shapes4]).toEqual(['abcd']);
+    });
+
+    test('a line without d gives the fourth person a line of the reply set, matched on its state (idle here)', () => {
+      const dCells = new Set(CATALOG.group!.map((e) => e.d).filter((t) => t !== ''));
+      const fromReply = new Set(CATALOG.reply!.filter((e) => e.si === '*' || e.si === 'idle').map((e) => e.b));
+      const fromGroup = new Set<string>();
+      const fromAnswer = new Set<string>();
+      for (let seed = 0; seed < 400; seed++) {
+        const d = A.pickLines('group', four, seed, [])![3]!;
+        expect(d.who).toBe('d');
+        if (dCells.has(d.text)) fromGroup.add(d.text);
+        else { expect(fromReply.has(d.text)).toBe(true); fromAnswer.add(d.text); }
+      }
+      expect(fromGroup.size).toBeGreaterThan(3);
+      expect(fromAnswer.size).toBeGreaterThan(3);
+    });
+
+    test('is deterministic, never repeats one of the last 8 lines, draws only from the group set (and reply for the fourth)', () => {
+      expect(A.pickLines('group', four, 11, [])).toEqual(A.pickLines('group', four, 11, []));
+      const recent: string[] = [];
+      for (let i = 0; i < 100; i++) {
+        const before = recent.slice(-8);
+        A.pickLines('group', three, i * 29, recent);
+        const id = recent[recent.length - 1]!;
+        expect(id).toMatch(/^h\d\d$/);
+        expect(before).not.toContain(id);
+        expect(recent.length).toBeLessThanOrEqual(8);
+      }
+    });
+
+    test('the variables come from each speaker; without a third only a and b play; without an agent nothing', () => {
+      const texts = new Set<string>();
+      for (let seed = 0; seed < 600; seed++) for (const l of A.pickLines('group', three, seed, [])!) texts.add(l.text);
+      expect(texts.has('Moi, je tourne sur Big pickle.') || [...texts].some((t) => /^Moi, je tourne sur .+\.$/.test(t))).toBe(true);
+      expect([...texts].some((t) => /^Moi, sur .+, et ça va\.$/.test(t))).toBe(true);
+      expect([...texts].some((t) => /^Et moi sur .+, ça roule\.$/.test(t))).toBe(true);
+      expect(A.pickLines('group', { ...three, third: null }, 5, [])!.map((l) => l.who)).toEqual(['a', 'b']);
+      expect(A.pickLines('group', { ...three, other: null, third: null }, 5, [])!.map((l) => l.who)).toEqual(['a']);
+      expect(A.pickLines('group', { ...three, agent: null }, 5, [])).toBeNull();
     });
   });
 
