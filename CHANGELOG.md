@@ -2,6 +2,17 @@
 
 Chaque version publiée sur GitHub reprend sa section de ce fichier, suivie du tuto d'installation complet.
 
+## 0.9.0
+
+### Les bulles restent collées à leur personne
+- Une bulle reste à quelques pixels de celui qui parle, au-dessus, en dessous ou à côté de sa tête, quitte à passer sur le nom d'une salle. Avant, quand la place manquait, elle pouvait flotter très loin.
+- Sans aucune place près de la personne, la bulle ne s'affiche pas un instant : la réplique reste dans la boîte de dialogue. Même règle dans la vue avancée.
+
+### Discussions à plusieurs
+- Les gens discutent maintenant à trois ou à quatre : en pause au même endroit, quand un voisin se joint à une visite, ou à trois entre postes voisins.
+- 25 nouveaux échanges écrits pour trois ou quatre personnes.
+- Jusqu'à quatre discussions en même temps dans l'immeuble, deux par étage. Un vrai événement passe toujours avant un bavardage.
+
 ## 0.8.0
 
 ### Les gens discutent plus souvent
