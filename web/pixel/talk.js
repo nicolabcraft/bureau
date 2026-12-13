@@ -17,12 +17,15 @@
  *    (people.js `personArrive`) and a colleague of the ground floor comes to the entry. depart: the leaver is
  *    taken over on the ground floor when it reaches the entry, a colleague comes; people.js then finishes the exit.
  *    chat: two people at rest at the same break place keep their cup and their spot (props, pose and spots restored
- *    after personAssign) and talk. Two more kinds of chat (kind 'chat' too, same cap of 2 and same cool-down of 25 s): a person at a break
- *    place with nobody to meet walks to a colleague at rest of its floor (idle or done, on a break or seated at a desk) and talks to it
- *    (that one keeps its cup, its spot or its seat); and two people seated at neighbouring desks (running, idle or done) swap two or three
- *    lines of the `desk` set of dialogues.js without getting up, about every 25 to 60 s per floor (`desk: true` on the recipe).
+ *    after personAssign) and talk; up to two more people at rest at that place (7 cells at most from the first) join them. Two more kinds
+ *    of chat (kind 'chat' too, same caps and same cool-down of 25 s): a person at a break place with nobody to meet walks to a colleague
+ *    at rest of its floor (idle or done, on a break or seated at a desk) and talks to it (that one keeps its cup, its spot or its seat;
+ *    a third person at rest within 6 cells of the colleague joins and stays where it is); and two people seated at neighbouring desks
+ *    (running, idle or done) swap two or three lines of the `desk` set of dialogues.js without getting up, about every 25 to 60 s per
+ *    floor (`desk: true` on the recipe; 4 times in 10 a third person seated within reach of one of the two desks, and not more than twice that of the other, joins and adds a reply).
+ *    A chat has two, three or four people (the `group` set of dialogues.js from three); at most 4 chats at once, 2 on a floor.
  *  - An event waits (75 s at most) until the people it needs are at rest, then plays; one that can no longer play
- *    (person gone, newcomer already inside) is dropped. 8 events wait at most, 4 conversations play at most; chatter
+ *    (person gone, newcomer already inside) is dropped. 8 events wait at most, 6 conversations play at most; chatter
  *    gives way to an event.
  *  - Rhythm: text written at 30 letters per second (at once under REDUCED), then kept 1.4 s plus 30 ms per letter.
  *  - Conversation (additive fields): `spoken` (lines begun), `solo`, `started`, `council`. TALK_LOG entries: who = thread id of
@@ -30,9 +33,13 @@
  *    onTalk returns a function that unsubscribes.
  *  - bubbleRects(fl) entries are [x, y, w, h, conv | null] in plan px, the tail included; hit test and labels read them;
  *    bubbleReserve adds the box of a plate or a cry drawn after them (cheers.js, moves.js).
- *  - Speech bubbles are placed in plan px: above the head, shifted aside, stacked, then below the feet; inside the
- *    plate, inside the part of the view that Camera.insets leave free (the dialog box), clear of the headers of the
- *    rooms and of the people who talk. The « Qui m'attend » filter keeps only the waiting ones.
+ *  - Speech bubbles are placed in plan px, close to their person: above the head, shifted aside, below the feet, beside the head,
+ *    then bounded offsets along the row; inside the plate, inside the part of the view that Camera.insets leave free (the dialog
+ *    box). Passes, best first: clear of everybody; clear of the talkers only; over the room names and plaques; over the other
+ *    talkers; bounded offsets. A box never lies more than tlkNear (16) plan px from the head or the feet of its person, sideways or
+ *    up and down: without such a place there is no bubble this frame and the dialog box has the line. A place is kept from one
+ *    frame to the next only while no better pass has a place, and is dropped at each new line. The « Qui m'attend » filter keeps
+ *    only the waiting ones.
  *  - State marks: waiting shows an amber bubble with « ? » (question) or a key (permission) and how long it has
  *    waited; it bounces three times when the wait starts, with a ring on the floor, and again every 30 s. Error: a red
  *    « ! » and how long. Queued: the hourglass. Done: a green tick for 8 s. The first state seen of a person does not
@@ -43,7 +50,7 @@
 const CONVERSATIONS = [];
 const TALK_LOG = [];
 
-const tlkMaxConv = 4;
+const tlkMaxConv = 6;
 const tlkMaxQueue = 8;
 const tlkMaxAgeMs = 30000;       // an event older than this when the page sees it is not played (1.7)
 const tlkMaxWaitMs = 75000;      // an event that cannot start for this long is dropped
@@ -59,7 +66,7 @@ const tlkGatherMax = 45;         // seconds to reach the place (same floor)
 const tlkTravelMax = 110;        // seconds, when somebody has to change floor
 const tlkWait = 0;
 const tlkDrop = -1;
-const tlkWho = { a: 0, b: 1, c: 2 };
+const tlkWho = { a: 0, b: 1, c: 2, d: 3 };
 
 const tlkQueue = [];             // { ev, t0 }
 const tlkSeen = new Set();
@@ -346,7 +353,10 @@ function tlkLines(rec) {
   }
   if (rec.kind === 'chat') {
     const ctx = { agent: tlkAgent(rec.parts[0].id), other: tlkAgent(rec.parts[1].id), team: tlkTeam(rec.parts[0].id), lot: null, now };
-    return pickLines(rec.desk ? 'desk' : 'chat', ctx, Math.floor(rnd(0, 4294967296)), tlkRecent);
+    if (rec.parts.length > 2) ctx.third = tlkAgent(rec.parts[2].id);
+    if (rec.parts.length > 3) ctx.fourth = tlkAgent(rec.parts[3].id);
+    // three or four people: a seated group adds a reply of the third to a desk exchange, any other group has its own set
+    return pickLines(rec.desk ? 'desk' : rec.parts.length > 2 ? 'group' : 'chat', ctx, Math.floor(rnd(0, 4294967296)), tlkRecent);
   }
   const ev = rec.event;
   const ctx = { event: ev, agent: tlkAgent(ev.agentId), other: rec.otherId ? tlkAgent(rec.otherId) : null, team: tlkTeam(ev.agentId), lot: null, now };
@@ -414,12 +424,19 @@ function tlkRestore(p, snap) {
   }
 }
 
-/** Turns a person who stands towards the one who speaks (or, for the speaker, towards the first listener). */
+/**
+ * Turns a person who stands towards the one who speaks; the speaker turns towards the one who will speak next, else towards the first
+ * listener (so in a group of three or four the eyes go round with the lines).
+ */
 function tlkFace(conv, p, i) {
   if (p.seated || conv.parts.length < 2 || (conv.kind === 'plan' && i === 0)) return;
   const cur = conv.cur;
   let oi = i === 0 ? 1 : 0;
   if (cur && cur.who !== i) oi = cur.who;
+  else if (cur) {
+    const next = conv.lines[conv.line + 1];
+    if (next && next.who !== i && next.who < conv.parts.length) oi = next.who;
+  }
   const o = conv.parts[oi];
   if (o && o !== p && o.floor === p.floor && !o.tz) personFaceTo(p, o);
 }
@@ -506,10 +523,11 @@ function tlkBeginLine(conv) {
   conv.fill = tlkFillFor(conv, ln.who);
   if (!conv.buf || conv.buf.c.width !== cur.w || conv.buf.c.height !== cur.h) conv.buf = makeBuffer(cur.w, cur.h);
   const speaker = conv.parts[ln.who];
+  tlkPref.delete(speaker);   // each line looks for its place afresh: the one of the last line may have been a far one
   const entry = {
     at: Date.now(), convId: conv.id, kind: talkKind(conv), floorId: conv.floor ? conv.floor.id : null,
     fromId: conv.parts[0].id, toId: conv.parts[1] ? conv.parts[1].id : null,
-    who: speaker.id, name: tlkTitle(speaker), idx: ln.who, text: ln.text,
+    who: speaker.id, name: tlkTitle(speaker), idx: ln.who, text: ln.text, ids: conv.parts.map((q) => q.id),
   };
   TALK_LOG.push(entry);
   if (TALK_LOG.length > tlkLogMax) TALK_LOG.splice(0, TALK_LOG.length - tlkLogMax);
@@ -584,7 +602,11 @@ const tlkChatActs = { coffee: 1, fountain: 1, window: 1, rail: 1, smoke: 1, sofa
 const tlkDeskActs = { type: 1, stretch: 1, read: 1 };   // what a person seated at a desk does without leaving it (act null between two)
 // what a colleague at rest can be doing when somebody comes to talk to it: a break of any kind but sleep, or nothing in between two
 const tlkHostActs = { coffee: 1, fountain: 1, window: 1, rail: 1, smoke: 1, sofa: 1, bench: 1, read: 1, stretch: 1, printer: 1, micro: 1, board: 1, plants: 1 };
-const tlkMaxChats = 2;           // chatter at once, all floors
+const tlkMaxChats = 4;           // chatter at once, all floors
+const tlkMaxChatsFloor = 2;      // ... and on one floor
+const tlkGroupReach = 7;         // cells (Manhattan) between the first of a pair on a break and the people who join it (a talk of three or four)
+const tlkVisitReach = 6;         // cells between the host of a visit and a third person at rest who joins them
+const tlkDeskThird = 0.4;        // chance that a third person seated near the pair (within tlkDeskReach of one desk, 2 x of the other) joins the exchange
 const tlkCoolSecs = 25;          // a person that chatted does not start or take part in another for this long
 const tlkJoinChance = 0.9;       // a break that has nobody to meet at its place turns into a visit to a colleague this often
 const tlkJoinReach = 120;        // cells (Manhattan) to a colleague worth a visit: anywhere on the floor
@@ -596,9 +618,13 @@ const tlkCands = [];
 const tlkPairs = [];
 let tlkLastChat = -100;          // tlkClock of the last chat start
 
-function tlkChatCount() {
+/** Chats going on, on floor `fl` only when given. */
+function tlkChatCount(fl) {
   let n = 0;
-  for (let i = 0; i < CONVERSATIONS.length; i++) if (CONVERSATIONS[i].kind === 'chat') n++;
+  for (let i = 0; i < CONVERSATIONS.length; i++) {
+    const cv = CONVERSATIONS[i];
+    if (cv.kind === 'chat' && (!fl || cv.floor === fl)) n++;
+  }
   return n;
 }
 
@@ -622,8 +648,10 @@ function tlkAtDesk(p) {
 }
 
 /**
- * Chatter, three ways (1.11), one start per scan at most: two people at rest at the same break place; a person at a break place
- * with nobody to meet who walks to a colleague at rest; two people seated at neighbouring desks who swap a few lines. Runs twice a second.
+ * Chatter, three ways (1.11), one start per scan at most: two people at rest at the same break place (up to two more at that place join
+ * them); a person at a break place with nobody to meet who walks to a colleague at rest (a third person at rest near that colleague
+ * joins); two people seated at neighbouring desks who swap a few lines (a third seated within reach sometimes adds one). At most
+ * tlkMaxChats at once and tlkMaxChatsFloor on a floor. Runs twice a second.
  */
 function tlkScan() {
   if (CONVERSATIONS.length >= tlkMaxConv - 1 || tlkChatCount() >= tlkMaxChats || tlkClock - tlkLastChat < 2) return;
@@ -642,16 +670,19 @@ function tlkScan() {
       const a = c[i];
       const b = c[j];
       if (a.floor !== b.floor || a.act !== b.act || !tlkChatActs[a.act] || Math.abs(a.cx - b.cx) + Math.abs(a.cy - b.cy) > 7) continue;
+      if (tlkChatCount(a.floor) >= tlkMaxChatsFloor) continue;
       if (rnd(0, 1) > 0.55) continue;
       const first = tlkRest.get(a).since <= tlkRest.get(b).since ? a : b;
-      tlkStartChat(first, first === a ? b : a);
+      const group = [first, first === a ? b : a];
+      tlkJoinGroup(group, c);
+      tlkStartChat(group);
       return;
     }
   }
   for (let i = 0; i < c.length; i++) {
     const p = c[i];
     const r = tlkRest.get(p);
-    if (!r.join) continue;
+    if (!r.join || tlkChatCount(p.floor) >= tlkMaxChatsFloor) continue;
     const q = tlkColleague(p);
     if (q && tlkStartVisit(p, q)) { r.join = false; return; }
   }
@@ -678,29 +709,71 @@ function tlkSnap(p) {
   return { prop: p.prop, pose: p.pose, dir: p.dir, res: p.res.slice() };
 }
 
-function tlkChatStarted(a, b) {
+/** Starts the cool-down of everybody in `parts` (a chat of two, three or four people). */
+function tlkChatStarted(parts) {
   tlkLastChat = tlkClock;
-  tlkCool.set(a, tlkClock + tlkCoolSecs);
-  tlkCool.set(b, tlkClock + tlkCoolSecs);
+  for (let i = 0; i < parts.length; i++) tlkCool.set(parts[i], tlkClock + tlkCoolSecs);
 }
 
-function tlkStartChat(a, b) {
+/** A chat of the people of `parts`, the first speaks first; each keeps its cup, its spot and its pose. */
+function tlkStartChat(parts) {
   const rec = {
-    kind: 'chat', event: null, fl: a.floor, parts: [a, b], stage: [null, null], assign: [1, 1],
-    otherId: null, thirdId: null, keep: [tlkSnap(a), tlkSnap(b)], limit: tlkGatherMax,
+    kind: 'chat', event: null, fl: parts[0].floor, parts: parts.slice(), stage: parts.map(() => null), assign: parts.map(() => 1),
+    otherId: null, thirdId: null, keep: parts.map(tlkSnap), limit: tlkGatherMax,
   };
-  if (tlkStart(rec)) tlkChatStarted(a, b);
+  if (tlkStart(rec)) tlkChatStarted(parts);
 }
 
-/** `p` walks to the place where one stands to talk to `q` (who keeps its cup, its spot or its seat) and they chat; `p` speaks first. */
+/**
+ * Adds to `group` (a pair at a break place) up to two more people of `cands` who are on the same break kind of place: same floor, free,
+ * not more than tlkGroupReach cells from the first of the group, the nearest first.
+ */
+function tlkJoinGroup(group, cands) {
+  const first = group[0];
+  while (group.length < 4) {
+    let best = null;
+    let bd = tlkGroupReach + 1;
+    for (let i = 0; i < cands.length; i++) {
+      const q = cands[i];
+      if (group.indexOf(q) >= 0 || q.floor !== first.floor || !tlkChatActs[q.act]) continue;
+      const d = Math.abs(q.cx - first.cx) + Math.abs(q.cy - first.cy);
+      if (d < bd) { bd = d; best = q; }
+    }
+    if (!best) return;
+    group.push(best);
+  }
+}
+
+/** A third person to join the visit of `p` to `q`: free, at rest, idle or done, not more than tlkVisitReach cells from `q`, the nearest. */
+function tlkVisitThird(p, q) {
+  let best = null;
+  let bd = tlkVisitReach + 1;
+  for (let i = 0; i < PEOPLE.length; i++) {
+    const r = PEOPLE[i];
+    if (r === p || r === q || r.floor !== q.floor || !tlkChatFree(r)) continue;
+    const st = tlkStateOf(r);
+    if (st !== 'idle' && st !== 'done') continue;
+    if (!tlkHostActs[r.act] && !tlkAtDesk(r) && !(r.act === null && !r.seated)) continue;
+    const d = Math.abs(r.cx - q.cx) + Math.abs(r.cy - q.cy);
+    if (d < bd) { bd = d; best = r; }
+  }
+  return best;
+}
+
+/**
+ * `p` walks to the place where one stands to talk to `q` (who keeps its cup, its spot or its seat) and they chat; `p` speaks first.
+ * A third person at rest near `q` joins them and stays where it is.
+ */
 function tlkStartVisit(p, q) {
   const v = personVisitCell(q);
+  const r = tlkVisitThird(p, q);
+  const parts = r ? [p, q, r] : [p, q];
   const rec = {
-    kind: 'chat', event: null, fl: p.floor, parts: [p, q], stage: [{ x: v.x, y: v.y, f: v.f }, null], assign: [1, 1],
-    otherId: null, thirdId: null, keep: [null, tlkSnap(q)], limit: tlkGatherMax,
+    kind: 'chat', event: null, fl: p.floor, parts, stage: [{ x: v.x, y: v.y, f: v.f }, null, null].slice(0, parts.length), assign: parts.map(() => 1),
+    otherId: null, thirdId: null, keep: [null, tlkSnap(q), r ? tlkSnap(r) : null].slice(0, parts.length), limit: tlkGatherMax,
   };
   if (!tlkStart(rec)) return false;
-  tlkChatStarted(p, q);
+  tlkChatStarted(parts);
   return true;
 }
 
@@ -715,7 +788,7 @@ function tlkDeskScan() {
     if (!fl.plan || (fl.p !== undefined && fl.p < 1)) continue;
     const t = tlkDeskNext.get(fl);
     if (t === undefined) { tlkDeskNext.set(fl, tlkClock + rnd(8, 25)); continue; }
-    if (tlkClock < t) continue;
+    if (tlkClock < t || tlkChatCount(fl) >= tlkMaxChatsFloor) continue;
     if (tlkStartDesk(fl)) { tlkDeskNext.set(fl, tlkClock + rnd(25, 60)); return; }
     tlkDeskNext.set(fl, tlkClock + 3);
   }
@@ -742,12 +815,26 @@ function tlkStartDesk(fl) {
   const flip = rnd(0, 1) < 0.5;
   const a = pairs[flip ? k + 1 : k];
   const b = pairs[flip ? k : k + 1];
+  const parts = [a, b];
+  if (rnd(0, 1) < tlkDeskThird) {   // a third person seated near the pair adds a line
+    let best = null;
+    let bd = 1e9;
+    for (let i = 0; i < c.length; i++) {
+      const r = c[i];
+      if (r === a || r === b) continue;
+      const da = Math.abs(r.cx - a.cx) + Math.abs(r.cy - a.cy);
+      const db = Math.abs(r.cx - b.cx) + Math.abs(r.cy - b.cy);
+      // the desks of a room are 9 cells apart along a row and 5 along a column: three desks are never all within 12 of each other
+      if (Math.min(da, db) <= tlkDeskReach && Math.max(da, db) <= 2 * tlkDeskReach && da + db < bd) { bd = da + db; best = r; }
+    }
+    if (best) parts.push(best);
+  }
   const rec = {
-    kind: 'chat', desk: true, event: null, fl, parts: [a, b], stage: [null, null], assign: [1, 1],
-    otherId: null, thirdId: null, keep: [tlkSnap(a), tlkSnap(b)], limit: tlkGatherMax,
+    kind: 'chat', desk: true, event: null, fl, parts, stage: parts.map(() => null), assign: parts.map(() => 1),
+    otherId: null, thirdId: null, keep: parts.map(tlkSnap), limit: tlkGatherMax,
   };
   if (!tlkStart(rec)) return false;
-  tlkChatStarted(a, b);
+  tlkChatStarted(parts);
   return true;
 }
 
@@ -842,15 +929,25 @@ function tickTalk(dt) {
 /* ------------------------------------------ bubbles ------------------------------------------ */
 
 const tlkItems = [];              // reused: one per bubble of the floor being drawn
-const tlkObst = [];               // reused: boxes of the people who talk, [x, y, w, h] (a bubble never covers them)
+const tlkObst = [];               // reused: boxes of the people who talk, [x, y, w, h] (a bubble never covers them, unless pass 3 or 4)
 const tlkSoft = [];               // reused: boxes of everybody else on the floor (a bubble avoids them when it can)
 const tlkKeepCache = new WeakMap();
-const tlkPref = new WeakMap();    // Person -> candidate index that fitted last time (no flicker)
+const tlkPref = new WeakMap();    // Person -> { pass, c }: the place that fitted last time (no flicker), dropped at each new line
 const tlkOut = [];                // by floor index: { frame, list, pool }
 const tlkEmpty = [];
-const tlkShifts = [0, -0.35, 0.35, -0.7, 0.7, -1.05, 1.05];
-const tlkWide = 13 + 7 * 2 * 4;
-const tlkCandidates = tlkWide + 2 * 28;
+const tlkNear = 16;               // a bubble stays within this many plan px of the head or the feet of its person, sideways and up or down
+const tlkNearC = 10;              // candidates 0 to 9 are the close places, 10 and more the bounded offsets
+const tlkOffs = [0, -8, 8, -16, 16, -24, 24, -32, 32, -40, 40, -48, 48, -56, 56, -64, 64];
+const tlkCandidates = tlkNearC + 2 * tlkOffs.length;
+// passes of the search, best first: [soft, loose, from, to, speech only]. `soft`: also clear of the people who do not talk; `loose` bit 1:
+// over the keep-out boxes (room names, plaques), bit 2: over the people who talk.
+const tlkPasses = [
+  [1, 0, 0, tlkNearC, false],
+  [0, 0, 0, tlkNearC, false],
+  [0, 1, 0, tlkNearC, false],
+  [0, 3, 0, tlkNearC, true],
+  [0, 3, tlkNearC, tlkCandidates, false],
+];
 const tlkBounds = { x0: 0, y0: 0, x1: 0, y1: 0 };
 let tlkN = 0;
 let tlkNo = 0;
@@ -1021,8 +1118,10 @@ function tlkHits(x, y, w, h, r) {
  * Tries candidate c of item `it`; on success leaves the rect (top left, tail included) in tlkCx, tlkCy, tlkCw, tlkCh and the
  * tail kind in tlkCm (0 tail down, 1 tail up, 2 tail left: box on the right of the speaker, 3 tail right). Candidates:
  * 0 to 2 above the head (centred, reaching left, reaching right), 3 to 5 the same below the feet, 6 and 7 beside the head
- * (right, left), 8 and 9 beside the whole group of people who talk (right, left), 10 to 12 stacked above 0 to 2.
- * `soft`: also keep clear of the people who do not talk. `loose` 1: the keep-out boxes are ignored, 2: the people who talk too.
+ * (right, left), 8 and 9 beside the whole group of people who talk (right, left), then tlkOffs.length offsets along the row above
+ * the head and as many below the feet. Every candidate must stay within tlkNear plan px of the person, sideways and up or down:
+ * a bubble that cannot is not drawn (the dialog box has the line).
+ * `soft`: also keep clear of the people who do not talk. `loose` bit 1: the keep-out boxes are ignored, bit 2: the people who talk too.
  */
 function tlkTryCandidate(it, c, placed, np, keep, soft, loose) {
   const w = it.w;
@@ -1033,30 +1132,19 @@ function tlkTryCandidate(it, c, placed, np, keep, soft, loose) {
   let ww = w;
   let hh = h + tlkTail;
   let m = 0;
-  if (c >= tlkWide) {   // far beside the head, further and further: the last resort of a squeezed corner
-    const k = c - tlkWide;
-    const right = (k & 1) === 0;
-    const off = 14 + (k >> 1) * 16;
-    m = right ? 2 : 3;
-    ww = w + tlkTail;
-    hh = h;
-    x = Math.round(right ? it.ax + off : it.ax - off - ww);
-    y = Math.max(b.y0, Math.min(b.y1 - hh, (it.top + it.feet) / 2 - h / 2));   // beside the head, slid inside the free part of the plate
-  } else if (c > 12) {   // wide search: eight offsets along the row, above or below, up to four bubbles higher
-    const e = c - 13;
-    const dx = tlkShifts[e % 7];
-    const below = ((e / 7) | 0) % 2 === 1;
-    const lvl = (e / 14) | 0;
-    x = Math.round(it.ax + dx * w - w / 2);
+  if (c >= tlkNearC) {   // bounded offsets along the row, above the head or below the feet
+    const e = c - tlkNearC;
+    const below = e >= tlkOffs.length;
+    x = Math.round(it.ax - w / 2 + tlkOffs[below ? e - tlkOffs.length : e]);
     if (x + w > b.x1) x = b.x1 - w;
     if (x < b.x0) x = b.x0;
-    if (below) { m = 1; y = it.feet + 3 + lvl * (h + 3); } else y = it.top - 3 - hh - lvl * (h + 3);
-  } else if (c < 6 || c > 9) {
-    const col = c < 6 ? c % 3 : (c - 10) % 3;
+    if (below) { m = 1; y = it.feet + 3; } else y = it.top - 3 - hh;
+  } else if (c < 6) {
+    const col = c % 3;
     x = Math.round(col === 0 ? it.ax - w / 2 : col === 1 ? it.ax - w + 12 : it.ax - 12);
     if (x + w > b.x1) x = b.x1 - w;
     if (x < b.x0) x = b.x0;
-    if (c >= 3 && c < 6) { m = 1; y = it.feet + 3; } else y = it.top - 3 - hh - (c > 9 ? h + 3 : 0);
+    if (c >= 3) { m = 1; y = it.feet + 3; } else y = it.top - 3 - hh;
   } else {
     const right = c === 6 || c === 8;
     m = right ? 2 : 3;
@@ -1073,11 +1161,40 @@ function tlkTryCandidate(it, c, placed, np, keep, soft, loose) {
   tlkCh = hh;
   tlkCm = m;
   if (x < b.x0 || x + ww > b.x1 || y < b.y0 || y + hh > b.y1) return false;
+  if (tlkGap(it, x, y, ww, hh) > tlkNear) return false;
   for (let i = 0; i < np; i++) if (tlkHits(x, y, ww, hh, placed[i])) return false;
-  if (loose !== 1) for (let i = 0; i < keep.length; i++) if (tlkHits(x, y, ww, hh, keep[i])) return false;
-  if (loose !== 2) for (let i = 0; i < tlkNo; i++) if (tlkHits(x, y, ww, hh, tlkObst[i])) return false;
+  if ((loose & 1) === 0) for (let i = 0; i < keep.length; i++) if (tlkHits(x, y, ww, hh, keep[i])) return false;
+  if ((loose & 2) === 0) for (let i = 0; i < tlkNo; i++) if (tlkHits(x, y, ww, hh, tlkObst[i])) return false;
   if (soft) for (let i = 0; i < tlkNs; i++) if (tlkHits(x, y, ww, hh, tlkSoft[i])) return false;
   return true;
+}
+
+/** How far a box (plan px) is from the person of item `it`: the larger of the sideways gap to its x and the gap to its head or feet. */
+function tlkGap(it, x, y, ww, hh) {
+  const dx = it.ax < x ? x - it.ax : it.ax > x + ww ? it.ax - x - ww : 0;
+  const dy = y + hh <= it.top ? it.top - y - hh : y >= it.feet ? y - it.feet : 0;
+  return dx > dy ? dx : dy;
+}
+
+/**
+ * Looks for a place for item `it`, best pass first (see tlkPasses). The place kept from the last frames is tried at the start of its
+ * own pass, so a bubble keeps its place as long as nothing better than that pass has become free, and never keeps a far one.
+ * True when found (the rect is in tlkCx.. and the place is remembered).
+ */
+function tlkPlace(it, placed, np, keep) {
+  const pref = tlkPref.get(it.p);
+  const mask = it.conv ? 3 : 1;
+  for (let pass = 0; pass < tlkPasses.length; pass++) {
+    const P = tlkPasses[pass];
+    if (P[4] && !it.conv) continue;
+    const soft = P[0] === 1;
+    const loose = P[1] & mask;
+    if (pref && pref.pass === pass && tlkTryCandidate(it, pref.c, placed, np, keep, soft, loose)) return true;
+    for (let c = P[2]; c < P[3]; c++) {
+      if (tlkTryCandidate(it, c, placed, np, keep, soft, loose)) { tlkPref.set(it.p, { pass, c }); return true; }
+    }
+  }
+  return false;
 }
 
 /** An outlined wedge of two rows leaving the box edge row y (tail down: s = 1, tail up: s = -1) at column tx. */
@@ -1210,23 +1327,7 @@ function tlkDrawBubbles(g, fl, cam, T) {
   let np = 0;
   for (let n = 0; n < tlkN; n++) {
     const it = tlkItems[n];
-    let ok = false;
-    const pref = tlkPref.get(it.p);
-    if (pref !== undefined && tlkTryCandidate(it, pref >> 3, placed, np, keep, (pref & 1) === 1, (pref >> 1) & 3)) {
-      ok = true;
-    } else {
-      // passes: clear of everybody; clear of the talkers only; the same stacked and shifted wide; then, for a speech, rather
-      // than none, over the people who talk (never over a bubble or a name)
-      for (let pass = 0; pass < (it.conv ? 4 : 3) && !ok; pass++) {
-        const soft = pass === 0 ? 1 : 0;
-        const loose = pass === 3 ? 2 : 0;
-        const from = pass >= 2 ? 10 : 0;
-        const to = pass === 0 || pass === 1 ? 10 : tlkCandidates;
-        for (let c = pass > 2 ? 0 : from; c < to; c++) {
-          if (tlkTryCandidate(it, c, placed, np, keep, soft === 1, loose)) { tlkPref.set(it.p, (c << 3) | (loose << 1) | soft); ok = true; break; }
-        }
-      }
-    }
+    const ok = tlkPlace(it, placed, np, keep);
     if (!ok) continue;   // no free place for it in the visible part of the plate: left out this frame (the dialog box has the line)
     let r = placed[np];
     if (!r) r = placed[np] = [0, 0, 0, 0, null];

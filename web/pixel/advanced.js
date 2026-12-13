@@ -909,7 +909,7 @@ const advPlaced = new Float32Array(4 * 128);     // rects taken this frame: x, y
 let advPlacedN = 0;
 const advBub = [];                               // speech boxes drawn this frame: [x, y, w, h, conv]
 let advBubN = 0;
-const advPrefs = new WeakMap();                  // Conversation -> candidate index that worked last time
+const advPrefs = new WeakMap();                  // Conversation -> { c, line, over }: the candidate that worked for the line shown
 const advSpot = [];                              // people shown in the spotlight: records
 const advHl = [];                                // ids of advHighlight
 const advView = { x0: 0, y0: 0, x1: 0, y1: 0 };
@@ -937,13 +937,15 @@ function advFreeLabels(x, y, w, h) {
   return true;
 }
 
-function advFree(x, y, w, h) {
+/** `over`: the static labels (room names, signs) may be covered; what was taken this frame never may. */
+function advFree(x, y, w, h, over) {
   const v = advView;
   if (x < v.x0 || y < v.y0 || x + w > v.x1 || y + h > v.y1) return false;
   for (let i = 0; i < advPlacedN; i++) {
     const o = i * 4;
     if (x < advPlaced[o] + advPlaced[o + 2] + 1 && x + w + 1 > advPlaced[o] && y < advPlaced[o + 1] + advPlaced[o + 3] + 1 && y + h + 1 > advPlaced[o + 1]) return false;
   }
+  if (over) return true;
   const L = advLay.labels;
   for (let i = 0; i < L.length; i++) {
     const r = L[i];
@@ -1002,14 +1004,54 @@ function advDrawPlaque(g, rec, fg) {
 }
 
 const advSpotXY = { x: 0, y: 0 };
+const advNear = 16;                              // a bubble stays within this many px of the head or the feet of its speaker, sideways and up or down
+const advOffs = [0, -8, 8, -16, 16, -24, 24, -32, 32, -40, 40, -48, 48, -56, 56, -64, 64];
+const advCands = 8 + 2 * advOffs.length;
+const advGroups = [[0, 3], [3, 6], [6, 8], [8, advCands]];   // candidates tried in this order: above, below, beside the head, bounded offsets
 
-/** Candidate c of a speech bubble of size w x h for a speaker: above the head, stacked higher, shifted aside, then under the feet. True when it is free (the place is in advSpotXY). */
-function advTryBubble(c, w, h, hx, headY, feetY) {
-  const row = c % 6, col = (c / 6) | 0;
-  const dx = col === 0 ? 0 : col === 1 ? -((w >> 1) + 10) : col === 2 ? (w >> 1) + 10 : col === 3 ? -(w + 14) : (w + 14);
-  const x = clamp(hx - (w >> 1) + dx, advView.x0 + 1, Math.max(advView.x0 + 1, advView.x1 - w - 1));
-  const y = row < 5 ? headY - h - 8 - row * 13 : feetY + 6;
-  if (!advFree(x, y, w, h)) return false;
+/** How far a box is from the speaker: the larger of the sideways gap to its x and the gap above its head or under its feet. */
+function advGap(x, y, w, h, hx, headY, feetY) {
+  const dx = hx < x ? x - hx : hx > x + w ? hx - x - w : 0;
+  const dy = y + h <= headY ? headY - y - h : y >= feetY ? y - feetY : 0;
+  return dx > dy ? dx : dy;
+}
+
+/** True when the box touches somebody drawn this frame (people are 12 x 21 around their feet). */
+function advHitsPeople(x, y, w, h) {
+  const list = advDrawn;
+  for (let i = 0; i < list.length; i++) {
+    const r = list[i];
+    if (r.tower) continue;
+    const px = Math.round(r.x) - 6, py = Math.round(r.y) - 20;
+    if (x < px + 12 && px < x + w && y < py + 21 && py < y + h) return true;
+  }
+  return false;
+}
+
+/**
+ * Candidate c of a speech bubble of size w x h for a speaker: 0 to 2 above the head (centred, reaching left, reaching right), 3 to 5
+ * under the feet, 6 and 7 beside the head (right, left), then bounded offsets along the row above and under. Every candidate stays within
+ * advNear px of the speaker (no stacking: a bubble one row higher would be 21 px away). True when it is free (the place is in advSpotXY);
+ * `over`: the room names and signs behind it may be covered (the view then asks for them to give way, as the floor view does).
+ */
+function advTryBubble(c, w, h, hx, headY, feetY, over) {
+  let x, y;
+  if (c < 6) {
+    const col = c % 3;
+    x = hx - (w >> 1) + (col === 0 ? 0 : col === 1 ? -((w >> 1) + 10) : (w >> 1) + 10);
+    y = c < 3 ? headY - h - 8 : feetY + 6;
+  } else if (c < 8) {
+    x = c === 6 ? hx + 9 : hx - 9 - w;
+    y = Math.round((headY + feetY) / 2 - h / 2);
+  } else {
+    const e = c - 8, below = e >= advOffs.length;
+    x = hx - (w >> 1) + advOffs[below ? e - advOffs.length : e];
+    y = below ? feetY + 6 : headY - h - 8;
+  }
+  x = clamp(x, advView.x0 + 1, Math.max(advView.x0 + 1, advView.x1 - w - 1));
+  if (advGap(x, y, w, h, hx, headY, feetY) > advNear) return false;
+  if (!advFree(x, y, w, h, over)) return false;
+  if (c >= 6 && c < 8 && advHitsPeople(x, y, w, h)) return false;
   advSpotXY.x = x; advSpotXY.y = y;
   return true;
 }
@@ -1017,24 +1059,38 @@ function advTryBubble(c, w, h, hx, headY, feetY) {
 function advDrawBubble(g, cv, rec) {
   const cur = cv.cur, w = cur.w, h = cur.h, hx = Math.round(rec.x), headY = advHeadY(rec), feetY = Math.round(rec.y);
   const pref = advPrefs.get(cv);
-  let found = -1;
-  if (pref !== undefined && advTryBubble(pref, w, h, hx, headY, feetY)) found = pref;
-  else for (let c = 0; c < 30; c++) if (advTryBubble(c, w, h, hx, headY, feetY)) { found = c; break; }
+  const mine = pref !== undefined && pref.line === cv.line ? pref : null;   // the place of this line so far: kept while nothing better has a place
+  let found = -1, over = false;
+  // clear of the room names first, then over them; in each, the close places before the offsets
+  for (let pass = 0; pass < 2 && found < 0; pass++) {
+    for (let k = 0; k < advGroups.length && found < 0; k++) {
+      const from = advGroups[k][0], to = advGroups[k][1];
+      if (mine && mine.over === (pass === 1) && mine.c >= from && mine.c < to && advTryBubble(mine.c, w, h, hx, headY, feetY, pass === 1)) { found = mine.c; over = pass === 1; break; }
+      for (let c = from; c < to; c++) if (advTryBubble(c, w, h, hx, headY, feetY, pass === 1)) { found = c; over = pass === 1; break; }
+    }
+  }
   if (found < 0) return;
   const bx = advSpotXY.x, by = advSpotXY.y;
-  advPrefs.set(cv, found);
+  advPrefs.set(cv, { c: found, line: cv.line, over });
   g.drawImage(cv.buf.c, bx, by);
   advTake(bx, by, w, h);
   // the tail: from the box towards the speaker's head
-  const below = by > headY;
-  const tx = clamp(hx, bx + 4, bx + w - 5), fill = cv.fill || 'white';
-  if (below) {
-    rect(g, tx - 2, by - 1, 1, 1, 'ink'); rect(g, tx - 1, by - 1, 3, 1, fill); rect(g, tx + 2, by - 1, 1, 1, 'ink');
-    rect(g, tx - 1, by - 2, 1, 1, 'ink'); rect(g, tx, by - 2, 1, 1, fill); rect(g, tx + 1, by - 2, 1, 1, 'ink'); rect(g, tx, by - 3, 1, 1, 'ink');
+  const fill = cv.fill || 'white';
+  if (by + h > headY && by < feetY) {   // beside the head: a wedge on the edge that faces it
+    const ty = clamp(Math.round((headY + feetY) / 2) - 3, by + 4, by + h - 5);
+    if (bx > hx) tlkDrawSideTail(g, fill, bx, ty, -1); else tlkDrawSideTail(g, fill, bx + w - 1, ty, 1);
   } else {
-    for (let yy = by + h + 1; yy < headY - 2; yy += 2) rect(g, hx, yy, 1, 1, 'steel');
-    rect(g, tx - 2, by + h, 1, 1, 'ink'); rect(g, tx - 1, by + h, 3, 1, fill); rect(g, tx + 2, by + h, 1, 1, 'ink');
-    rect(g, tx - 1, by + h + 1, 1, 1, 'ink'); rect(g, tx, by + h + 1, 1, 1, fill); rect(g, tx + 1, by + h + 1, 1, 1, 'ink'); rect(g, tx, by + h + 2, 1, 1, 'ink');
+    const tx = clamp(hx, bx + 4, bx + w - 5);
+    if (by > headY) {
+      rect(g, tx - 2, by - 1, 1, 1, 'ink'); rect(g, tx - 1, by - 1, 3, 1, fill); rect(g, tx + 2, by - 1, 1, 1, 'ink');
+      rect(g, tx - 1, by - 2, 1, 1, 'ink'); rect(g, tx, by - 2, 1, 1, fill); rect(g, tx + 1, by - 2, 1, 1, 'ink'); rect(g, tx, by - 3, 1, 1, 'ink');
+    } else {
+      // the dotted line from the tail to the head, slanting when the box is reaching aside
+      const y0 = by + h + 3, y1 = headY - 2;
+      for (let yy = y0; yy < y1; yy += 2) rect(g, Math.round(tx + (hx - tx) * ((yy - y0) / (y1 - y0))), yy, 1, 1, 'steel');
+      rect(g, tx - 2, by + h, 1, 1, 'ink'); rect(g, tx - 1, by + h, 3, 1, fill); rect(g, tx + 2, by + h, 1, 1, 'ink');
+      rect(g, tx - 1, by + h + 1, 1, 1, 'ink'); rect(g, tx, by + h + 1, 1, 1, fill); rect(g, tx + 1, by + h + 1, 1, 1, 'ink'); rect(g, tx, by + h + 2, 1, 1, 'ink');
+    }
   }
   if (advBubN < advBub.length) { const o = advBub[advBubN]; o[0] = bx; o[1] = by; o[2] = w; o[3] = h; o[4] = cv; }
   else advBub.push([bx, by, w, h, cv]);

@@ -3,9 +3,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /*
- * The chatter of talk.js (docs/vue-pixel.md 1.11): two people at the same break place, a person at a break who walks to a colleague at
- * rest, two people at neighbouring desks who swap a few lines. dialogues.js and talk.js run in one scope, as in the page, with the people
- * of people.js replaced by plain objects and the walking by a generator that teleports.
+ * The chatter of talk.js (docs/vue-pixel.md 1.11): two people at the same break place (up to two more join), a person at a break who walks to
+ * a colleague at rest (a third person at rest near it joins), two people at neighbouring desks who swap a few lines (a third seated near
+ * them adds one). dialogues.js and talk.js run in one scope, as in the page, with the people of people.js replaced by plain objects and the
+ * walking by a generator that teleports.
  */
 const root = join(import.meta.dir, '..');
 const read = (name: string) => readFileSync(join(root, 'web', 'pixel', name), 'utf8');
@@ -24,6 +25,7 @@ function load(seed = 1) {
     return a + (((t ^ (t >>> 14)) >>> 0) / 4294967296) * (b - a);
   };
   const PEOPLE: Person[] = [];
+  const faces = new Map<Person, Person>();   // who looks at whom, as of the last personFaceTo
   const FLOORS: Floor[] = [{ index: 0, id: 'f0', p: 1, plan: { spots: {}, council: null } }, { index: 1, id: 'f1', p: 1, plan: { spots: {}, council: null } }];
   const fakes = {
     PEOPLE, FLOORS, rnd, REDUCED: false,
@@ -37,7 +39,7 @@ function load(seed = 1) {
     },
     personCancel: (p: Person) => { p.co = null; p.act = null; },
     personVisitCell: (q: Person) => ({ x: q.cx + 1, y: q.cy, f: 'left' }),
-    personFaceTo: () => {},
+    personFaceTo: (p: Person, o: Person) => { faces.set(p, o); },
     personWalkTo: function* (p: Person, x: number, y: number) { p.cx = x; p.cy = y; p.pose = 'stand'; p.seated = false; yield; },
     personTravel: function* () { yield; },
     personArrive: function* () { yield; },
@@ -84,7 +86,7 @@ function load(seed = 1) {
     for (let t = 0; t < seconds * 10; t++) { step(0.1); if (stop && stop()) return t / 10; }
     return seconds;
   };
-  return { ...api, PEOPLE, FLOORS, person, seated, atBreak, step, run };
+  return { ...api, PEOPLE, FLOORS, faces, person, seated, atBreak, step, run };
 }
 
 const chats = (e: ReturnType<typeof load>) => e.CONVERSATIONS.filter((c) => c.kind === 'chat');
@@ -150,28 +152,209 @@ describe('talk.js : bavardage entre deux postes voisins', () => {
     }
   });
 
-  test('au plus deux bavardages à la fois, 25 s de repos par personne', () => {
+  test('au plus quatre bavardages à la fois et deux par étage, 25 s de repos par personne', () => {
     const e = load(3);
+    e.FLOORS.push({ index: 2, id: 'f2', p: 1, plan: { spots: {}, council: null } });
     for (const fl of e.FLOORS) {
       for (let k = 0; k < 4; k++) e.seated(fl, 7 + k * 2, 17, 'running');
       for (let k = 0; k < 4; k++) e.seated(fl, 7 + k * 2, 22, 'idle');
     }
     let most = 0;
+    let mostOnFloor = 0;
     const starts = new Map<string, number[]>();
     const seen = new Set<string>();
-    for (let t = 0; t < 3000; t++) {
+    for (let t = 0; t < 6000; t++) {
       e.step(0.1);
       most = Math.max(most, chats(e).length);
+      for (const fl of e.FLOORS) mostOnFloor = Math.max(mostOnFloor, chats(e).filter((c) => c.floor === fl).length);
       for (const c of chats(e)) {
         if (seen.has(c.id)) continue;
         seen.add(c.id);
         for (const p of c.parts) starts.set(p.id, [...(starts.get(p.id) ?? []), t / 10]);
       }
     }
-    expect(most).toBeLessThanOrEqual(2);
-    expect(most).toBeGreaterThanOrEqual(1);
+    expect(most).toBeGreaterThanOrEqual(2);
+    expect(most).toBeLessThanOrEqual(4);
+    expect(mostOnFloor).toBeLessThanOrEqual(2);
     expect(Math.max(...[...starts.values()].map((list) => list.length))).toBeGreaterThanOrEqual(3);   // the rule is tested on people who chat again and again
     for (const list of starts.values()) for (let i = 1; i < list.length; i++) expect(list[i]! - list[i - 1]!).toBeGreaterThanOrEqual(25);
+  });
+
+  test('quatre bavardages en même temps, jamais plus de deux sur un étage, même quand les pauses en proposent six par étage', () => {
+    const e = load(8);
+    for (let i = 2; i < 4; i++) e.FLOORS.push({ index: i, id: `f${i}`, p: 1, plan: { spots: {}, council: null } });
+    for (const fl of e.FLOORS) {
+      for (const [x, act] of [[5, 'coffee'], [30, 'fountain'], [60, 'window']] as const) { e.atBreak(fl, x, 5, act); e.atBreak(fl, x + 1, 5, act); }
+    }
+    let most = 0;
+    let mostOnFloor = 0;
+    for (let t = 0; t < 600; t++) {
+      e.step(0.1);
+      most = Math.max(most, chats(e).length);
+      for (const fl of e.FLOORS) mostOnFloor = Math.max(mostOnFloor, chats(e).filter((c) => c.floor === fl).length);
+    }
+    expect(most).toBe(4);
+    expect(mostOnFloor).toBe(2);
+  });
+});
+
+describe('talk.js : discussions à trois et à quatre', () => {
+  const turns = (e: ReturnType<typeof load>, id: string) => TALK(e, id).map((l) => l.idx);
+
+  test('pause : quatre personnes au même endroit (7 cases au plus du premier) parlent ensemble, chacune garde sa place, sa tasse et sa pose', () => {
+    const e = load(2);
+    const fl = e.FLOORS[1]!;
+    const people = [[5, 5], [6, 5], [8, 6], [10, 5]].map(([x, y], k) => e.atBreak(fl, x!, y!, 'coffee', { id: `c${k}`, prop: 'cup', pose: 'hold', dir: 'up' }));
+    const far = e.atBreak(fl, 40, 5, 'coffee', { id: 'far', prop: 'cup', pose: 'hold' });
+    const upstairs = e.atBreak(e.FLOORS[0]!, 6, 6, 'coffee', { id: 'other-floor', prop: 'cup', pose: 'hold' });
+    e.run(30, () => chats(e).length > 0);
+    const c = chats(e)[0];
+    expect(c.parts).toHaveLength(4);
+    expect(c.parts).not.toContain(far);
+    expect(c.parts).not.toContain(upstairs);
+    expect(c.parts).toEqual(expect.arrayContaining(people));
+    expect(c.stage).toEqual([null, null, null, null]);
+    e.run(60, () => chats(e).length === 0);
+    e.run(1);
+    expect(turns(e, c.id)).toEqual([0, 1, 2, 3]);
+    for (let k = 0; k < 4; k++) {
+      const p = people[k]!;
+      expect([p.cx, p.cy]).toEqual([[5, 5], [6, 5], [8, 6], [10, 5]][k]!);
+      expect(p.prop).toBeNull();   // the cup goes back with the break, as in a talk of two (tlkRole)
+    }
+    for (const p of c.parts) expect(p.conv).toBeNull();
+  });
+
+  test('pause : cinq personnes au même endroit, le groupe n\'a jamais plus de quatre personnes', () => {
+    const e = load(4);
+    const fl = e.FLOORS[1]!;
+    for (let k = 0; k < 5; k++) e.atBreak(fl, 5 + k, 5, 'window', { id: `w${k}` });
+    e.run(30, () => chats(e).length > 0);
+    const c = chats(e)[0];
+    expect(c.parts).toHaveLength(4);
+    e.run(60, () => chats(e).length === 0);
+    expect(turns(e, c.id)).toEqual([0, 1, 2, 3]);
+  });
+
+  test('visite : une troisième personne au repos à 6 cases de l\'hôte se joint et reste à sa place, une plus loin non', () => {
+    const e = load(2);
+    const fl = e.FLOORS[1]!;
+    const host = e.seated(fl, 20, 30, 'idle', { id: 'host' });
+    const third = e.seated(fl, 24, 32, 'done', { id: 'third' });
+    const tooFar = e.seated(fl, 20, 60, 'idle', { id: 'too-far' });
+    const visitor = e.atBreak(fl, 5, 5, 'window', { id: 'visitor' });
+    const t = e.run(30, () => chats(e).length > 0);
+    expect(t).toBeLessThan(10);
+    const c = chats(e)[0];
+    expect(c.parts).toEqual([visitor, host, third]);
+    expect(c.stage[0]).toMatchObject({ x: 21, y: 30, f: 'left' });
+    expect(c.stage[1]).toBeNull();
+    expect(c.stage[2]).toBeNull();
+    e.run(30, () => chats(e).length === 0);
+    expect(turns(e, c.id)).toEqual([0, 1, 2]);
+    expect([visitor.cx, visitor.cy]).toEqual([21, 30]);
+    for (const [p, x, y] of [[host, 20, 30], [third, 24, 32], [tooFar, 20, 60]] as const) {
+      expect(p.seated).toBe(true);
+      expect([p.cx, p.cy]).toEqual([x, y]);
+    }
+  });
+
+  test('visite : une troisième personne qui travaille, attend ou a besoin de bouger ne se joint pas', () => {
+    const e = load(2);
+    const fl = e.FLOORS[1]!;
+    const host = e.seated(fl, 20, 30, 'idle', { id: 'host' });
+    e.seated(fl, 23, 30, 'running');
+    e.seated(fl, 25, 30, 'waiting');
+    e.seated(fl, 27, 30, 'idle', { hand: { phase: 'held' } });
+    e.seated(fl, 28, 31, 'idle', { trip: 1 });
+    const visitor = e.atBreak(fl, 5, 5, 'window', { id: 'visitor' });
+    e.run(30, () => chats(e).length > 0);
+    expect(chats(e)[0].parts).toEqual([visitor, host]);
+  });
+
+  test('postes voisins : quatre fois sur dix une troisième personne assise près des deux postes se joint et ajoute une réplique', () => {
+    let two = 0;
+    let three = 0;
+    for (const seed of [1, 2, 3, 4, 6, 7]) {
+      const e = load(seed);
+      const fl = e.FLOORS[1]!;
+      const desks = [e.seated(fl, 7, 17, 'running'), e.seated(fl, 16, 17, 'running'), e.seated(fl, 7, 22, 'running')];
+      const seen = new Set<string>();
+      for (let t = 0; t < 12000; t++) {
+        e.step(0.1);
+        for (const c of chats(e)) {
+          if (seen.has(c.id)) continue;
+          seen.add(c.id);
+          if (c.parts.length === 2) two++; else if (c.parts.length === 3) three++;
+          expect(c.parts.length).toBeLessThanOrEqual(3);
+          expect(c.stage.every((st: unknown) => st === null)).toBe(true);
+          for (const p of c.parts) expect(desks).toContain(p);
+        }
+      }
+      for (const p of desks) expect(p.seated).toBe(true);   // nobody got up
+      const groups = new Set(e.TALK_LOG.filter((l) => l.idx === 2).map((l) => l.convId as string));
+      for (const id of groups) { const t = turns(e, id); expect(t[t.length - 1]).toBe(2); expect(t.filter((i) => i === 2)).toHaveLength(1); }   // the third speaks once, last
+    }
+    expect(two + three).toBeGreaterThan(100);
+    expect(three / (two + three)).toBeGreaterThan(0.25);
+    expect(three / (two + three)).toBeLessThan(0.55);
+  });
+
+  test('postes voisins : trop loin du couple (plus de 12 cases du plus proche des deux), la troisième personne ne se joint pas', () => {
+    const e = load(5);
+    const fl = e.FLOORS[1]!;
+    e.seated(fl, 7, 17, 'running');
+    e.seated(fl, 16, 17, 'running');
+    e.seated(fl, 60, 17, 'running');
+    e.run(1500);
+    expect(talks(e)).toBeGreaterThan(10);
+    expect(Math.max(...[...new Set(e.TALK_LOG.map((l) => l.convId))].map((id) => new Set(TALK(e, id).map((l) => l.who)).size))).toBe(2);
+  });
+
+  test('tout le groupe est au repos 25 s après le début de la discussion : aucun ne repart dans une autre avant', () => {
+    const e = load(2);
+    const fl = e.FLOORS[1]!;
+    const people = [0, 1, 2].map((k) => e.atBreak(fl, 5 + k, 5, 'coffee', { id: `c${k}` }));
+    const t0 = e.run(30, () => chats(e).length > 0);
+    expect(t0).toBeLessThan(30);
+    expect(chats(e)[0].parts).toHaveLength(3);
+    const lasted = e.run(60, () => chats(e).length === 0);
+    expect(lasted).toBeLessThan(24);
+    for (const p of people) { p.act = 'coffee'; p.pose = 'hold'; }   // back at the break, as people.js does
+    e.run(25 - lasted - 1);
+    expect(talks(e)).toBe(1);   // still resting
+    e.run(15);
+    expect(talks(e)).toBeGreaterThanOrEqual(2);   // then they chat again
+  });
+
+  test('regards : l\'orateur se tourne vers le prochain qui parlera, les autres vers l\'orateur', () => {
+    const e = load(2);
+    const fl = e.FLOORS[1]!;
+    const [a, b, c] = [0, 1, 2].map((k) => e.atBreak(fl, 5 + k, 5, 'coffee', { id: `c${k}` })) as Person[];
+    e.run(30, () => e.CONVERSATIONS.some((cv) => cv.phase === 'talk'));
+    const cv = e.CONVERSATIONS[0];
+    expect(cv.parts).toHaveLength(3);
+    expect(cv.parts.map((p: Person) => p.id).sort()).toEqual(['c0', 'c1', 'c2']);
+    const who = (k: number) => cv.parts[k] as Person;
+    // first line: speaker 0 looks at speaker 1 (next), the listeners look at 0
+    e.step(0.01);
+    expect(cv.cur.who).toBe(0);
+    expect(e.faces.get(who(0))).toBe(who(1));
+    expect(e.faces.get(who(1))).toBe(who(0));
+    expect(e.faces.get(who(2))).toBe(who(0));
+    // second line: speaker 1 looks at 2, the others at 1
+    e.run(30, () => cv.line === 1);
+    e.step(0.01);
+    expect(cv.cur.who).toBe(1);
+    expect(e.faces.get(who(1))).toBe(who(2));
+    expect(e.faces.get(who(0))).toBe(who(1));
+    expect(e.faces.get(who(2))).toBe(who(1));
+    // the last line: the speaker looks at the first listener
+    e.run(30, () => cv.line === cv.lines.length - 1);
+    e.step(0.01);
+    const last = cv.cur.who;
+    expect(e.faces.get(who(last))).toBe(who(last === 0 ? 1 : 0));
+    expect([a, b, c].length).toBe(3);
   });
 });
 
