@@ -6,7 +6,7 @@ Mission m-ny8cm (remplace m-6drdu), branche `feat/vue-pixel`. Brief de référen
 
 ## 1. Données des discussions
 
-Une discussion est une scène où deux personnages (parfois trois) se rejoignent et se parlent à tour de rôle. Elle naît d'un événement réel du travail (délégation, rapport, blocage...) ou d'une pause (papotage). Le texte vient d'un catalogue de répliques par défaut en français, nourries de ce que Bureau sait : titres, lots, rapports, états, modèles, durées. Bureau ne lit le contenu d'aucune conversation et ne demande rien de plus à Boite.
+Une discussion est une scène où deux, trois ou quatre personnages se rejoignent et se parlent à tour de rôle. Elle naît d'un événement réel du travail (délégation, rapport, blocage...) ou d'une pause (papotage). Le texte vient d'un catalogue de répliques par défaut en français, nourries de ce que Bureau sait : titres, lots, rapports, états, modèles, durées. Bureau ne lit le contenu d'aucune conversation et ne demande rien de plus à Boite.
 
 ### 1.1 Ce que le service sait déjà
 
@@ -67,7 +67,7 @@ Ce que ça coûte : un champ de plus dans le contrat, un fichier `src/events.ts`
 
 **Principe de robustesse** : les événements ne portent que les discussions. L'état (`OfficeAgent.state`) reste la source de vérité des postures et des déplacements. Si un événement est perdu (page fermée, retard), la scène reste juste, il manque une discussion. La vue ne dépend d'aucun événement pour placer un personnage.
 
-**Ce qui naît dans la vue** : le papotage (deux personnages en pause au même endroit, aucun événement du service), la mise en scène de chaque discussion (trajets, tours de parole, durée des bulles), et le choix de la réplique dans le catalogue.
+**Ce qui naît dans la vue** : le papotage (deux à quatre personnages en pause ou à leur poste, aucun événement du service), la mise en scène de chaque discussion (trajets, tours de parole, durée des bulles), et le choix de la réplique dans le catalogue.
 
 ### 1.4 Ajouts à `src/model.ts`
 
@@ -183,7 +183,7 @@ Tests (`test/events.test.ts`, nouveau) : un cas par genre ; `prev` null ; reconn
 - Au premier état reçu, la vue marque tous les ids de `events` comme vus et ne joue rien. Ensuite elle joue chaque id inconnu dont `at` a moins de 30 s (un onglet resté en arrière-plan ne rejoue pas dix minutes d'histoire). La vue garde les 200 derniers ids vus.
 - Le texte est choisi au moment de jouer, pas à la réception : les variables sont lues dans l'état courant. C'est voulu : `bureau-role --files` et `bureau-plan lot` arrivent quelques secondes après l'arrivée de l'agent, et le manager n'a fini de marcher jusqu'au bureau qu'après. Pour un partant (plus dans `teams`), la vue lit la dernière `OfficeAgent` qu'elle a gardée du personnage.
 - Choix d'une réplique : parmi les répliques du genre dont la condition `si` est vraie et dont toutes les variables ont une valeur ; tirage fixé par l'id de l'événement (deux pages tirent la même) ; jamais la même réplique que l'une des 8 dernières jouées. Chaque genre a des répliques sans variable, jouées quand rien d'autre ne convient.
-- Une discussion dure au plus 3 bulles. Au plus 4 discussions en même temps dans la vue, 8 en attente ; au-delà, les plus anciennes sont abandonnées (la posture de l'état suffit).
+- Une discussion dure au plus 4 bulles (un groupe de quatre). Au plus 6 discussions en même temps dans la vue, 8 en attente ; au-delà, les plus anciennes sont abandonnées (la posture de l'état suffit). Un événement prend toujours la place d'un papotage.
 - Sans interlocuteur (`toId` null, personne dans la pièce), seule la réplique `a` est jouée.
 - Rythme proposé (le lot Discussions peut l'ajuster) : texte écrit à 30 caractères par seconde, bulle gardée 1,8 s plus 40 ms par caractère. Avec `prefers-reduced-motion`, le texte apparaît d'un coup.
 
@@ -345,11 +345,13 @@ Papotage, relatives à celui qui parle (`moi`) et à son interlocuteur (`toi`) :
 
 ### 1.11 Papotage
 
-Le papotage ne vient d'aucun événement : la vue le déclenche de trois façons. Dans les trois, au plus 2 papotages à la fois dans tout l'immeuble, 25 s de repos par personne après un papotage, et un papotage cède la place à un événement.
+Le papotage ne vient d'aucun événement : la vue le déclenche de trois façons. Dans les trois, au plus 4 papotages à la fois dans tout l'immeuble et 2 par étage, 25 s de repos par personne (tout le groupe) après un papotage, et un papotage cède la place à un événement. Un papotage réunit deux, trois ou quatre personnages.
 
-1. **Au même endroit de pause.** Deux personnages au repos se trouvent au même endroit de pause (machine à café, fenêtre, garde-corps de l'entrée, canapé), à 7 cases au plus, et un tirage à 55 % réussit. Celui qui arrive le premier ouvre (`a`), l'autre répond (`b`).
-2. **Rejoindre un collègue.** Un personnage en pause (n'importe quelle pause sauf le sommeil et le téléphone) qui n'a personne à son endroit va, 9 fois sur 10, voir le collègue le plus proche de son étage qui est au repos (idle ou done), en pause ou assis à son poste, même loin : il marche jusqu'à la case à côté de son poste (`personVisitCell`, comme une délégation), ouvre (`a`), l'autre répond (`b`). Le collègue ne bouge pas, garde sa tasse, sa pose et sa place. Un seul départ par pause.
-3. **Entre postes voisins.** Pour chaque étage, toutes les 25 à 60 s (la première 8 à 25 s après que l'étage est vu), deux personnages assis à leur poste à 12 cases au plus l'un de l'autre, en cours, idle ou done (jamais waiting, error ni queued), échangent deux ou trois répliques de l'ensemble `desk` sans se lever : `a` ouvre, `b` répond, `c` (quand la réplique en a une) est encore `a`. Celui qui travaille garde sa pose de frappe et retape ensuite. Sans paire, l'étage regarde de nouveau 3 s plus tard.
+1. **Au même endroit de pause.** Deux personnages au repos se trouvent au même endroit de pause (machine à café, fenêtre, garde-corps de l'entrée, canapé), à 7 cases au plus, et un tirage à 55 % réussit. Celui qui arrive le premier ouvre (`a`), l'autre répond (`b`). Jusqu'à deux autres personnages libres du même étage, en pause (même sorte d'endroit, pas forcément le même), à 7 cases au plus du premier, se joignent aussitôt : le groupe est de trois ou quatre, chacun garde sa place, sa tasse et sa pose.
+2. **Rejoindre un collègue.** Un personnage en pause (n'importe quelle pause sauf le sommeil et le téléphone) qui n'a personne à son endroit va, 9 fois sur 10, voir le collègue le plus proche de son étage qui est au repos (idle ou done), en pause ou assis à son poste, même loin : il marche jusqu'à la case à côté de son poste (`personVisitCell`, comme une délégation), ouvre (`a`), l'autre répond (`b`). Le collègue ne bouge pas, garde sa tasse, sa pose et sa place. Un seul départ par pause. Si une autre personne libre, idle ou done, au repos, se trouve à 6 cases au plus de l'hôte, elle se joint et reste à sa place : la visite est alors à trois.
+3. **Entre postes voisins.** Pour chaque étage, toutes les 25 à 60 s (la première 8 à 25 s après que l'étage est vu), deux personnages assis à leur poste à 12 cases au plus l'un de l'autre, en cours, idle ou done (jamais waiting, error ni queued), échangent deux ou trois répliques de l'ensemble `desk` sans se lever : `a` ouvre, `b` répond, `c` (quand la réplique en a une) est encore `a`. Celui qui travaille garde sa pose de frappe et retape ensuite. Quatre fois sur dix, un troisième personnage assis, libre, à 12 cases au plus de l'un des deux postes (et 24 au plus de l'autre : les postes d'une salle sont à 9 cases le long d'une rangée et à 5 le long d'une colonne, trois postes ne sont jamais tous à moins de 12 cases les uns des autres), se joint et ajoute à la fin une réplique de l'ensemble `reply`. Sans paire, l'étage regarde de nouveau 3 s plus tard.
+
+**Discussion à trois ou quatre.** Une pause ou une visite à trois ou quatre joue un échange de l'ensemble `group` (voir plus bas) : `a` lance, `b` répond, `c` ajoute, `d` (quatrième personne) clôt. Une réplique sans cellule `d` donne au quatrième une ligne de l'ensemble `reply`. Les regards suivent les répliques : celui qui parle se tourne vers le prochain qui parlera (au dernier tour, vers le premier écouteur), les autres vers celui qui parle, et tous hochent la tête quand une bulle est finie. Le journal et la boîte de dialogue montrent chaque réplique avec son orateur ; au survol d'une ligne du journal, tous les participants sont entourés dans la vue avancée.
 
 Jamais de papotage pour quelqu'un qui est pris en main (`p.hand`), qui rit ou saute (`p.fun`), qui fête (`p.cheer`), dans un petit événement (`p.incOut`), en trajet, qui arrive ou part, ni pour les membres du conseil (la salle du conseil a ses propres échanges, 2.16).
 
@@ -445,13 +447,43 @@ Jamais de papotage pour quelqu'un qui est pris en main (`p.hand`), qui rit ou sa
 
 ### 1.12 Vérification du catalogue
 
-Le catalogue vit dans un seul fichier, `web/pixel/dialogues.js` (voir section 2), sous la forme de listes `{ id, si, a, b, c }` par genre. Un test `test/dialogues.test.ts` (propriétaire : le lot Discussions) lit ce fichier et vérifie :
+**Échanges à trois ou quatre (25, ensemble `group`)** : `si` vaut toujours `*`, variables de papotage (1.8) vues du côté de chacun (`other` de `a` est `b`, de `b` est `a`, de `c` est `b`, de `d` est `c`), au plus 59 caractères. `a` lance, `b` répond, `c` ajoute, `d` (facultatif, quatre personnes) clôt ; sans `d`, le quatrième dit une ligne de `reply` ; sans troisième personne, seuls `a` et `b` sont joués.
+
+| id | si | a | b | c | d |
+|---|---|---|---|---|---|
+| h01 | * | Qui veut un café ? | Moi, mais un petit. | Moi aussi, merci. | Je vous accompagne. |
+| h02 | * | Il est déjà {heure}, vous avez vu ? | Déjà ? Le temps file. | Moi, je n'ai rien vu passer. |  |
+| h03 | * | On fait un point rapide ici ? | Vas-y, je t'écoute. | Moi aussi, je suis là. |  |
+| h04 | * | Qui a laissé la fenêtre ouverte ? | Pas moi, j'ai trop chaud. | Moi non plus, je gèle. | Alors on la laisse. |
+| h05 | * | Vous avez goûté le café de la machine ? | Oui, il réveille un mort. | Moi, je préfère le thé. | Et moi, je préfère l'eau. |
+| h06 | * | Sur {projet}, ça avance bien ? | Plutôt, les lots tombent vite. | Moi, je suis dans les temps. |  |
+| h07 | * | On déjeune ensemble tout à l'heure ? | Bonne idée, je viens. | Je suis partant aussi. | Gardez-moi une place. |
+| h08 | * | Quelqu'un a lu le dernier rapport ? | Je l'ai survolé. | Moi, ligne à ligne. |  |
+| h09 | * | Cette plante a besoin d'eau, non ? | Je l'arrose demain, promis. | Tu dis ça chaque semaine. |  |
+| h10 | * | On est nombreux à la pause, aujourd'hui. | Ça fait plaisir de se croiser. | On devrait le faire plus souvent. |  |
+| h11 | * | Vous voyez la ville par la fenêtre ? | Oui, elle ne s'arrête jamais. | Ça change de nos écrans. |  |
+| h12 | * | Moi, je tourne sur {modele_moi}. | Moi, sur {modele_moi}, et ça va. | Et moi sur {modele_moi}, ça roule. |  |
+| h13 | * | Cette imprimante nous déteste. | Elle bloque dès que je passe. | Donne-lui un coup, ça marche. | Ou débranche-la, c'est radical. |
+| h14 | * | Un tableau blanc, ça nous aiderait. | Oui, on pourrait tout noter. | Alors faisons-le tout à l'heure. |  |
+| h15 | * | Qui reprend du café ? | Moi, il est bon aujourd'hui. | Pas moi, j'ai assez de nerfs. |  |
+| h16 | * | On a bien travaillé, non ? | Oui, la journée est bonne. | Encore un effort et on souffle. |  |
+| h17 | * | Chut, je crois que le chef passe. | Fais semblant de bosser. | Trop tard, il nous a vus. | On a l'air occupés, au moins. |
+| h18 | * | Quelqu'un a vu mon badge ? | Il est sur ta chaise. | Cherche dans ta poche. | Non, il est autour de ton cou. |
+| h19 | * | On se retrouve plus tard au tableau ? | Oui, j'apporte les notes. | Moi, j'apporte les idées. |  |
+| h20 | * | Vous vous souvenez du dernier bug ? | Ne m'en parle pas. | Il m'a coûté une soirée. | Et à moi, un café froid. |
+| h21 | * | Un téléphone vibre, c'est à qui ? | Pas à moi, je le jure. | À moi, pardon, je coupe. |  |
+| h22 | * | Vous croyez qu'on aura une prime ? | Seulement des félicitations. | Je me contente d'un café offert. |  |
+| h23 | * | Ça sent le café brûlé, non ? | C'est la machine, comme d'hab. | Quelqu'un doit la nettoyer. |  |
+| h24 | * | Bravo à tous pour le travail du jour. | Merci, c'était un effort commun. | Mérité, on mérite un café. |  |
+| h25 | * | Alors {toi}, tu bosses sur quoi ? | Je finis ma tâche, rien de grave. | Moi aussi, je boucle. |  |
+
+Le catalogue vit dans un seul fichier, `web/pixel/dialogues.js` (voir section 2), sous la forme de listes `{ id, si, a, b, c, d }` par genre (`d` n'est rempli que dans `group`). Un test `test/dialogues.test.ts` (propriétaire : le lot Discussions) lit ce fichier et vérifie :
 
 1. longueur : avec chaque variable remplacée par une chaîne de sa longueur maximale (1.8), chaque réplique fait au plus 59 caractères ;
 2. jeu de caractères : rien hors du jeu de la police (1.9), donc ni U+2014, ni U+2013, ni emoji ;
 3. chaque variable utilisée existe dans le tableau de 1.8 ;
 4. pour chaque genre et chaque valeur de `si`, au moins 2 répliques sans variable optionnelle (hors `{agent}`, `{toi}`, `{heure}`) ;
-5. au moins 6 répliques par genre, au moins 30 ouvertures de papotage ;
+5. au moins 6 répliques par genre, au moins 30 ouvertures de papotage et 20 échanges de groupe ;
 6. ids uniques.
 
 ## 2. Modules
@@ -781,15 +813,16 @@ function* personRideStairs(p, toIndex)           // walks stairPoints(index, cou
 
 ```js
 // dialogues.js : pure; the catalogue of section 1 and its rules, no DOM, no other file
-const CATALOG = { delegate: [...], report: [...], blocked: [...], waiting: [...], plan: [...], arrive: [...], depart: [...], answered: [...], chatter: [...], reply: [...], council: [...], desk: [...] };
+const CATALOG = { delegate: [...], report: [...], blocked: [...], waiting: [...], plan: [...], arrive: [...], depart: [...], answered: [...], chatter: [...], reply: [...], council: [...], desk: [...], group: [...] };
 function cleanValue(text, max) -> string         // « motSur » of 1.8
 function modelShort(model) -> string | null      // 'claude-sonnet-5-5' -> 'Sonnet 5.5'
 function formatDuration(ms) -> string            // '45 s', '12 min', '2 h 05'
-function buildVars(kind, ctx) -> { [name]: string | null }   // ctx = { event, agent, other, team, lot, now, third?, otherLot? } : plain objects, no lookup in the page
-function pickLines(kind, ctx, seed, recent) -> [{ who: 'a' | 'b' | 'c', text }] | null
+function buildVars(kind, ctx) -> { [name]: string | null }   // ctx = { event, agent, other, team, lot, now, third?, fourth?, otherLot? } : plain objects, no lookup in the page
+function pickLines(kind, ctx, seed, recent) -> [{ who: 'a' | 'b' | 'c' | 'd', text }] | null
   // 1.7 : condition si, variables present, seeded draw; only the last 8 ids of recent count, recent is trimmed to 8 after the draw (the caller keeps the array); null when nothing is eligible
   // kind 'chat' draws an opener (CATALOG.chatter, si = state of other) and a reply (CATALOG.reply); without other, only the opener
-  // kind 'desk' draws one exchange of CATALOG.desk (si = state of other): a, b, and a again when the line has a c cell; without other, only a
+  // kind 'desk' draws one exchange of CATALOG.desk (si = state of other): a, b, and a again when the line has a c cell; without other, only a; with ctx.third, the third adds one line of CATALOG.reply (who 'c') at the end
+  // kind 'group' draws one exchange of CATALOG.group for three or four people: a (agent), b (other), c (ctx.third), d (ctx.fourth, a line of CATALOG.reply when the exchange has no d cell); without third only a and b
   // ctx: agent = the thread of the event (a departed one: the last OfficeAgent kept, null tolerated), other = the interlocutor (null alone), third = plan only: the second manager who speaks the c cells (without it c is not played), otherLot = chat only, lot null: searched in team.mission.lots (lotId, then agentId)
   // {agent} falls back to « Agent »; {rapport} has no value when the event has hasReport false
 ```
@@ -798,19 +831,19 @@ function pickLines(kind, ctx, seed, recent) -> [{ who: 'a' | 'b' | 'c', text }] 
 // talk.js
 Conversation = {
   id, kind,                                      // 'delegate' | 'report' | 'blocked' | 'waiting' | 'answered' | 'plan' | 'arrive' | 'depart' | 'chat'
-  floor, parts: [Person], lines: [{ who, text }], line,   // who = index in parts (talk.js maps a, b, c of pickLines to 0, 1, 2); line: index being spoken
+  floor, parts: [Person], lines: [{ who, text }], line,   // 2 to 4 people; who = index in parts (talk.js maps a, b, c, d of pickLines to 0, 1, 2, 3); line: index being spoken
   phase,                                         // 'gather' | 'talk' | 'end'
   typed, cur,                                    // letters shown; cur = { who, text, wrapped: [string], w, h }
   event,                                         // OfficeEvent | null (chatter)
 }
 const CONVERSATIONS = [];
-function syncTalk(office)                        // plays the unseen events of office.events (1.7); the first state only marks them seen; keeps 8 pending events at most, ignores those older than 30 s; 4 conversations at once
-function tickTalk(dt)                            // chatter starts here (1.11): two people at rest at the same break spot, a person on a break who walks to a colleague at rest, two people at neighbouring desks
-function drawBubbles(g, fl, cam, T)              // state bubbles (« ? » or key and how long, « ! » and how long, hourglass, tick; 2.17) and speech bubbles of floor fl, in buffer px via floorToScreen, placed without overlap, kept inside the plate and above the dialog box; a state bubble with no room is omitted, a speech bubble with no room is omitted for that frame (the dialog box keeps the line)
+function syncTalk(office)                        // plays the unseen events of office.events (1.7); the first state only marks them seen; keeps 8 pending events at most, ignores those older than 30 s; 6 conversations at once
+function tickTalk(dt)                            // chatter starts here (1.11): two to four people at rest at the same break spot, a person on a break who walks to a colleague at rest (a third person at rest joins), two or three people at neighbouring desks; 4 chats at once, 2 per floor
+function drawBubbles(g, fl, cam, T)              // state bubbles (« ? » or key and how long, « ! » and how long, hourglass, tick; 2.17) and speech bubbles of floor fl, in buffer px via floorToScreen, placed without overlap, kept inside the plate and above the dialog box, never more than 16 plan px from the head or the feet of the person; a bubble with no such place is omitted for that frame (the dialog box keeps the line)
 function bubbleRects(fl) -> [[x, y, w, h, conv | null]]   // plan px of the bubbles drawn this frame on fl (reused array), so that drawFloorLabels leaves a bubble uncovered
 function bubbleAt(fl, px, py) -> Conversation | null   // plan px of floor fl
 function openDialogFor(conv)                     // click on a bubble or a pair: dialog.js
-const TALK_LOG = [];                             // { at, convId, kind, floorId, fromId, toId, who, name, idx, text }, one entry per spoken line, 300 at most; who = id of the thread that speaks, name = its name, idx = index of the line in the conversation; kind 'seance' for an exchange of the council room
+const TALK_LOG = [];                             // { at, convId, kind, floorId, fromId, toId, who, name, idx, text, ids }, one entry per spoken line (ids: everybody in the talk), 300 at most; who = id of the thread that speaks, name = its name, idx = index of the line in the conversation; kind 'seance' for an exchange of the council room
 function talkKind(conv) -> kind                 // 'seance' when conv.council (council room), else conv.kind: kind of the TALK_LOG entries and label of the dialog box
 function onTalk(fn) -> unsubscribe               // fn({ type: 'start' | 'line' | 'end', conv, entry }): the capsules (L9) and the journal (L10) listen here
 function tickMarks(cam, T)                       // every frame of the floor view, after renderBuilding: sparks of typing over busy desks, fills OFF_VIEW (2.17)
@@ -826,7 +859,9 @@ function hideDialog()
 function dialogHeight() -> px                   // CSS px, margins included, 0 when hidden; navTick sets floorCam.insets.bottom = ceil(dialogHeight() * dpr / zoom) (same for advCam)
 ```
 
-Les genres de 1.5 et les discussions : `delegate`, `report`, `blocked`, `plan`, `arrive` et `depart` (court, à la porte ou à l'ascenseur), `answered` ont des acteurs (`agentId`, `fromId`/`toId`) et un lieu (visite au poste, réunion au tableau pour `plan`) ; `waiting` n'ajoute qu'une réplique de l'agent vers le spectateur (bulle « ? » ambre). Au plus 4 discussions à la fois (1.7).
+Les genres de 1.5 et les discussions : `delegate`, `report`, `blocked`, `plan`, `arrive` et `depart` (court, à la porte ou à l'ascenseur), `answered` ont des acteurs (`agentId`, `fromId`/`toId`) et un lieu (visite au poste, réunion au tableau pour `plan`) ; `waiting` n'ajoute qu'une réplique de l'agent vers le spectateur (bulle « ? » ambre). Au plus 6 discussions à la fois (1.7).
+
+**Où se pose une bulle (vue d'étage, `drawBubbles`).** Une bulle de parole ou d'état reste collée à sa personne : le bord de sa boîte (queue comprise) est à 16 px de plan au plus de la tête (ou des pieds) de l'orateur, de côté comme en hauteur (`tlkNear`). Les places proches, dans l'ordre : au-dessus de la tête (centrée, puis débordant à gauche, puis à droite), sous les pieds (les trois mêmes), à côté de la tête (droite, gauche), à côté du groupe des orateurs (droite, gauche), puis des décalages de 8 px le long de la rangée, au-dessus puis en dessous. Un empilement plus haut serait à plus de 16 px : il n'existe plus. La recherche passe par cinq niveaux, du meilleur au moins bon : (a) libre de tout, (b) sans se soucier des personnes qui ne parlent pas, (c) par-dessus les titres de salle et les plaques (les noms dessinés après cèdent la place, `bubbleRects`), (d) par-dessus les autres orateurs (parole seulement), (e) les décalages bornés avec tout ce qui précède permis. Jamais sur une autre bulle. Sans place dans la borne, pas de bulle pour cette image : la boîte de dialogue a la réplique. La place trouvée (`tlkPref`) est remise en jeu à chaque nouvelle réplique et n'est gardée d'une image à l'autre que si elle est encore valide et d'un niveau au moins aussi bon que le meilleur trouvé à cette image : pas de scintillement, mais jamais une place lointaine ou moins bonne gardée par habitude. Les marques d'état suivent les mêmes règles. Vue avancée (`advTryBubble`) : mêmes bornes (au-dessus de la tête, sous les pieds, à côté de la tête, décalages le long de la rangée ; ni les colonnes à plus d'une largeur, ni l'empilement), d'abord sans toucher les noms de salle puis par-dessus ; le pointillé relie la queue à la tête, de biais quand la boîte déborde.
 
 ### 2.7 Ville, ciel, lumière, chantier (L7) : `sky.js`, `build.js`
 
